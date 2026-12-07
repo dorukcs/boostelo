@@ -150,18 +150,22 @@ export function rateFactor(
  */
 /**
  * How often our engine (Quick depth) calls a move a mistake, relative to the database's games that
- * Lichess analysed, for the same players. Measured on five Lichess players with known ratings
- * (rapid about 1040, 1400, 1550 and 2000, blitz about 1360; roughly 100 games each): 0.85 to 1.01,
- * mean 0.91. The spread makes a placement rough, give or take about 200 points; the +200
- * comparison hardly depends on it, since stronger players' rate relative to the level's stays
- * at 0.92 to 0.93 across 1000 to 1800.
+ * Lichess analysed, for players at a rating. Measured on 20 Lichess players (11 rapid, 9 blitz,
+ * about 900 to 2000, roughly 100 games each, both sides of every game at its pre-game rating):
+ * mean 0.92 ± 0.02, falling about 0.016 per 100 points (about 1.0 near 1000, 0.84 near 2000), as a
+ * quick search misses more of stronger players' subtler mistakes. Rapid and blitz didn't differ
+ * clearly. Players vary around the line by about ±0.11, so a Chess.com placement is rough. Held
+ * at the ends of the measured range.
  */
-export const ENGINE_ERROR_RATIO = 0.91
+export function engineErrorRatio(rating: number): number {
+  const r = Math.min(2050, Math.max(900, rating))
+  return 0.921 - 0.000163 * (r - 1516)
+}
 
 export function placeOnScale(
   analysed: AnalysedGame[],
   data: BenchmarkData,
-  engineRatio = ENGINE_ERROR_RATIO,
+  engineRatio: (rating: number) => number = engineErrorRatio,
 ): number | null {
   const moves = Array<number>(BANDS.length + 1).fill(0)
   let errors = 0
@@ -172,15 +176,15 @@ export function placeOnScale(
     }
   }
   if (sum(moves) < 500) return null
-  // On the database's footing.
-  errors /= engineRatio
   // Expected opponent mistakes at each band's rates, from low ratings to high (they fall).
   const points: { rating: number; expected: number }[] = []
   for (const k of Object.keys(data.bands).map(Number).sort((a, b) => a - b)) {
     const e = data.bands[k].engine
     const r = e && rates(e.moves.all, e.errors.all)
     if (!r) continue
-    points.push({ rating: k + data.bandWidth / 2, expected: sum(moves.map((m, i) => m * r[i])) })
+    const rating = k + data.bandWidth / 2
+    // On our engine's footing: what it would find in players at this rating.
+    points.push({ rating, expected: engineRatio(rating) * sum(moves.map((m, i) => m * r[i])) })
   }
   if (points.length < 2) return null
   if (errors >= points[0].expected) return points[0].rating

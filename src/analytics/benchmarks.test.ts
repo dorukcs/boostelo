@@ -76,17 +76,17 @@ describe('placeOnScale', () => {
       opponent: Array.from({ length: 100 }, (_, i) => fact(i < rate * 100 ? 20 : 0)),
     }))
   it('finds the rating whose players err as often as the opponents', () => {
-    expect(placeOnScale(analysed(0.12), data, 1)).toBe(1550)
+    expect(placeOnScale(analysed(0.12), data, () => 1)).toBe(1550)
     // Halfway between the 1500s' 12% and the 1600s' 10%.
-    expect(placeOnScale(analysed(0.11), data, 1)).toBe(1600)
+    expect(placeOnScale(analysed(0.11), data, () => 1)).toBe(1600)
   })
   it("puts our engine on the database's footing", () => {
     // Our engine finds 12% where the database would show 11% / 0.92: the 1500s' 12%.
-    expect(placeOnScale(analysed(0.11), data, 0.11 / 0.12)).toBe(1550)
+    expect(placeOnScale(analysed(0.11), data, () => 0.11 / 0.12)).toBe(1550)
   })
   it('stops at the ends of the data', () => {
-    expect(placeOnScale(analysed(0.3), data)).toBe(1450)
-    expect(placeOnScale(analysed(0.01), data)).toBe(1850)
+    expect(placeOnScale(analysed(0.3), data, () => 1)).toBe(1450)
+    expect(placeOnScale(analysed(0.01), data, () => 1)).toBe(1850)
   })
 })
 

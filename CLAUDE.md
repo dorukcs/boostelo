@@ -179,9 +179,9 @@ Cloudflare serves `dist/` as static files, and unknown paths fall back to `index
    same. Per 100-point band: mistakes by skill and win% band (games Lichess analysed), converting/defending,
    and behaviour groups' score vs expected (moments). Pages pool the band
    ±1. Placing the player: a Lichess player's rating; a Chess.com player (another scale) by the Lichess band
-   whose mistake rate matches their opponents' (`placeOnScale`, needs 20 analysed games; our Quick engine finds about 0.91 times the database's rate, measured on five Lichess players at 0.85–1.01, so placement is rough, ±200, and the page says so). Skills compare
+   whose mistake rate matches their opponents' (`placeOnScale`, needs 20 analysed games; our Quick engine finds `engineErrorRatio(rating)` times the database's rate: 0.92 on average over 20 Lichess players, about 1.0 near 1000 falling to 0.84 near 2000, players ±0.11 around it, so placement is rough, ±200, and the page says so). Skills compare
    with the database's players, not the opponents (the owner's call): at the player's level by default, or 200
-   higher; their rates per win% band times `ENGINE_ERROR_RATIO` for games our engine analysed (games with
+   higher; their rates per win% band times `engineErrorRatio` at the pool's rating for games our engine analysed (games with
    Lichess evals use the rate as is), and their converting/defending share (`SkillTarget`). The opponents
    stay as the fallback when the data can't load, and on Behaviour and Compare. Behaviour (`againstStronger`) tests
    each group against theirs. Training focus (`withHigherFocus`): clear weaknesses, then the biggest gap to
