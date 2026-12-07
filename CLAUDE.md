@@ -128,7 +128,7 @@ Cloudflare serves `dist/` as static files, and unknown paths fall back to `index
    inaccuracies per game and by phase, analysed games list
 5. ✅ Weakness detection: 10 categories (hanging pieces, missed chances, opening, middlegame,
    endgame, time trouble, rushed moves, converting, defending, repertoire). The benchmark is the
-   opponents in the same games (rating-matched by matchmaking), compared at the same win% band;
+   opponents in the same games (rating-matched by matchmaking; since step 11, database players at the same rating), compared at the same win% band;
    converting/defending compare points from ≥85/≤15 win% with a z-test; ranked by win% lost per
    game beyond the opponents. An earlier own-moves baseline handed every club player the same
    strengths (opening, defending), so don't go back to it. Overview card shows the top weakness
@@ -173,14 +173,17 @@ Cloudflare serves `dist/` as static files, and unknown paths fall back to `index
    players' games. Players are blue #338ced and orange #e76624 (validated on the dark cards)
 
 11. ✅ Players rated 200 higher: a "Compare with: Your opponents | Players rated 200 higher" toggle on Skills
-   and Behaviour (localStorage `boostelo:compare-with`). Data: `public/benchmarks/{rapid,blitz}.json`,
+   ("Players at your rating | Players rated 200 higher") and Behaviour (localStorage `boostelo:compare-with`). Data: `public/benchmarks/{rapid,blitz}.json`,
    built by `npm run benchmarks` (`scripts/build-benchmarks.ts`, bundled with esbuild and run in worker threads)
    from the first 3 GB of a Lichess monthly database file, reusing `src/analytics` so every number means the
    same. Per 100-point band: mistakes by skill and win% band (games Lichess analysed), converting/defending,
    and behaviour groups' score vs expected (moments). Pages pool the band
    ±1. Placing the player: a Lichess player's rating; a Chess.com player (another scale) by the Lichess band
-   whose mistake rate matches their opponents' (`placeOnScale`, needs 20 analysed games; our Quick engine finds about 0.91 times the database's rate, measured on five Lichess players at 0.85–1.01, so placement is rough, ±200, and the page says so.). Skills scale the
-   opponents' rate by rate(level+200)/rate(level) (`SkillTarget`), so our engine's bias cancels; Behaviour (`againstStronger`) tests
+   whose mistake rate matches their opponents' (`placeOnScale`, needs 20 analysed games; our Quick engine finds about 0.91 times the database's rate, measured on five Lichess players at 0.85–1.01, so placement is rough, ±200, and the page says so). Skills compare
+   with the database's players, not the opponents (the owner's call): at the player's level by default, or 200
+   higher; their rates per win% band times `ENGINE_ERROR_RATIO` for games our engine analysed (games with
+   Lichess evals use the rate as is), and their converting/defending share (`SkillTarget`). The opponents
+   stay as the fallback when the data can't load, and on Behaviour and Compare. Behaviour (`againstStronger`) tests
    each group against theirs. Training focus (`withHigherFocus`): clear weaknesses, then the biggest gap to
    stronger players, then leans, so the +200 gap always shapes puzzle picks
 

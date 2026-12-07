@@ -88,15 +88,15 @@ function verdictWords(c: CategoryResult | undefined, profile: SkillProfile | nul
     case 'weakness':
       return 'a weakness of yours'
     case 'likely':
-      return 'slightly worse than your opponents'
+      return 'slightly worse than players at your rating'
     case 'lean':
-      return 'slightly worse than your opponents'
+      return 'slightly worse than players at your rating'
     case 'higher':
       return 'where players rated 200 higher pull ahead'
     case 'relative':
       // Only the profile's first focus is "the thinnest margin"; a skill trained by choice may be a strength.
-      if (profile?.focus[0]?.id === c.id) return c.verdict === 'strength' ? 'your thinnest margin' : 'level with your opponents'
-      return c.verdict === 'strength' ? 'one of your strengths' : c.verdict === 'neutral' ? 'level with your opponents' : ''
+      if (profile?.focus[0]?.id === c.id) return c.verdict === 'strength' ? 'your thinnest margin' : 'level with players at your rating'
+      return c.verdict === 'strength' ? 'one of your strengths' : c.verdict === 'neutral' ? 'level with players at your rating' : ''
   }
 }
 

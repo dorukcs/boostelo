@@ -232,6 +232,8 @@ function scoreRule(rule: Rule, analysed: AnalysedGame[], target?: SkillTarget): 
   const mine: MoveFact[] = []
   const errors: { f: MoveFact; g: Game }[] = []
   const errorGames = new Set<string>()
+  // The player's moves by balance band, apart for games our engine analysed and Lichess's.
+  const mineByEngine = { ours: Array<number>(BANDS.length + 1).fill(0), lichess: Array<number>(BANDS.length + 1).fill(0) }
   let cost = 0
   for (const { game, facts, opponent } of analysed) {
     for (const f of opponent) {
@@ -242,6 +244,7 @@ function scoreRule(rule: Rule, analysed: AnalysedGame[], target?: SkillTarget): 
     for (const f of facts) {
       if (!inSituation(f, game)) continue
       mine.push(f)
+      mineByEngine[game.evals ? 'lichess' : 'ours'][band(f.before)]++
       if (isRuleError(f)) {
         errors.push({ f, g: game })
         errorGames.add(game.id)
@@ -253,19 +256,13 @@ function scoreRule(rule: Rule, analysed: AnalysedGame[], target?: SkillTarget): 
   const oppTotal = oppMoves.reduce((a, b) => a + b, 0)
   const oppRate = oppTotal ? oppErrors.reduce((a, b) => a + b, 0) / oppTotal : null
   const observed = errors.length
-  // Against stronger players: the opponents' rate scaled by how much less often they err.
-  let factor: number | null = 1
-  if (target) {
-    const weights = Array<number>(BANDS.length + 1).fill(0)
-    for (const f of mine) weights[band(f.before)]++
-    factor = target.rateFactor(rule.id, weights)
-  }
-  // Errors the player would have made erring as often as the opponents at the same balance.
-  const expected =
-    oppRate === null || factor === null
+  // Errors the player would have made erring as often as the benchmark at the same balance: the
+  // database's players when there's a target, else the opponents in the same games.
+  const expected = target
+    ? targetErrors(target, rule.id, mineByEngine)
+    : oppRate === null
       ? null
-      : factor *
-        mine.reduce((sum, f) => {
+      : mine.reduce((sum, f) => {
           const b = band(f.before)
           return sum + (oppMoves[b] ? oppErrors[b] / oppMoves[b] : oppRate)
         }, 0)
@@ -352,13 +349,14 @@ function scoreOutcome(id: 'converting' | 'defending', analysed: AnalysedGame[], 
     }
   }
 
-  // Against stronger players: the opponents' share moved by the gap between the rating bands.
-  const shift = target ? target.pointsShift(id) : 0
-  if (shift !== null && shift !== 0 && oppGames) {
-    oppPoints = Math.min(oppGames, Math.max(0, oppPoints + shift * oppGames))
+  // With a target, the database's players from the same positions stand in for the opponents.
+  const theirs = target ? target.outcome(id) : undefined
+  if (theirs) {
+    oppGames = theirs.games
+    oppPoints = theirs.share * theirs.games
   }
   const outcome = { games, points, opponentGames: oppGames, opponentPoints: oppPoints }
-  if (games < MIN_OUTCOME_GAMES || oppGames < MIN_OUTCOME_GAMES || shift === null) {
+  if (games < MIN_OUTCOME_GAMES || oppGames < MIN_OUTCOME_GAMES || theirs === null) {
     return outcomeResult(id, 'not-enough-data', false, 0, outcome, shortfalls)
   }
   const p1 = points / games
@@ -444,18 +442,29 @@ function scoreRepertoire(games: Game[]): CategoryResult {
 }
 
 /**
- * Compare with stronger players instead of the opponents (benchmarks.ts): how many times their
- * mistake rate is the opponents' level's, given the player's moves by win% band, and how much
- * their share of points from won or lost positions differs. Null where the data is too thin.
+ * Compare with players from the Lichess database (benchmarks.ts) instead of the opponents: their
+ * mistake rate per win% band for each skill, their share of points from clearly won or lost
+ * positions, and how often our engine calls a move a mistake relative to their analysis. Null
+ * where the data is too thin.
  */
 export interface SkillTarget {
-  rateFactor: (id: CategoryId, weights: number[]) => number | null
-  pointsShift: (id: 'converting' | 'defending') => number | null
+  /** Errors expected at their rates, given the player's moves in each win% band. */
+  expectedErrors: (id: CategoryId, weights: number[]) => number | null
+  outcome: (id: 'converting' | 'defending') => { share: number; games: number } | null
+  engineRatio: number
+}
+
+/** Expected errors at the target's rates, on our engine's footing for the games it analysed. */
+function targetErrors(target: SkillTarget, id: CategoryId, mine: { ours: number[]; lichess: number[] }): number | null {
+  const ours = mine.ours.some((w) => w > 0) ? target.expectedErrors(id, mine.ours) : 0
+  const lichess = mine.lichess.some((w) => w > 0) ? target.expectedErrors(id, mine.lichess) : 0
+  return ours === null || lichess === null ? null : ours * target.engineRatio + lichess
 }
 
 /**
  * The player's skill profile from their analysed games; `all` is the whole selection. With a
- * target, each skill is compared with players rated higher rather than with the opponents.
+ * target, each skill is compared with the database's players at a rating rather than with the
+ * opponents in the same games.
  */
 export function skillProfile(analysed: AnalysedGame[], all: Game[], target?: SkillTarget): SkillProfile {
   const categories = [

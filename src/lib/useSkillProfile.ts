@@ -1,7 +1,7 @@
 import { useMemo } from 'react'
 import { replay, type Phase } from '../analytics/positions'
 import { analyseGame, skillProfile, withHigherFocus, type AnalysedGame, type SkillProfile } from '../analytics/weaknesses'
-import { skillTarget, useBenchmark, type BenchmarkState } from './useBenchmark'
+import { LEVEL, OPPONENTS, skillTarget, useBenchmark, type BenchmarkState, type Who } from './useBenchmark'
 import { useAnalysis } from '../engine/runner'
 import type { Game } from '../types/game'
 
@@ -52,8 +52,11 @@ export function useAnalysedGames(games: Game[]): AnalysedGames {
 }
 
 export interface SkillProfileState {
-  /** Against the opponents; its training focus also counts the gaps to stronger players. */
+  /** Against players at the player's rating (or the opponents, without the database); its training
+   *  focus also counts the gaps to stronger players. */
   profile: SkillProfile | null
+  /** Who `profile` compares with. */
+  base: Who
   /** The same skills against players rated about 200 higher, when that comparison is available. */
   higher: SkillProfile | null
   bench: BenchmarkState
@@ -66,14 +69,15 @@ export function useSkillProfile(games: Game[]): SkillProfileState {
   const { analysed, total } = useAnalysedGames(games)
   const bench = useBenchmark(games, analysed)
   const ready = bench.kind === 'ready' ? bench.bench : null
+  const levelTarget = useMemo(() => ready && skillTarget(ready.levelPool), [ready])
   const base = useMemo(
-    () => (analysed.length < MIN_PROFILE_GAMES ? null : skillProfile(analysed, games)),
-    [analysed, games],
+    () => (analysed.length < MIN_PROFILE_GAMES ? null : skillProfile(analysed, games, levelTarget ?? undefined)),
+    [analysed, games, levelTarget],
   )
   const higher = useMemo(() => {
-    const target = ready && skillTarget(ready)
+    const target = ready && skillTarget(ready.targetPool)
     return base && target ? skillProfile(analysed, games, target) : null
   }, [base, ready, analysed, games])
   const profile = useMemo(() => (base && higher ? withHigherFocus(base, higher) : base), [base, higher])
-  return { profile, higher, bench, analysed: analysed.length, total }
+  return { profile, base: levelTarget ? LEVEL : OPPONENTS, higher, bench, analysed: analysed.length, total }
 }

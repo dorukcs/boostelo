@@ -2,7 +2,7 @@ import { Chess } from 'chess.js'
 import { describe, expect, it } from 'vitest'
 import type { Eval, Game } from '../types/game'
 import { hasPieceEnPrise, moveFacts, moveLabel, moveUrl, uciToSan, type MoveFact } from './moves'
-import { focusKind, skillProfile, withHigherFocus, type AnalysedGame } from './weaknesses'
+import { focusKind, skillProfile, withHigherFocus, type AnalysedGame, type SkillTarget } from './weaknesses'
 
 let n = 0
 function game(opts: Partial<Game> = {}): Game {
@@ -118,16 +118,24 @@ describe('skillProfile', () => {
   }
   const category = (p: ReturnType<typeof skillProfile>, id: string) => p.categories.find((c) => c.id === id)!
 
-  it('compares with stronger players by scaling the opponents\' rate', () => {
+  /** A database benchmark erring on `rate` of moves in every win% band. */
+  const target = (rate: number | null, share: number | null = 0.8, engineRatio = 1): SkillTarget => ({
+    expectedErrors: (_, weights) => (rate === null ? null : weights.reduce((a, w) => a + w * rate, 0)),
+    outcome: () => (share === null ? null : { share, games: 1000 }),
+    engineRatio,
+  })
+
+  it("compares with the database's players instead of the opponents", () => {
     // The same errors as the opponents: level with them, but behind players who err half as often.
     const g = games((i) => (i < 6 ? [error({ phase: 'endgame', ply: 30 + i })] : []), (i) => (i < 6 ? [error({ phase: 'endgame' })] : []))
-    const same = category(skillProfile(g, []), 'middlegame')
-    const target = { rateFactor: () => 0.5, pointsShift: () => 0.1 }
-    const higher = skillProfile(g, [], target)
-    expect(category(higher, 'middlegame').baseline).toBeCloseTo(same.baseline! / 2)
-    expect(category(higher, 'middlegame').verdict).not.toBe('strength')
-    // No data for the stronger band: not enough data rather than a guess.
-    const none = skillProfile(g, [], { rateFactor: () => null, pointsShift: () => null })
+    const vsOpponents = category(skillProfile(g, []), 'endgame')
+    const rate = vsOpponents.baseline! / 100
+    expect(category(skillProfile(g, [], target(rate)), 'endgame').baseline).toBeCloseTo(vsOpponents.baseline!)
+    expect(category(skillProfile(g, [], target(rate / 2)), 'endgame').baseline).toBeCloseTo(vsOpponents.baseline! / 2)
+    // Our engine finds fewer mistakes than the database's analysis: their rate is scaled to ours.
+    expect(category(skillProfile(g, [], target(rate, 0.8, 0.9)), 'endgame').baseline).toBeCloseTo(vsOpponents.baseline! * 0.9)
+    // No data: not enough data rather than a guess.
+    const none = skillProfile(g, [], target(null, null))
     expect(category(none, 'middlegame').verdict).toBe('not-enough-data')
     expect(category(none, 'converting').verdict).toBe('not-enough-data')
   })
@@ -139,11 +147,15 @@ describe('skillProfile', () => {
       (i) => (i < 6 ? [error({ ply: 41 + i }), ...(i === 0 ? [error({ leavesPieceEnPrise: true, phase: 'endgame' })] : [])] : []),
     )
     const base = skillProfile(g, [])
-    const higher = skillProfile(g, [], { rateFactor: () => 0.2, pointsShift: () => 0 })
+    // Middlegame: the opponents' rate, then a fifth of it for stronger players.
+    const middle = category(base, 'middlegame').baseline! / 100
+    const higher = skillProfile(g, [], target(middle / 5, null))
     const focus = withHigherFocus(base, higher).focus
     expect(focus[0].id).toBe('hanging')
     expect(focusKind(focus[0])).toBe('weakness')
-    expect(focus.find((c) => focusKind(c) === 'higher')?.id).toBe('middlegame')
+    // Next, the biggest gap to stronger players among the other skills.
+    expect(focusKind(focus[1])).toBe('higher')
+    expect(['middlegame', 'endgame']).toContain(focus[1].id)
   })
 
   it('ranks hanging pieces as a weakness when the player hangs more than their opponents', () => {
