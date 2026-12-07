@@ -292,7 +292,7 @@ export function Skills({ games, analysisHref, openingsHref, puzzlesHref }: {
         <Card>
           <div className="flex flex-wrap items-center justify-between gap-3">
             <p className="text-sm text-zinc-300">
-              <span className="text-xs font-medium uppercase tracking-wide text-zinc-500">Train first </span>
+              <span className="mr-2 text-xs font-medium uppercase tracking-wide text-zinc-500">Train first</span>
               {profile.focus.map((c, i) => (
                 <span key={c.id}>
                   {i > 0 && <span className="text-zinc-600"> · </span>}
