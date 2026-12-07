@@ -3,7 +3,7 @@ import type { FetchProgress } from '../api'
 import { overview } from '../analytics/overview'
 import { FormCard, ResultsCard } from '../components/Results'
 import { Card, Logo, Segmented, StatTile } from '../components/ui'
-import { pct, PLATFORM_LABEL, shortDate, signed, signedPts } from '../lib/format'
+import { pct, PLATFORM_LABEL, possessive, shortDate, signed, signedPts } from '../lib/format'
 import { dashboardPath, followLink, GAME_COUNTS, navigate, type GameCount, type View } from '../lib/router'
 import { useGames, useProfile } from '../lib/useGames'
 import type { Game, Platform, Profile, TimeClass } from '../types/game'
@@ -59,7 +59,7 @@ export default function Dashboard({ platform, username, view, mode, count }: {
       </header>
       <main className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
         {profileState.kind === 'error' && <ErrorState message={profileState.message} />}
-        {profileState.kind === 'loading' && <Loading progress={null} platform={platform} count={count} />}
+        {profileState.kind === 'loading' && <Loading progress={null} platform={platform} count={count} player={username} />}
         {profile && active && (
           <>
             <PlayerHeader
@@ -71,7 +71,7 @@ export default function Dashboard({ platform, username, view, mode, count }: {
               onCount={(c) => go({ count: c })}
             />
             <DashboardNav view={view} href={(v) => path({ view: v })} />
-            {games.kind === 'loading' && <Loading progress={games.progress} platform={platform} count={count} />}
+            {games.kind === 'loading' && <Loading progress={games.progress} platform={platform} count={count} player={username} />}
             {games.kind === 'error' && <ErrorState message={games.message} />}
             {games.kind === 'ready' &&
               (games.games.length === 0 ? (
@@ -86,8 +86,8 @@ export default function Dashboard({ platform, username, view, mode, count }: {
                 <>
                   <p className="mb-4 text-sm text-zinc-400">
                     {games.complete
-                      ? `Analysing all ${games.games.length.toLocaleString()} of your ${active} games.`
-                      : `Analysing your last ${games.games.length.toLocaleString()} ${active} games.`}
+                      ? `Analysing all ${games.games.length.toLocaleString()} of ${possessive(profile.username)} ${active} games.`
+                      : `Analysing ${possessive(profile.username)} last ${games.games.length.toLocaleString()} ${active} games.`}
                   </p>
                   {view === 'openings' ? (
                     <Openings games={games.games} />
@@ -245,15 +245,16 @@ function Overview({ games, profile, active, href }: {
         <FormCard o={o} />
       </div>
 
-      <SkillCard games={games} skillsHref={href('skills')} analysisHref={href('analysis')} puzzlesHref={href('puzzles')} />
+      <SkillCard player={profile.username} games={games} skillsHref={href('skills')} analysisHref={href('analysis')} puzzlesHref={href('puzzles')} />
     </div>
   )
 }
 
-function Loading({ progress, platform, count }: {
+function Loading({ progress, platform, count, player }: {
   progress: FetchProgress | null
   platform: Platform
   count: GameCount
+  player: string
 }) {
   const limit = count === 'all' ? null : count
   let detail = `Contacting ${PLATFORM_LABEL[platform]}…`
@@ -273,7 +274,7 @@ function Loading({ progress, platform, count }: {
   }
   return (
     <div className="mx-auto max-w-md py-24 text-center" aria-live="polite">
-      <p className="text-lg font-medium">Fetching your games</p>
+      <p className="text-lg font-medium">Fetching {possessive(player)} games</p>
       <p className="mt-2 text-sm text-zinc-400">{detail}</p>
       <div className="mt-6 h-1.5 overflow-hidden rounded-full bg-zinc-800">
         <div
