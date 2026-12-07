@@ -138,7 +138,8 @@ Cloudflare serves `dist/` as static files, and unknown paths fall back to `index
    scripts/build-puzzles.mjs from data/raw/, which git ignores; sets chosen from the skill
    profile, rating −150…+250, seen puzzles skipped via localStorage) and "From your games"
    (costliest mistakes, kept only when Stockfish's best move beats the second by ≥15 win%).
-   Board: chessground (GPL-3.0), chessnut pieces (Apache 2.0), green board #d9e4d3/#6f9a7f.
+   Board: chessground (GPL-3.0), cburnett pieces by Colin M.L. Burnett (GPLv2+, in chessground's assets; the owner chose them
+   over chessnut), green board #d9e4d3/#6f9a7f.
 8. ✅ Training recommendations: `SkillProfile.focus` ranks up to three skills to train (weaknesses,
    then leans against the player, then the move skills with the highest mistake rate relative to the
    opponents), so even a player with no weakness gets "your best training opportunity" instead of a
