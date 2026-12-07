@@ -1,6 +1,12 @@
 import type { ReactNode } from 'react'
 
-export function Logo({ onClick }: { onClick?: () => void }) {
+const LOGO_SIZE = {
+  md: { link: 'gap-2.5 text-xl', mark: 'h-9' },
+  lg: { link: 'gap-3.5 text-3xl', mark: 'h-14' },
+}
+
+/** The queen mark and wordmark. The mark is the logo alone, cropped tight, so it isn't lost in padding. */
+export function Logo({ onClick, size = 'md' }: { onClick?: () => void; size?: keyof typeof LOGO_SIZE }) {
   return (
     <a
       href="/"
@@ -9,9 +15,9 @@ export function Logo({ onClick }: { onClick?: () => void }) {
         e.preventDefault()
         onClick()
       }}
-      className="inline-flex items-center gap-2 text-lg font-semibold tracking-tight"
+      className={`inline-flex items-center font-semibold tracking-tight ${LOGO_SIZE[size].link}`}
     >
-      <img src="/icon.svg?v=3" alt="" className="size-7" />
+      <img src="/logo.svg" alt="" className={`w-auto ${LOGO_SIZE[size].mark}`} />
       <span>
         Boost<span className="text-brand">Elo</span>
       </span>
