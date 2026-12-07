@@ -1,5 +1,11 @@
 @import 'tailwindcss';
 
+/* Brand green, taken from the queen logo (brand/boostelo-queen.svg). */
+@theme {
+  --color-brand: #00d58c;
+  --color-brand-hover: #33dea3;
+}
+
 html {
   color-scheme: dark;
 }

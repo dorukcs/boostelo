@@ -198,7 +198,7 @@ function Loading({ progress, platform, count }: {
       <p className="mt-2 text-sm text-zinc-400">{detail}</p>
       <div className="mt-6 h-1.5 overflow-hidden rounded-full bg-zinc-800">
         <div
-          className={`h-full rounded-full bg-emerald-500 transition-all ${fraction === null ? 'w-1/3 animate-pulse' : ''}`}
+          className={`h-full rounded-full bg-brand transition-all ${fraction === null ? 'w-1/3 animate-pulse' : ''}`}
           style={fraction === null ? undefined : { width: `${Math.max(fraction * 100, 4)}%` }}
         />
       </div>
@@ -216,7 +216,7 @@ function ErrorState({ message }: { message: string }) {
       <p className="mt-2 text-sm text-zinc-400">{message}</p>
       <button
         onClick={() => navigate('/')}
-        className="mt-6 rounded-lg bg-emerald-500 px-5 py-2.5 text-sm font-semibold text-zinc-950 hover:bg-emerald-400"
+        className="mt-6 rounded-lg bg-brand px-5 py-2.5 text-sm font-semibold text-zinc-950 hover:bg-brand-hover"
       >
         Try another player
       </button>

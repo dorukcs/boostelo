@@ -7,7 +7,8 @@ import { Card, Segmented } from './ui'
 type Range = '30d' | '90d' | 'all'
 const DAY = 24 * 60 * 60 * 1000
 const RANGE_DAYS: Record<Range, number> = { '30d': 30, '90d': 90, all: Infinity }
-const LINE = '#10b981'
+/** The brand green; a single series, so it needn't match the results palette. */
+const LINE = '#00d58c'
 
 export function RatingChart({ series }: { series: RatingPoint[] }) {
   const [range, setRange] = useState<Range>('all')
