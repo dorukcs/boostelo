@@ -115,7 +115,7 @@ Cloudflare serves `dist/` as static files, and unknown paths fall back to `index
 2. ✅ Overview dashboard: rating, peak, 30-day change, results, white vs black, average
    opponent, recent form, score against expected over the last 10/30/100 games
 3. ✅ Opening analytics: repertoire by family and variation for each colour, with games,
-   W/D/L, score with a 95% Wilson interval, score against expected, performance rating,
+   W/D/L, score with a 95% Wilson interval, score against expected (clear when the 95% interval leaves out the expected score, "slightly" when a 75% one does with a gap ≥ 5 points over ≥ 5 games), performance rating,
    opponent replies and example games; dashboard navigation (Overview · Openings)
 4. ✅ Engine analysis: Analysis page with progress, pause/resume, accuracy, blunders/mistakes/
    inaccuracies per game and by phase, analysed games list

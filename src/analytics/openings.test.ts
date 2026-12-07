@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { Game, Outcome } from '../types/game'
 import {
   formatLine,
+  openingLean,
   NO_VARIATION,
   nextMovePrefix,
   openingFamily,
@@ -208,5 +209,23 @@ describe('formatLine', () => {
     expect(formatLine(['e4', 'c6', 'd4'])).toBe('1.e4 c6 2.d4')
     expect(nextMovePrefix(['e4', 'c6'])).toBe('2.')
     expect(nextMovePrefix(['e4', 'c6', 'd4'])).toBe('2…')
+  })
+})
+
+describe('openingLean', () => {
+  it('is clear when the 95% range leaves out the expected score', () => {
+    expect(openingLean({ games: 40, score: 0.75, expected: 0.5 })).toBe('above')
+    expect(openingLean({ games: 40, score: 0.25, expected: 0.5 })).toBe('below')
+  })
+  it('is slight when only the 75% range does and the gap is at least 5 points', () => {
+    expect(openingLean({ games: 20, score: 0.65, expected: 0.5 })).toBe('slightly-above')
+    expect(openingLean({ games: 20, score: 0.35, expected: 0.5 })).toBe('slightly-below')
+  })
+  it('stays level with few games, small gaps or no evidence', () => {
+    expect(openingLean({ games: 4, score: 0.875, expected: 0.5 })).toBe('level')
+    expect(openingLean({ games: 2000, score: 0.53, expected: 0.5 })).toBe('above')
+    expect(openingLean({ games: 300, score: 0.53, expected: 0.5 })).toBe('level')
+    expect(openingLean({ games: 10, score: 0.56, expected: 0.5 })).toBe('level')
+    expect(openingLean({ games: 0, score: 0, expected: 0.5 })).toBe('level')
   })
 })

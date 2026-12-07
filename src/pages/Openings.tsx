@@ -4,7 +4,10 @@ import {
   nextMovePrefix,
   NO_VARIATION,
   UNKNOWN_OPENING,
+  LEAN_MIN_GAMES,
+  openingLean,
   repertoire,
+  type OpeningLean,
   scoreInterval,
   type OpeningFamily,
   type OpeningStats,
@@ -66,9 +69,10 @@ export function Openings({ games }: { games: Game[] }) {
           </li>
           <li>
             <span className="text-zinc-200">Vs expected</span> compares your score with the score expected from
-            the rating gap with each opponent. The dot is the difference and the line its range. It's coloured
-            only when the whole range is above zero (green) or below it (red); grey means the games can't tell
-            yet.
+            the rating gap with each opponent. The dot is the difference and the line its 95% range. Full green
+            or red means the whole range is above or below zero. Faded means slightly: a gap of at least 5
+            points over {LEAN_MIN_GAMES} or more games that a narrower 75% range still keeps on one side, so
+            worth watching but not settled. Grey means the games can't tell yet.
           </li>
           <li>
             <span className="text-zinc-200">Performance</span> is the rating at which your results would be
@@ -88,7 +92,7 @@ export function Openings({ games }: { games: Game[] }) {
  * Table
  * ---------------------------------------------------------------------------------------------- */
 
-const GRID = 'md:grid md:grid-cols-[minmax(0,1fr)_3.5rem_7rem_5.5rem_14rem_5.5rem] md:items-center md:gap-4'
+const GRID = 'md:grid md:grid-cols-[minmax(0,1fr)_3.5rem_7rem_5.5rem_15.5rem_5.5rem] md:items-center md:gap-4'
 
 function Repertoire({ families, colour }: { families: OpeningFamily[]; colour: Colour }) {
   const [open, setOpen] = useState<string | null>(null)
@@ -165,7 +169,7 @@ function StatsRow({ stats, name }: { stats: OpeningStats; name: ReactNode }) {
           {r.wins}W · {r.draws}D · {r.losses}L
         </p>
       </div>
-      <div className="mt-2 flex items-center justify-between gap-4 md:mt-0 md:contents">
+      <div className="mt-2 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 md:mt-0 md:contents">
         <div className="text-sm tabular-nums md:text-right">
           <span className="font-semibold">{pct(r.score)}</span>
           <span className="text-zinc-500 md:hidden"> score</span>
@@ -186,33 +190,42 @@ function StatsRow({ stats, name }: { stats: OpeningStats; name: ReactNode }) {
 /** The scale of the vs-expected plot, in score points either side of zero. */
 const PLOT_RANGE = 0.5
 
+const LEAN: Record<OpeningLean, { label: string; colour: string; opacity: number }> = {
+  above: { label: 'Above expected', colour: RESULT_COLOUR.win, opacity: 1 },
+  'slightly-above': { label: 'Slightly above', colour: RESULT_COLOUR.win, opacity: 0.55 },
+  level: { label: 'No clear gap', colour: '#a1a1aa', opacity: 1 },
+  'slightly-below': { label: 'Slightly below', colour: RESULT_COLOUR.loss, opacity: 0.55 },
+  below: { label: 'Below expected', colour: RESULT_COLOUR.loss, opacity: 1 },
+}
+
 /** A dot for score minus expected and a line for its 95% range, on a shared scale. */
 function VsExpected({ stats }: { stats: OpeningStats }) {
   const { record: r, interval } = stats
   const diff = r.score - r.expected
   const low = interval.low - r.expected
   const high = interval.high - r.expected
-  const colour = low > 0 ? RESULT_COLOUR.win : high < 0 ? RESULT_COLOUR.loss : '#a1a1aa'
+  const lean = LEAN[openingLean(r)]
   const x = (v: number) => `${((Math.max(-PLOT_RANGE, Math.min(PLOT_RANGE, v)) + PLOT_RANGE) / (2 * PLOT_RANGE)) * 100}%`
-  const verdict = low > 0 ? 'clearly above expected' : high < 0 ? 'clearly below expected' : 'not clearly different'
   return (
     <div
-      className="flex min-w-0 flex-1 items-center gap-2 md:flex-none"
-      title={`${signedPts(diff)} vs expected (range ${signedPts(low)} to ${signedPts(high)}): ${verdict}`}
+      className="order-last flex min-w-0 basis-full items-center gap-2 md:order-none md:basis-auto"
+      title={`${signedPts(diff)} vs expected (95% range ${signedPts(low)} to ${signedPts(high)}): ${lean.label.toLowerCase()}`}
     >
-      <div className="relative h-4 min-w-16 flex-1" aria-hidden>
+      <div className="relative h-4 min-w-16 flex-1" aria-hidden style={{ opacity: lean.opacity }}>
         <div className="absolute inset-y-0 left-1/2 w-px bg-zinc-700" />
         <div
           className="absolute top-1/2 h-0.5 -translate-y-1/2 rounded-full"
-          style={{ left: x(low), right: `calc(100% - ${x(high)})`, background: colour, opacity: 0.7 }}
+          style={{ left: x(low), right: `calc(100% - ${x(high)})`, background: lean.colour, opacity: 0.7 }}
         />
         <div
           className="absolute top-1/2 size-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full ring-2 ring-zinc-900"
-          style={{ left: x(diff), background: colour }}
+          style={{ left: x(diff), background: lean.colour }}
         />
       </div>
-      <span className="w-16 shrink-0 text-right text-xs tabular-nums text-zinc-300">{signedPts(diff)}</span>
-      <span className="sr-only">{verdict}</span>
+      <div className="w-[5.5rem] shrink-0 text-right">
+        <span className="text-xs tabular-nums text-zinc-300">{signedPts(diff)}</span>
+        <p className="text-[11px] text-zinc-500">{lean.label}</p>
+      </div>
     </div>
   )
 }
