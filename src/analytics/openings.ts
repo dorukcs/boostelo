@@ -1,3 +1,4 @@
+import { CLEAR_Z, LEAN_Z } from './thresholds'
 import type { Colour, Game } from '../types/game'
 import { expectedScore, points, record, type Record3 } from './overview'
 
@@ -263,7 +264,7 @@ function countMoves(games: Game[], ply: number): [string, Game[]][] {
 export interface OpeningStats {
   name: string
   record: Record3
-  /** 95% interval for the score. */
+  /** 90% interval for the score (CLEAR_Z). */
   interval: { low: number; high: number }
   performance: number | null
   /** Newest first. */
@@ -290,7 +291,7 @@ function stats(name: string, games: Game[]): OpeningStats {
   return {
     name,
     record: r,
-    interval: scoreInterval(r.score, r.games),
+    interval: scoreInterval(r.score, r.games, CLEAR_Z),
     performance: performanceRating(games),
     games,
     line: commonLine(games),
@@ -368,17 +369,17 @@ export type OpeningLean = 'above' | 'slightly-above' | 'level' | 'slightly-below
 export const LEAN_MIN_GAMES = 5
 export const LEAN_MIN_GAP = 0.05
 
-/** |z| at or above this is a slight lean: the Skills and Behaviour pages' threshold (p < 0.25). */
-export const LEAN_Z = 1.15
+/** A slight lean needs |z| ≥ LEAN_Z, the Skills and Behaviour pages' threshold. */
+export { LEAN_Z }
 
 /**
- * How an opening's score compares with the expected score. Clear when the 95% interval leaves out
+ * How an opening's score compares with the expected score. Clear when the 90% interval leaves out
  * the expected score. Slight when a z-test on the points per game (draws counted as half) gives
- * |z| ≥ 1.15, the gap is at least 5 points and there are 5 or more games. 'few' below 5 games.
+ * |z| ≥ 1, the gap is at least 5 points and there are 5 or more games. 'few' below 5 games.
  */
 export function openingLean(r: Pick<Record3, 'games' | 'wins' | 'draws' | 'losses' | 'score' | 'expected'>): OpeningLean {
   if (r.games === 0) return 'few'
-  const wide = scoreInterval(r.score, r.games)
+  const wide = scoreInterval(r.score, r.games, CLEAR_Z)
   if (wide.low > r.expected) return 'above'
   if (wide.high < r.expected) return 'below'
   if (r.games < LEAN_MIN_GAMES) return 'few'

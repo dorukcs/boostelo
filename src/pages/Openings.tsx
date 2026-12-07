@@ -65,12 +65,12 @@ export function Openings({ games }: { games: Game[] }) {
         <ul className="space-y-2 text-sm text-zinc-400">
           <li>
             <span className="text-zinc-200">Score</span> counts a draw as half a point. The range under it is
-            where your true score with the opening probably lies (95% interval): with few games it's wide, so
+            where your true score with the opening probably lies (90% interval): with few games it's wide, so
             don't read much into it.
           </li>
           <li>
             <span className="text-zinc-200">Vs expected</span> compares your score with the score expected from
-            the rating gap with each opponent. The dot is the difference and the line its 95% range.{' '}
+            the rating gap with each opponent. The dot is the difference and the line its 90% range.{' '}
             <span className="text-zinc-200">Strength</span> or <span className="text-zinc-200">Weakness</span> means
             the whole range is above or below zero. <span className="text-zinc-200">Slightly better</span> or{' '}
             <span className="text-zinc-200">worse</span> means a gap of at least 5 points over {LEAN_MIN_GAMES} or
@@ -206,7 +206,7 @@ const LEAN: Record<OpeningLean, { label: string; tone: Tone; strength: Strength 
   few: { label: 'Too few games', tone: 'neutral', strength: null },
 }
 
-/** A dot for score minus expected and a line for its 95% range, on a shared scale. */
+/** A dot for score minus expected and a line for its 90% range, on a shared scale. */
 function VsExpected({ stats }: { stats: OpeningStats }) {
   const { record: r, interval } = stats
   const diff = r.score - r.expected
@@ -218,7 +218,7 @@ function VsExpected({ stats }: { stats: OpeningStats }) {
   return (
     <div
       className="order-last flex min-w-0 basis-full items-center gap-3 md:order-none md:basis-auto"
-      title={`${signedPts(diff)} vs expected (95% range ${signedPts(low)} to ${signedPts(high)}): ${lean.label.toLowerCase()}`}
+      title={`${signedPts(diff)} vs expected (90% range ${signedPts(low)} to ${signedPts(high)}): ${lean.label.toLowerCase()}`}
     >
       <div className="relative h-4 min-w-16 flex-1">
         <div aria-hidden className="absolute -inset-y-0.5 left-1/2 w-0.5 -translate-x-1/2 rounded-full bg-zinc-400" />

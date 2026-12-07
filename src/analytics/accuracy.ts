@@ -196,13 +196,13 @@ export function meanEstimate(xs: number[]): Estimate | null {
   return { value: mean, low: mean - half, high: mean + half }
 }
 
-/** A rate of events per unit (e.g. blunders per game) with a Poisson 95% interval (Wilson–Hilferty). */
-export function rateEstimate(events: number, units: number): Estimate | null {
+/** A rate of events per unit (e.g. blunders per game) with a Poisson interval (Wilson–Hilferty), 95% by default. */
+export function rateEstimate(events: number, units: number, z = 1.96): Estimate | null {
   if (units === 0) return null
   const k = events
-  const low = k === 0 ? 0 : k * (1 - 1 / (9 * k) - 1.96 / (3 * Math.sqrt(k))) ** 3
+  const low = k === 0 ? 0 : k * (1 - 1 / (9 * k) - z / (3 * Math.sqrt(k))) ** 3
   const k1 = k + 1
-  const high = k1 * (1 - 1 / (9 * k1) + 1.96 / (3 * Math.sqrt(k1))) ** 3
+  const high = k1 * (1 - 1 / (9 * k1) + z / (3 * Math.sqrt(k1))) ** 3
   return { value: k / units, low: low / units, high: high / units }
 }
 
