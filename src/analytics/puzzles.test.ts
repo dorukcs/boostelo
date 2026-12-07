@@ -186,4 +186,9 @@ describe('reviewing missed puzzles', () => {
     expect(dueReviews({ a: r }, day - 1, 5)).toEqual([])
     expect(dueReviews({ a: r }, day, 5)).toEqual([r])
   })
+
+  it('keeps the clock of a missed time-trouble puzzle', () => {
+    expect(nextReview(undefined, { ...puzzle, seconds: 15 }, 'failed', 0)!.seconds).toBe(15)
+    expect(nextReview(undefined, puzzle, 'failed', 0)!).not.toHaveProperty('seconds')
+  })
 })
