@@ -231,9 +231,10 @@ export function openingFilesFor(family: string, index: OpeningFile[]): OpeningFi
 
 /**
  * What to practise, most important first: the player's weaknesses (clear, likely, then slight
- * leans), or general tactics when nothing stands out.
+ * leans), or general tactics when nothing stands out. Opening practice uses the player's most
+ * played openings (`mainOpenings`), repertoire practice the ones they score poorly with.
  */
-export function focusFor(profile: SkillProfile | null, weakOpenings: string[]): Focus[] {
+export function focusFor(profile: SkillProfile | null, weakOpenings: string[], mainOpenings: string[] = []): Focus[] {
   const out: Focus[] = []
   if (profile) {
     const leaning = profile.categories.filter((c) => c.verdict === 'neutral' && c.lean === 'worse')
@@ -241,7 +242,7 @@ export function focusFor(profile: SkillProfile | null, weakOpenings: string[]): 
       if (c.id === 'repertoire') {
         if (weakOpenings.length) out.push({ skill: 'repertoire', sets: [], openings: weakOpenings })
       } else if (!out.some((f) => f.sets.join() === SETS_FOR[c.id].join())) {
-        out.push({ skill: c.id, sets: SETS_FOR[c.id], openings: [] })
+        out.push({ skill: c.id, sets: SETS_FOR[c.id], openings: c.id === 'opening' ? mainOpenings : [] })
       }
     }
   }

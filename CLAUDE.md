@@ -134,9 +134,12 @@ Cloudflare serves `dist/` as static files, and unknown paths fall back to `index
    adds "slightly better/worse" leans the same way (|z| ≥ 1.15 and 15% apart). Sessions: next game starts within 30 minutes
    (start estimated from both clocks). Clock shares count from each side's first reading, since
    Lichess arena berserk halves the clock. Time by phase reads only the newest 300 games.
-7. **Puzzles (next):** from the player's own mistakes: only positions with one clear best move,
-   engine-checked answers, hints
-8. Training recommendations: the coach's card, the daily recommendation, links from each
+7. ✅ Puzzles tab: "Picked for you" (Lichess puzzle database, CC0, built into public/puzzles by
+   scripts/build-puzzles.mjs from data/raw/, which git ignores; sets chosen from the skill
+   profile, rating −150…+250, seen puzzles skipped via localStorage) and "From your games"
+   (costliest mistakes, kept only when Stockfish's best move beats the second by ≥15 win%).
+   Board: chessground (GPL-3.0), chessnut pieces (Apache 2.0), green board #d9e4d3/#6f9a7f.
+8. **Training recommendations (next):** the coach's card, the daily recommendation, links from each
    weakness to its training
 9. Launch polish: privacy page, licence notices, analytics, README
 

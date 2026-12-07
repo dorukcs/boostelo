@@ -1,0 +1,57 @@
+/*
+ * The puzzle board: chessground (GPL-3.0) with the chessnut pieces by Alexis Luengas
+ * (Apache 2.0, licence in /pieces/chessnut/LICENSE.txt) on a muted green board.
+ */
+@import '@lichess-org/chessground/assets/chessground.base.css';
+@import '@lichess-org/chessground/assets/chessground.brown.css';
+
+/* Squares #d9e4d3 and #6f9a7f, drawn as one SVG. */
+cg-board {
+  background-color: #d9e4d3;
+  background-image: url('data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA4IDgiIHNoYXBlLXJlbmRlcmluZz0iY3Jpc3BFZGdlcyI+PHJlY3Qgd2lkdGg9IjgiIGhlaWdodD0iOCIgZmlsbD0iI2Q5ZTRkMyIvPjxwYXRoIGZpbGw9IiM2ZjlhN2YiIGQ9Ik0xIDBoMXYxaC0xek0zIDBoMXYxaC0xek01IDBoMXYxaC0xek03IDBoMXYxaC0xek0wIDFoMXYxaC0xek0yIDFoMXYxaC0xek00IDFoMXYxaC0xek02IDFoMXYxaC0xek0xIDJoMXYxaC0xek0zIDJoMXYxaC0xek01IDJoMXYxaC0xek03IDJoMXYxaC0xek0wIDNoMXYxaC0xek0yIDNoMXYxaC0xek00IDNoMXYxaC0xek02IDNoMXYxaC0xek0xIDRoMXYxaC0xek0zIDRoMXYxaC0xek01IDRoMXYxaC0xek03IDRoMXYxaC0xek0wIDVoMXYxaC0xek0yIDVoMXYxaC0xek00IDVoMXYxaC0xek02IDVoMXYxaC0xek0xIDZoMXYxaC0xek0zIDZoMXYxaC0xek01IDZoMXYxaC0xek03IDZoMXYxaC0xek0wIDdoMXYxaC0xek0yIDdoMXYxaC0xek00IDdoMXYxaC0xek02IDdoMXYxaC0xeiIvPjwvc3ZnPg==');
+}
+
+cg-board square.last-move {
+  background-color: rgba(255, 214, 102, 0.45);
+}
+
+cg-board square.selected {
+  background-color: rgba(0, 213, 140, 0.4);
+}
+
+.cg-wrap piece.king.white {
+  background-image: url('/pieces/chessnut/wK.svg');
+}
+.cg-wrap piece.queen.white {
+  background-image: url('/pieces/chessnut/wQ.svg');
+}
+.cg-wrap piece.rook.white {
+  background-image: url('/pieces/chessnut/wR.svg');
+}
+.cg-wrap piece.bishop.white {
+  background-image: url('/pieces/chessnut/wB.svg');
+}
+.cg-wrap piece.knight.white {
+  background-image: url('/pieces/chessnut/wN.svg');
+}
+.cg-wrap piece.pawn.white {
+  background-image: url('/pieces/chessnut/wP.svg');
+}
+.cg-wrap piece.king.black {
+  background-image: url('/pieces/chessnut/bK.svg');
+}
+.cg-wrap piece.queen.black {
+  background-image: url('/pieces/chessnut/bQ.svg');
+}
+.cg-wrap piece.rook.black {
+  background-image: url('/pieces/chessnut/bR.svg');
+}
+.cg-wrap piece.bishop.black {
+  background-image: url('/pieces/chessnut/bB.svg');
+}
+.cg-wrap piece.knight.black {
+  background-image: url('/pieces/chessnut/bN.svg');
+}
+.cg-wrap piece.pawn.black {
+  background-image: url('/pieces/chessnut/bP.svg');
+}
