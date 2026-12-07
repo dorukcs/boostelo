@@ -150,9 +150,9 @@ function caveat(c: CategoryResult, games: number): string | null {
  * ---------------------------------------------------------------------------------------------- */
 
 /** The overview's skill profile: the biggest weakness in plain words, then the rest in brief. */
-export function SkillCard({ games, weaknessesHref, analysisHref }: {
+export function SkillCard({ games, skillsHref, analysisHref }: {
   games: Game[]
-  weaknessesHref: string
+  skillsHref: string
   analysisHref: string
 }) {
   const state = useSkillProfile(games)
@@ -203,8 +203,8 @@ export function SkillCard({ games, weaknessesHref, analysisHref }: {
         </div>
       </div>
       <a
-        href={weaknessesHref}
-        onClick={(e) => followLink(e, weaknessesHref)}
+        href={skillsHref}
+        onClick={(e) => followLink(e, skillsHref)}
         className="mt-4 inline-block text-sm font-medium text-brand hover:text-brand-hover"
       >
         See all ten skills →
@@ -260,10 +260,10 @@ function EvidenceChips({ evidence }: { evidence: Evidence[] }) {
 }
 
 /* ------------------------------------------------------------------------------------------------
- * Weaknesses page
+ * Skills page
  * ---------------------------------------------------------------------------------------------- */
 
-export function Weaknesses({ games, analysisHref, openingsHref }: {
+export function Skills({ games, analysisHref, openingsHref }: {
   games: Game[]
   analysisHref: string
   openingsHref: string
@@ -275,7 +275,7 @@ export function Weaknesses({ games, analysisHref, openingsHref }: {
   }, [a.status])
   const state = useSkillProfile(games)
   const { profile } = state
-  if (!profile) return <NotReady state={state} analysisHref={analysisHref} title="Weaknesses" />
+  if (!profile) return <NotReady state={state} analysisHref={analysisHref} title="Skills" />
 
   const byId = new Map(profile.categories.map((c) => [c.id, c]))
   const left = state.total - state.analysed

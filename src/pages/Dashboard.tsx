@@ -10,7 +10,7 @@ import type { Game, Platform, Profile, TimeClass } from '../types/game'
 import { setGames } from '../engine/runner'
 import { Analysis } from './Analysis'
 import { Openings } from './Openings'
-import { SkillCard, Weaknesses } from './Weaknesses'
+import { SkillCard, Skills } from './Skills'
 
 // Recharts is most of the dashboard's code; the overview's chart loads it on its own.
 const RatingChart = lazy(() => import('../components/RatingChart').then((m) => ({ default: m.RatingChart })))
@@ -87,8 +87,8 @@ export default function Dashboard({ platform, username, view, mode, count }: {
                     <Openings games={games.games} />
                   ) : view === 'analysis' ? (
                     <Analysis games={games.games} />
-                  ) : view === 'weaknesses' ? (
-                    <Weaknesses
+                  ) : view === 'skills' ? (
+                    <Skills
                       games={games.games}
                       analysisHref={path({ view: 'analysis' })}
                       openingsHref={path({ view: 'openings' })}
@@ -152,7 +152,7 @@ function PlayerHeader({ profile, platform, active, count, onMode, onCount }: {
 const VIEW_LABEL: Record<View, string> = {
   overview: 'Overview',
   openings: 'Openings',
-  weaknesses: 'Weaknesses',
+  skills: 'Skills',
   analysis: 'Analysis',
 }
 
@@ -227,7 +227,7 @@ function Overview({ games, profile, active, href }: {
         <FormCard o={o} />
       </div>
 
-      <SkillCard games={games} weaknessesHref={href('weaknesses')} analysisHref={href('analysis')} />
+      <SkillCard games={games} skillsHref={href('skills')} analysisHref={href('analysis')} />
     </div>
   )
 }

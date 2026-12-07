@@ -16,6 +16,12 @@ describe('parseRoute', () => {
   it('reads the dashboard page, defaulting to the overview', () => {
     expect(parseRoute('/chesscom/abc/openings', '?mode=rapid')).toMatchObject({ view: 'openings', mode: 'rapid' })
     expect(parseRoute('/chesscom/abc/nonsense', '')).toMatchObject({ view: 'overview' })
+    expect(parseRoute('/chesscom/abc/constructor', '')).toMatchObject({ view: 'overview' })
+  })
+
+  it('opens renamed pages under their new name', () => {
+    expect(parseRoute('/lichess/abc/weaknesses', '')).toMatchObject({ view: 'skills' })
+    expect(parseRoute('/lichess/abc/skills', '')).toMatchObject({ view: 'skills' })
   })
   it('falls back to defaults for unknown modes and counts', () => {
     expect(parseRoute('/chesscom/abc', '?mode=bullet&games=37')).toMatchObject({ mode: null, count: DEFAULT_COUNT })

@@ -40,7 +40,7 @@ Cloudflare serves `dist/` as static files, and unknown paths fall back to `index
   the time). On 21 analysed Lichess games Quick's accuracy was within about 1 point of
   Thorough, and per-game blunder counts matched Lichess in 28 of 42 sides against 30. `cache.ts` keeps results in IndexedDB keyed by game
   id and `ANALYSIS_VERSION` (bump it when search settings change).
-- `src/lib/`: a tiny router (`/:platform/:username[/openings|/weaknesses|/analysis]?mode=rapid|blitz&games=N|all`;
+- `src/lib/`: a tiny router (`/:platform/:username[/openings|/skills|/analysis]?mode=rapid|blitz&games=N|all`;
   the overview has no page segment, so old links still work), the
   `useProfile`/`useGames` hooks (session cache by platform/user/mode/count), `useSkillProfile`
   (needs 20 analysed games) and formatting.
@@ -123,7 +123,7 @@ Cloudflare serves `dist/` as static files, and unknown paths fall back to `index
    converting/defending compare points from ≥85/≤15 win% with a z-test; ranked by win% lost per
    game beyond the opponents. An earlier own-moves baseline handed every club player the same
    strengths (opening, defending), so don't go back to it. Overview card shows the top weakness
-   with evidence moves; Weaknesses page shows all ten
+   with evidence moves; Skills page shows all ten, strengths and weaknesses (`/weaknesses` still opens it)
 6. **Behaviour page (next):** time pressure, streaks/tilt, game number in a session, ahead vs behind,
    stronger vs weaker opponents
 7. Puzzles from the player's own mistakes: only positions with one clear best move,
