@@ -5,7 +5,7 @@ import type { Game } from '../types/game'
 import { loadAnalyses, saveAnalysis } from './cache'
 import { analyseMoves, Stockfish } from './stockfish'
 
-/** Nodes searched per position. Thorough is about depth 15 and 0.15 s a position on a laptop. */
+/** Nodes searched per position. Thorough is about depth 15 and 0.15 s a position on a laptop; Quick, the default, half that. */
 export const DEPTH_NODES = { thorough: 100_000, quick: 50_000 } as const
 export type Depth = keyof typeof DEPTH_NODES
 
@@ -17,7 +17,7 @@ export interface Settings {
   depth: Depth
 }
 
-const DEFAULT_SETTINGS: Settings = { speed: 'balanced', depth: 'thorough' }
+const DEFAULT_SETTINGS: Settings = { speed: 'balanced', depth: 'quick' }
 const SETTINGS_KEY = 'boostelo:engine-settings'
 
 function readSettings(): Settings {
@@ -25,7 +25,7 @@ function readSettings(): Settings {
     const saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? '{}') as Partial<Settings>
     return {
       speed: saved.speed === 'gentle' || saved.speed === 'fast' ? saved.speed : DEFAULT_SETTINGS.speed,
-      depth: saved.depth === 'quick' ? 'quick' : DEFAULT_SETTINGS.depth,
+      depth: saved.depth === 'thorough' ? 'thorough' : DEFAULT_SETTINGS.depth,
     }
   } catch {
     return DEFAULT_SETTINGS

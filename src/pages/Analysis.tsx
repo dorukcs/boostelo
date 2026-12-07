@@ -192,10 +192,10 @@ function speedInfo(speed: Speed, n: number): string {
 }
 
 const DEPTH_INFO: Record<Depth, string> = {
-  thorough:
-    'About depth 15 for every move. The default, and the closest match to Lichess on how many blunders each game has.',
   quick:
-    "Half the search per move, so it finishes in about half the time. Tested on 21 games: accuracy was within about 1 point of Thorough on average, but blunder counts matched Lichess's a little less often (28 of 42 against 30).",
+    "The default: half the search per move, so it finishes in about half the time of Thorough. Tested on 21 games, accuracy was within about 1 point of Thorough's, and blunder counts matched Lichess's in 28 of 42 sides against Thorough's 30.",
+  thorough:
+    'About depth 15 for every move, taking twice as long. The closest match to Lichess on how many blunders each game has.',
 }
 
 /** Optional speed and depth controls; the choice is remembered in this browser. */
@@ -225,8 +225,8 @@ function EngineSettings({ a }: { a: AnalysisSnapshot }) {
             value={depth}
             onChange={(v) => void changeSettings({ depth: v })}
             options={[
-              { id: 'thorough', label: 'Thorough' },
               { id: 'quick', label: 'Quick' },
+              { id: 'thorough', label: 'Thorough' },
             ]}
           />
         </div>

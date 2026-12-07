@@ -37,7 +37,7 @@ Cloudflare serves `dist/` as static files, and unknown paths fall back to `index
   it follows the dashboard's selected games on every page. Optional settings on the Analysis
   page, remembered in localStorage: Speed (Gentle 1 engine; Balanced, the default, leaves 2
   cores free and runs at most 2 on touch devices; Fast uses every spare core, at most 4 on
-  touch devices) and Depth (Thorough 100k nodes, about depth 15, the default; Quick 50k, half
+  touch devices) and Depth (Quick 50k nodes, the default; Thorough 100k, about depth 15, twice
   the time). On 21 analysed Lichess games Quick's accuracy was within about 1 point of
   Thorough, and per-game blunder counts matched Lichess in 28 of 42 sides against 30. `cache.ts` keeps results in IndexedDB keyed by game
   id and `ANALYSIS_VERSION` (bump it when search settings change).
@@ -80,7 +80,7 @@ Cloudflare serves `dist/` as static files, and unknown paths fall back to `index
 
 - **Rapid and blitz are always analysed separately, never combined.** Every page follows the
   rapid/blitz toggle. Bullet, daily and variant games are excluded.
-- **Players choose how many recent games to analyse:** 50, 100, 250 (the default), 500,
+- **Players choose how many recent games to analyse:** 50, 100 (the default), 250, 500,
   1000 or all. This applies per game type.
 - **Every statistic shows its sample size.** Small samples get uncertainty (intervals or
   shrinkage), not bare percentages.
