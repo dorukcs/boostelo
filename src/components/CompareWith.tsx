@@ -40,21 +40,12 @@ export function CompareWithToggle({ bench, level = false }: { bench: BenchmarkSt
 }
 
 function DatabaseNote({ bench, higher }: { bench: Benchmark; higher: boolean }) {
-  const rating = higher ? bench.targetRating : bench.rating
-  const lichess = higher ? bench.target : bench.level
-  const who = higher ? `Players rated ${about(rating)}, ${TARGET_GAP} above your ${bench.rating}` : `Players rated ${about(rating)}, like you`
+  const site = bench.platform === 'lichess' ? 'Lichess' : 'Chess.com'
   return (
     <>
-      {bench.platform === 'lichess' ? (
-        <>{who}, in the same kinds of positions, from games in the Lichess open database.</>
-      ) : (
-        <>
-          {who} on Chess.com. The comparison data comes from the Lichess open database, where that is
-          {` ${about(lichess)}`}: Chess.com ratings are converted with published comparisons of players
-          on both sites, so it's an estimate, give or take about 100.
-        </>
-      )}
-      {higher && ' A guide to the next step up, not a verdict.'}
+      {higher
+        ? `Players rated ${about(bench.targetRating)} on ${site}, ${TARGET_GAP} above your ${bench.rating}, in the same kinds of positions. A guide to the next step up, not a verdict.`
+        : `Players rated ${about(bench.rating)} on ${site}, like you, in the same kinds of positions.`}
     </>
   )
 }
