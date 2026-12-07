@@ -72,6 +72,11 @@ export const SKILL: Record<CategoryId, SkillCopy> = {
 }
 
 /** Link to the Puzzles page training one skill. */
+/** The puzzles page on its "Picked for you" tab (the page opens on "From your games"). */
+export function pickedHref(puzzlesHref: string): string {
+  return `${puzzlesHref}${puzzlesHref.includes('?') ? '&' : '?'}source=picked`
+}
+
 export function trainHref(puzzlesHref: string, id: CategoryId): string {
   return `${puzzlesHref}${puzzlesHref.includes('?') ? '&' : '?'}train=${id}`
 }

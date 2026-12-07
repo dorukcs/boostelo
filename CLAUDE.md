@@ -139,7 +139,7 @@ Cloudflare serves `dist/` as static files, and unknown paths fall back to `index
    adds "slightly better/worse" leans the same way (|z| ≥ 1 and 10% apart). Sessions: next game starts within 30 minutes
    (start estimated from both clocks). Clock shares count from each side's first reading, since
    Lichess arena berserk halves the clock. Time by phase reads only the newest 300 games.
-7. ✅ Puzzles tab: "Picked for you" (Lichess puzzle database, CC0, built into public/puzzles by
+7. ✅ Puzzles tab (opens on "From your games"; training buttons add `source=picked`): "Picked for you" (Lichess puzzle database, CC0, built into public/puzzles by
    scripts/build-puzzles.mjs from data/raw/, which git ignores; sets chosen from the skill
    profile, rating −150…+250, seen puzzles skipped via localStorage; time-trouble puzzles run against a 15 s clock, and running out counts as a miss) and "From your games"
    (costliest mistakes, kept only when Stockfish's best move beats the second by ≥15 win%).

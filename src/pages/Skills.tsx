@@ -5,7 +5,7 @@ import { toneText, verdictColour, type Strength, type Tone } from '../lib/verdic
 import { start, useAnalysis } from '../engine/runner'
 import { pct, possessive, RESULT_COLOUR, shortDate } from '../lib/format'
 import { followLink } from '../lib/router'
-import { SKILL, trainHref } from '../lib/skills'
+import { pickedHref, SKILL, trainHref } from '../lib/skills'
 import { MIN_PROFILE_GAMES, useSkillProfile, type SkillProfileState } from '../lib/useSkillProfile'
 import type { Game } from '../types/game'
 
@@ -155,8 +155,8 @@ export function SkillCard({ player, games, skillsHref, analysisHref, puzzlesHref
       )}
       <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2">
         <a
-          href={puzzlesHref}
-          onClick={(e) => followLink(e, puzzlesHref)}
+          href={pickedHref(puzzlesHref)}
+          onClick={(e) => followLink(e, pickedHref(puzzlesHref))}
           className="rounded-lg bg-brand px-4 py-2 text-sm font-semibold text-zinc-950 hover:bg-brand-hover"
         >
           Start personalised training
@@ -314,8 +314,8 @@ export function Skills({ games, analysisHref, openingsHref, puzzlesHref }: {
               </ol>
             </div>
             <a
-              href={puzzlesHref}
-              onClick={(e) => followLink(e, puzzlesHref)}
+              href={pickedHref(puzzlesHref)}
+              onClick={(e) => followLink(e, pickedHref(puzzlesHref))}
               className="rounded-lg bg-brand px-4 py-2 text-sm font-semibold text-zinc-950 hover:bg-brand-hover"
             >
               Start personalised training
@@ -522,7 +522,8 @@ function RatePlot({ c }: { c: CategoryResult }) {
   if (!c.rate || !c.baseline) return <span className="text-xs text-zinc-500">Not enough moves to compare</span>
   // Position on the log scale, before clipping: beyond ±1 is off the chart.
   const raw = (rate: number) => -Math.log(Math.max(rate, 1e-3) / c.baseline!) / LOG_RANGE
-  const x = (rate: number) => `${((Math.max(-1, Math.min(1, raw(rate))) + 1) / 2) * 100}%`
+  const pos = (rate: number) => ((Math.max(-1, Math.min(1, raw(rate))) + 1) / 2) * 100
+  const x = (rate: number) => `${pos(rate)}%`
   // The dot can't be drawn beyond the scale: an arrow at the edge says "even further this way".
   const off = raw(c.rate.value) > 1 ? 'right' : raw(c.rate.value) < -1 ? 'left' : null
   const colour = markColour(c)
@@ -534,7 +535,13 @@ function RatePlot({ c }: { c: CategoryResult }) {
         <div aria-hidden className="absolute -inset-y-0.5 left-1/2 w-0.5 -translate-x-1/2 rounded-full bg-zinc-400" />
         <div
           className="absolute top-1/2 h-0.5 -translate-y-1/2 rounded-full"
-          style={{ left: x(c.rate.high), right: `calc(100% - ${x(c.rate.low)})`, background: colour, opacity: 0.7 }}
+          style={{
+            // Off the scale, the range runs into the edge: keep a stretch of it visible up to the arrow.
+            left: `${off === 'right' ? Math.min(pos(c.rate.high), 90) : pos(c.rate.high)}%`,
+            right: `${100 - (off === 'left' ? Math.max(pos(c.rate.low), 10) : pos(c.rate.low))}%`,
+            background: colour,
+            opacity: 0.7,
+          }}
         />
         {off ? (
           <svg

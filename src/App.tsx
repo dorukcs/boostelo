@@ -21,10 +21,10 @@ export default function App() {
   useEffect(() => {
     document.title =
       route.page === 'dashboard'
-        ? `${route.username} · ${VIEW_TITLE[route.view]} — BoostElo`
+        ? `${route.username} · ${VIEW_TITLE[route.view]} — BoostElo chess`
         : route.page === 'privacy'
           ? 'Privacy — BoostElo'
-          : 'BoostElo — Understand your game'
+          : 'BoostElo — Free chess coaching from your own games'
   }, [route])
   return (
     <>

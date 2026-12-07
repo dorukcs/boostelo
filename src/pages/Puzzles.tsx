@@ -111,11 +111,13 @@ function reasonFor(focus: Focus, profile: SkillProfile | null): string {
 type Mode = 'picked' | 'own'
 
 export function Puzzles({ games, analysisHref, skillsHref }: { games: Game[]; analysisHref: string; skillsHref: string }) {
-  const [mode, setMode] = useState<Mode>('picked')
-  const { profile, analysed } = useSkillProfile(games)
+  const params = new URLSearchParams(location.search)
   // A link from a skill trains that skill alone: /puzzles?train=endgame.
-  const asked = new URLSearchParams(location.search).get('train')
+  const asked = params.get('train')
   const train = asked && asked in SKILL ? (asked as CategoryId) : null
+  // The page opens on the player's own mistakes; training links ask for the picked set.
+  const [mode, setMode] = useState<Mode>(train || params.get('source') === 'picked' ? 'picked' : 'own')
+  const { profile, analysed } = useSkillProfile(games)
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -124,8 +126,8 @@ export function Puzzles({ games, analysisHref, skillsHref }: { games: Game[]; an
           value={mode}
           onChange={setMode}
           options={[
-            { id: 'picked', label: 'Picked for you' },
             { id: 'own', label: 'From your games' },
+            { id: 'picked', label: 'Picked for you' },
           ]}
         />
         <p className="text-xs text-zinc-500">
