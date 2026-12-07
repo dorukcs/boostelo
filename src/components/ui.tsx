@@ -11,7 +11,7 @@ export function Logo({ onClick }: { onClick?: () => void }) {
       }}
       className="inline-flex items-center gap-2 text-lg font-semibold tracking-tight"
     >
-      <img src="/favicon.svg" alt="" className="size-7" />
+      <img src="/icon.svg?v=2" alt="" className="size-7" />
       <span>
         Boost<span className="text-emerald-400">Elo</span>
       </span>
