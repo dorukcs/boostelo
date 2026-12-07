@@ -1,8 +1,8 @@
 import type { ReactNode } from 'react'
 
 const LOGO_SIZE = {
-  md: { link: 'gap-2.5 text-xl', mark: 'h-9' },
-  lg: { link: 'gap-3.5 text-3xl', mark: 'h-14' },
+  md: { link: 'gap-2 text-xl', mark: 'h-8' },
+  lg: { link: 'gap-2.5 text-3xl', mark: 'h-10' },
 }
 
 /** The queen mark and wordmark. The mark is the logo alone, cropped tight, so it isn't lost in padding. */
