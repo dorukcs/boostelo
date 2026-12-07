@@ -19,3 +19,12 @@ cg-board square.last-move {
 cg-board square.selected {
   background-color: rgba(0, 213, 140, 0.4);
 }
+
+/* A hint marks the piece to move (and then its square to go to) in blue; a wrong try stays red. */
+cg-board square.hint {
+  background-color: rgba(37, 99, 235, 0.55);
+}
+
+cg-board square.wrong {
+  background-color: rgba(229, 72, 77, 0.6);
+}
