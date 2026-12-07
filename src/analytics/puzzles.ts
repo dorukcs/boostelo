@@ -74,7 +74,12 @@ export interface Puzzle {
   /** Lichess puzzles: the stored row, so a missed puzzle can come back for review. */
   raw?: RawPuzzle
   url: string
+  /** A countdown in seconds, for time-trouble training; running out counts as a miss. */
+  seconds?: number
 }
+
+/** The clock on a time-trouble puzzle: quick tactics should take well under this. */
+export const TIME_TROUBLE_SECONDS = 15
 
 /** Turns a stored Lichess puzzle into a puzzle, playing the opponent's setup move. */
 export function fromLichess(raw: RawPuzzle, reason: string): Puzzle {
@@ -289,6 +294,8 @@ export function focusFor(profile: SkillProfile | null, weakOpenings: string[], m
 export interface Review {
   raw: RawPuzzle
   reason: string
+  /** The clock it was missed with, so a time-trouble puzzle comes back timed. */
+  seconds?: number
   /** Solved reviews in a row so far, and when it's next due (ms). */
   streak: number
   due: number
@@ -305,7 +312,14 @@ export const REVIEW_DAYS = [1, 3, 7]
 export function nextReview(entry: Review | undefined, puzzle: Puzzle, result: 'solved' | 'failed', now: number): Review | null {
   if (result === 'failed') {
     if (!puzzle.raw) return entry ?? null
-    return { raw: puzzle.raw, reason: entry?.reason ?? puzzle.reason, streak: 0, due: now + REVIEW_DAYS[0] * DAY }
+    const seconds = entry?.seconds ?? puzzle.seconds
+    return {
+      raw: puzzle.raw,
+      reason: entry?.reason ?? puzzle.reason,
+      ...(seconds ? { seconds } : {}),
+      streak: 0,
+      due: now + REVIEW_DAYS[0] * DAY,
+    }
   }
   if (!entry) return null
   const streak = entry.streak + 1

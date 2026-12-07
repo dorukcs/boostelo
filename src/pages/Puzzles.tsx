@@ -14,6 +14,7 @@ import {
   ownCandidates,
   pickNear,
   SET_LABEL,
+  TIME_TROUBLE_SECONDS,
   type Focus,
   type OpeningFile,
   type Puzzle,
@@ -188,7 +189,7 @@ function Picked({ games, profile, analysed, skillsHref, train }: {
         const seed = Math.floor(Date.now() / 86_400_000) * 31 + round
         // Missed puzzles that are due come back first, in the mixed sessions.
         const reviews = single ? [] : dueReviews(readJson<Record<string, Review>>(REVIEWS_KEY, {}), Date.now(), SESSION_REVIEWS)
-        const review = reviews.map((r) => fromLichess(r.raw, `Review · ${r.reason}`))
+        const review = reviews.map((r) => ({ ...fromLichess(r.raw, `Review · ${r.reason}`), seconds: r.seconds }))
         const perFocus = Math.ceil((SESSION_SIZE - review.length) / focus.length)
         const groups: Puzzle[][] = []
         for (const f of focus) {
@@ -198,7 +199,9 @@ function Picked({ games, profile, analysed, skillsHref, train }: {
           ]
           const lists = await Promise.all(files.map((p) => load<RawPuzzle[]>(p)))
           const picked = pickNear(lists.flat(), rating, perFocus, seen, seed)
-          groups.push(picked.map((raw) => fromLichess(raw, reasonFor(f, profile))))
+          // Time trouble is trained against a clock: the pressure is the point.
+          const seconds = f.skill === 'timeTrouble' ? TIME_TROUBLE_SECONDS : undefined
+          groups.push(picked.map((raw) => ({ ...fromLichess(raw, reasonFor(f, profile)), seconds })))
         }
         // Interleave the focuses, so a session isn't all one theme.
         const mixed: Puzzle[] = [...review]
@@ -469,6 +472,7 @@ function Solver({ puzzle, onResult, onNext, children }: {
   /** The last wrong try, kept red on the board until the next good move. */
   const [wrong, setWrong] = useState<[string, string] | null>(null)
   const failed = useRef(false)
+  const clock = useClock(puzzle.seconds, status === 'playing' || status === 'wrong')
   const timers = useRef<number[]>([])
   useEffect(() => () => timers.current.forEach(clearTimeout), [])
   const later = (fn: () => void, ms: number) => timers.current.push(window.setTimeout(fn, ms))
@@ -479,6 +483,12 @@ function Solver({ puzzle, onResult, onNext, children }: {
       onResult('failed')
     }
   }
+
+  // Running out of time counts as a miss; the puzzle can still be finished.
+  useEffect(() => {
+    if (clock.out) fail()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [clock.out])
 
   const play = (uci: string) => {
     chess.current.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] })
@@ -569,13 +579,18 @@ function Solver({ puzzle, onResult, onNext, children }: {
       <Card className="self-start">
         {children}
         <p className="mt-4 text-xs font-medium uppercase tracking-wide text-zinc-500">{puzzle.reason}</p>
+        {puzzle.seconds && <ClockBar seconds={puzzle.seconds} elapsed={clock.elapsed} status={status} />}
         <p className="mt-2 text-lg font-semibold">
           {status === 'solved'
-            ? 'Solved'
+            ? clock.out
+              ? 'Solved, but out of time'
+              : 'Solved'
             : status === 'shown'
               ? 'Solution shown'
-              : status === 'wrong'
-                ? 'Not that one. Try again'
+              : clock.out
+                ? 'Out of time. Finish it anyway'
+                : status === 'wrong'
+                  ? 'Not that one. Try again'
                 : puzzle.source === 'own'
                   ? `Find the better move for ${side}`
                   : `Find the best move for ${side}`}
@@ -642,5 +657,54 @@ function Solver({ puzzle, onResult, onNext, children }: {
         </p>
       </Card>
     </>
+  )
+}
+
+/* ------------------------------------------------------------------------------------------------
+ * Clock, for time-trouble puzzles
+ * ---------------------------------------------------------------------------------------------- */
+
+/** Seconds since the puzzle appeared, ticking while `running`; `out` once past the limit. */
+function useClock(seconds: number | undefined, running: boolean): { elapsed: number; out: boolean } {
+  const [elapsed, setElapsed] = useState(0)
+  // The Solver remounts for every puzzle, so the clock starts when the puzzle appears.
+  const started = useRef<number | null>(null)
+  useEffect(() => {
+    started.current = performance.now()
+  }, [])
+  useEffect(() => {
+    if (!seconds || !running) return
+    const id = window.setInterval(() => setElapsed((performance.now() - (started.current ?? performance.now())) / 1000), 100)
+    return () => clearInterval(id)
+  }, [seconds, running])
+  return { elapsed, out: !!seconds && elapsed >= seconds }
+}
+
+/** A draining bar with the seconds left, red for the last third; the time taken once it's over. */
+function ClockBar({ seconds, elapsed, status }: { seconds: number; elapsed: number; status: Status }) {
+  const left = Math.max(0, seconds - elapsed)
+  const done = status === 'solved' || status === 'shown'
+  const colour = left <= seconds / 3 ? RESULT_COLOUR.loss : '#00d58c'
+  return (
+    <div className="mt-3" role="timer" aria-label={`${Math.ceil(left)} seconds left`}>
+      <div className="flex items-baseline justify-between text-xs tabular-nums">
+        <span className="text-zinc-400">
+          {done && status === 'solved'
+            ? `Solved in ${elapsed.toFixed(1)} s`
+            : left === 0
+              ? 'Out of time'
+              : `${seconds} s on the clock, like a real time scramble`}
+        </span>
+        <span className="font-semibold" style={{ color: left === 0 ? RESULT_COLOUR.loss : '#e4e4e7' }}>
+          {Math.ceil(left)} s
+        </span>
+      </div>
+      <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-zinc-800">
+        <div
+          className="h-full rounded-full transition-[width] duration-100 ease-linear"
+          style={{ width: `${(left / seconds) * 100}%`, background: colour }}
+        />
+      </div>
+    </div>
   )
 }

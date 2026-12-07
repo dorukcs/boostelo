@@ -139,7 +139,7 @@ Cloudflare serves `dist/` as static files, and unknown paths fall back to `index
    Lichess arena berserk halves the clock. Time by phase reads only the newest 300 games.
 7. ✅ Puzzles tab: "Picked for you" (Lichess puzzle database, CC0, built into public/puzzles by
    scripts/build-puzzles.mjs from data/raw/, which git ignores; sets chosen from the skill
-   profile, rating −150…+250, seen puzzles skipped via localStorage) and "From your games"
+   profile, rating −150…+250, seen puzzles skipped via localStorage; time-trouble puzzles run against a 15 s clock, and running out counts as a miss) and "From your games"
    (costliest mistakes, kept only when Stockfish's best move beats the second by ≥15 win%).
    Board: chessground (GPL-3.0), cburnett pieces by Colin M.L. Burnett (GPLv2+, in chessground's assets; the owner chose them
    over chessnut), green board #d9e4d3/#6f9a7f.
