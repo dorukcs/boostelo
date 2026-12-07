@@ -12,8 +12,12 @@ import { band, BANDS, ERROR_LOSS, type AnalysedGame } from './weaknesses'
  * Results are measured as score minus the score expected from the rating gap, in percentage
  * points, so matchmaking and rating changes don't fake a pattern. Mistakes are compared with the
  * opponents in the same games, as on the Skills page. Every comparison gets a p-value, and the
- * Holm method adjusts them together, since slicing games many ways finds some differences by
- * chance. A difference is "clear" only after that adjustment. These are associations, not causes.
+ * page grades each difference:
+ * - clear: passes after adjusting for every comparison on the page (Benjamini–Hochberg, a 10%
+ *   false discovery rate), since slicing games many ways finds some differences by chance;
+ * - likely: p < 0.05 on its own, but not after the adjustment;
+ * - slight: p < 0.25 and big enough to matter (each test sets its own minimum), an early sign.
+ * Anything else is "no clear difference". These are associations, not causes.
  */
 
 /** A group needs this many games (or moves, for mistakes) before it gets a number. */
@@ -42,6 +46,25 @@ export function normalCdf(z: number): number {
 /** Two-sided p-value of a z statistic. */
 export const pValue = (z: number) => 2 * (1 - normalCdf(Math.abs(z)))
 
+/** Grading thresholds (see the module comment). */
+export const FDR = 0.1
+export const LIKELY_P = 0.05
+export const SLIGHT_P = 0.25
+
+/** Benjamini–Hochberg adjusted p-values (q-values), in the input's order. */
+export function benjaminiHochberg(ps: number[]): number[] {
+  const m = ps.length
+  const order = ps.map((p, i) => ({ p, i })).sort((a, b) => b.p - a.p)
+  const out = Array<number>(m)
+  let running = 1
+  order.forEach(({ p, i }, k) => {
+    // k counts from the largest p; its rank from the smallest is m - k.
+    running = Math.min(running, (p * m) / (m - k))
+    out[i] = running
+  })
+  return out
+}
+
 /** Holm–Bonferroni adjusted p-values, in the input's order. */
 export function holm(ps: number[]): number[] {
   const order = ps.map((p, i) => ({ p, i })).sort((a, b) => a.p - b.p)
@@ -55,14 +78,28 @@ export function holm(ps: number[]): number[] {
 }
 
 /** A comparison between a group and its benchmark. `clear` is set after the Holm adjustment. */
+export type Level = 'clear' | 'likely' | 'slight'
+
 export interface Test {
   p: number
   /** Positive when the group does better than its benchmark. */
   effect: number
+  /** The smallest effect worth calling "slight", in the effect's units. */
+  small: number
+  /** Set by the page-wide grading; null means no clear difference. */
+  level: Level | null
   clear: boolean
 }
 
-function welch(a: number[], b: number[]): Test | null {
+const test = (p: number, effect: number, small: number): Test => ({ p, effect, small, level: null, clear: false })
+
+/** Smallest differences worth mentioning: score points, mistakes per 100 moves, shares, pace. */
+const SMALL_SCORE = 3
+const SMALL_ERRORS = 1
+const SMALL_SHARE = 0.03
+const SMALL_PACE = 0.05
+
+function welch(a: number[], b: number[], small: number): Test | null {
   if (a.length < MIN_GROUP_GAMES || b.length < MIN_GROUP_GAMES) return null
   const mean = (xs: number[]) => xs.reduce((s, x) => s + x, 0) / xs.length
   const variance = (xs: number[], m: number) => xs.reduce((s, x) => s + (x - m) ** 2, 0) / (xs.length - 1)
@@ -70,7 +107,7 @@ function welch(a: number[], b: number[]): Test | null {
   const mb = mean(b)
   const se = Math.sqrt(variance(a, ma) / a.length + variance(b, mb) / b.length)
   if (!(se > 0)) return null
-  return { p: pValue((ma - mb) / se), effect: ma - mb, clear: false }
+  return test(pValue((ma - mb) / se), ma - mb, small)
 }
 
 /* ------------------------------------------------------------------------------------------------
@@ -99,7 +136,7 @@ function scoreGroup(label: string, games: Game[], rest: Game[]): ScoreGroup {
     score: n ? games.reduce((s, g) => s + points(g.outcome), 0) / n : 0,
     expected: n ? games.reduce((s, g) => s + expectedScore(g.playerRating, g.opponentRating), 0) / n : 0,
     vsExpected: n >= MIN_GROUP_GAMES ? meanEstimate(games.map(residual)) : null,
-    test: welch(games.map(residual), rest.map(residual)),
+    test: welch(games.map(residual), rest.map(residual), SMALL_SCORE),
   }
 }
 
@@ -268,7 +305,7 @@ export function compareErrors(
     // Fewer mistakes than expected is better, so the effect is expected minus observed, per 100 moves.
     test:
       enough && variance > 0
-        ? { p: pValue((errors - expected) / Math.sqrt(variance)), effect: ((expected - errors) / moves) * 100, clear: false }
+        ? test(pValue((errors - expected) / Math.sqrt(variance)), ((expected - errors) / moves) * 100, SMALL_ERRORS)
         : null,
   }
 }
@@ -364,13 +401,13 @@ function timeUse(games: Game[], phasesOf: (g: Game) => Phase[]): TimeUse {
   const diffs = shares.map((s) => s.theirs.opening - s.mine.opening)
   const est = diffs.length >= MIN_GROUP_GAMES ? meanEstimate(diffs) : null
   const openingTest =
-    est && est.high > est.low ? { p: pValue(est.value / ((est.high - est.value) / 1.96)), effect: est.value, clear: false } : null
+    est && est.high > est.low ? test(pValue(est.value / ((est.high - est.value) / 1.96)), est.value, SMALL_SHARE) : null
 
   return {
     games: withClocks.length,
     lowTime: share(mine),
     opponentLowTime: share(theirs),
-    lowTimeTest: welch(theirs, mine),
+    lowTimeTest: welch(theirs, mine, SMALL_SHARE),
     withTrouble: scoreGroup('With time trouble', withClocks.filter(trouble), withClocks.filter((g) => !trouble(g))),
     withoutTrouble: scoreGroup('Without', withClocks.filter((g) => !trouble(g)), withClocks.filter(trouble)),
     phaseShare,
@@ -416,7 +453,7 @@ export function behaviour(
   const mean = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / xs.length
   const paceAfterLoss =
     afterLoss.length && otherwise.length
-      ? { ratio: mean(afterLoss) / mean(otherwise), test: welch(afterLoss, otherwise), games: afterLoss.length }
+      ? { ratio: mean(afterLoss) / mean(otherwise), test: welch(afterLoss, otherwise, SMALL_PACE), games: afterLoss.length }
       : null
 
   const clock = analysed
@@ -438,7 +475,7 @@ export function behaviour(
   return result
 }
 
-/** Applies the Holm adjustment across every test on the page and marks the clear ones. */
+/** Grades every test on the page together: clear, likely, slight or nothing. */
 function adjust(b: Behaviour): void {
   const tests: Test[] = [
     ...b.ratingGap.map((g) => g.test),
@@ -451,6 +488,10 @@ function adjust(b: Behaviour): void {
     ...(b.clock ?? []).map((g) => g.test),
     ...(b.balance ?? []).map((g) => g.test),
   ].filter((t): t is Test => t !== null)
-  const adjusted = holm(tests.map((t) => t.p))
-  tests.forEach((t, i) => (t.clear = adjusted[i] < 0.05))
+  const q = benjaminiHochberg(tests.map((t) => t.p))
+  tests.forEach((t, i) => {
+    t.level =
+      q[i] < FDR ? 'clear' : t.p < LIKELY_P ? 'likely' : t.p < SLIGHT_P && Math.abs(t.effect) >= t.small ? 'slight' : null
+    t.clear = t.level === 'clear'
+  })
 }

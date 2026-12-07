@@ -6,6 +6,7 @@ import {
   SESSION_GAP,
   type Behaviour as BehaviourData,
   type ErrorGroup,
+  type Level,
   type ScoreGroup,
   type Test,
 } from '../analytics/behaviour'
@@ -19,18 +20,18 @@ import type { Game } from '../types/game'
 
 type Tone = 'good' | 'bad' | 'neutral'
 
-/** A question's one-line answer: the clearest finding, a hint, or "no clear pattern". */
+/** A question's one-line answer: the strongest finding, or "no clear pattern". */
 interface Answer {
   text: string
   tone: Tone
+  /** How sure the finding is; null for no finding. */
+  level: Level | null
   /** Other clear findings under the same question. */
   more: string[]
 }
 
 const TONE_COLOUR: Record<Tone, string> = { good: RESULT_COLOUR.win, bad: RESULT_COLOUR.loss, neutral: '#a1a1aa' }
 const GREY = '#71717a'
-/** Unadjusted p below this, but not clear after the adjustment, is shown as a hint. */
-const HINT_P = 0.05
 
 const gamesLabel = (n: number) => `${n.toLocaleString()} ${n === 1 ? 'game' : 'games'}`
 const capitalise = (s: string) => s[0].toUpperCase() + s.slice(1)
@@ -79,17 +80,30 @@ const errorFinding = (g: ErrorGroup, where: string): Finding | null =>
       }
     : null
 
-/** Clear findings first (largest effect first); otherwise the strongest hint; otherwise a fallback. */
+const LEVEL_RANK: Record<Level, number> = { clear: 0, likely: 1, slight: 2 }
+
+/**
+ * The strongest finding first: clear ones (largest effect first), then likely, then slight.
+ * Other findings at the same level are listed under it; with none, the fallback.
+ */
 function answer(findings: (Finding | null)[], fallback: string): Answer {
-  const real = findings.filter((f): f is Finding => f !== null)
-  const clear = real.filter((f) => f.test.clear).sort((a, b) => Math.abs(b.test.effect) - Math.abs(a.test.effect))
-  if (clear.length) {
-    const [top, ...rest] = clear
-    return { text: top.text, tone: top.test.effect >= 0 ? 'good' : 'bad', more: rest.map((f) => f.text) }
+  const graded = findings
+    .filter((f): f is Finding => f !== null && f.test.level !== null)
+    .sort((a, b) => LEVEL_RANK[a.test.level!] - LEVEL_RANK[b.test.level!] || a.test.p - b.test.p)
+  if (!graded.length) return { text: fallback, tone: 'neutral', level: null, more: [] }
+  const [top, ...rest] = graded
+  return {
+    text: top.text,
+    tone: top.test.effect >= 0 ? 'good' : 'bad',
+    level: top.test.level,
+    more: rest.filter((f) => f.test.level === top.test.level).map((f) => f.text),
   }
-  const hint = real.filter((f) => f.test.p < HINT_P).sort((a, b) => a.test.p - b.test.p)[0]
-  if (hint) return { text: `${hint.text.replace(/\.$/, '')} (a hint, not clear yet).`, tone: 'neutral', more: [] }
-  return { text: fallback, tone: 'neutral', more: [] }
+}
+
+/** The label shown before an answer, e.g. "Slightly worse". */
+function levelLabel(level: Level, tone: Tone): string {
+  const dir = tone === 'good' ? 'better' : 'worse'
+  return level === 'clear' ? (tone === 'good' ? 'Strength' : 'Weakness') : level === 'likely' ? `Likely ${dir}` : `Slightly ${dir}`
 }
 
 const enoughGroups = (groups: ScoreGroup[]) => groups.some((g) => g.vsExpected)
@@ -134,11 +148,11 @@ function clockFindings(b: BehaviourData): (Finding | null)[] {
 function resultFindings(b: BehaviourData): (Finding | null)[] {
   const findings = b.afterResult.map(scoreFinding)
   const p = b.paceAfterLoss
-  if (p?.test)
+  // Playing faster after a loss is the usual sign of tilt; playing slower isn't a problem.
+  if (p?.test && p.ratio < 1)
     findings.push({
-      text: `After a loss you play ${Math.abs((p.ratio - 1) * 100).toFixed(0)}% ${p.ratio < 1 ? 'faster' : 'slower'} than after a win or draw (${gamesLabel(p.games)}).`,
-      // Playing faster after a loss is the usual sign of tilt, so call it bad either way it's clear.
-      test: { ...p.test, effect: -Math.abs(p.test.effect) },
+      text: `After a loss you play ${Math.abs((p.ratio - 1) * 100).toFixed(0)}% faster than after a win or draw (${gamesLabel(p.games)}).`,
+      test: p.test,
     })
   return findings
 }
@@ -163,7 +177,7 @@ export function BehaviourPage({ games, analysisHref }: { games: Game[]; analysis
       title: 'Do you play worse late in a session?',
       answer: enoughGroups(b.sessionNumber)
         ? answer(b.sessionNumber.map(scoreFinding), 'No clear pattern: your results hold up through a session.')
-        : { text: 'Not enough games yet.', tone: 'neutral', more: [] },
+        : { text: 'Not enough games yet.', tone: 'neutral', level: null, more: [] },
       body: (
         <>
           <ScoreRows groups={b.sessionNumber} />
@@ -178,7 +192,7 @@ export function BehaviourPage({ games, analysisHref }: { games: Game[]; analysis
       title: 'Does a result affect your next game?',
       answer: enoughGroups(b.afterResult)
         ? answer(resultFindings(b), 'No clear pattern: your next game goes about the same whatever happened before.')
-        : { text: 'Not enough games played back to back yet.', tone: 'neutral', more: [] },
+        : { text: 'Not enough games played back to back yet.', tone: 'neutral', level: null, more: [] },
       body: (
         <>
           <ScoreRows groups={b.afterResult} />
@@ -200,7 +214,7 @@ export function BehaviourPage({ games, analysisHref }: { games: Game[]; analysis
             clockFindings(b),
             `No clear pattern: time trouble in ${pct(b.time.lowTime)} of your games, ${pct(b.time.opponentLowTime)} of your opponents'.`,
           )
-        : { text: 'These games have no clock times.', tone: 'neutral', more: [] },
+        : { text: 'These games have no clock times.', tone: 'neutral', level: null, more: [] },
       body: <ClockBody b={b} engineNote={enough ? null : engineNote} />,
     },
     {
@@ -210,7 +224,7 @@ export function BehaviourPage({ games, analysisHref }: { games: Game[]; analysis
             b.balance.map((g) => errorFinding(g, BALANCE_WHERE[g.label])),
             'No clear pattern: you make about as many mistakes as your opponents, whatever the position.',
           )
-        : { text: engineNote, tone: 'neutral', more: [] },
+        : { text: engineNote, tone: 'neutral', level: null, more: [] },
       body: b.balance ? (
         <>
           <ErrorRows groups={b.balance} />
@@ -228,7 +242,7 @@ export function BehaviourPage({ games, analysisHref }: { games: Game[]; analysis
       title: 'How do you do against stronger and weaker opponents?',
       answer: enoughGroups(b.ratingGap)
         ? answer(b.ratingGap.map(scoreFinding), 'No clear pattern: you score about as the rating gap predicts at every gap.')
-        : { text: 'Not enough games yet.', tone: 'neutral', more: [] },
+        : { text: 'Not enough games yet.', tone: 'neutral', level: null, more: [] },
       body: (
         <>
           <ScoreRows groups={b.ratingGap} />
@@ -261,9 +275,12 @@ export function BehaviourPage({ games, analysisHref }: { games: Game[]; analysis
             games, at the same balance.
           </li>
           <li>
-            Slicing games many ways turns up some differences by chance, so a finding counts as clear only after
-            allowing for every comparison on this page (the Holm method, 95%). A hint is a difference that would
-            pass on its own but not after that.
+            Slicing games many ways turns up some differences by chance, so each finding is graded.{' '}
+            <span className="text-zinc-200">Strength</span> or <span className="text-zinc-200">weakness</span>: clear
+            even after allowing for every comparison on this page.{' '}
+            <span className="text-zinc-200">Likely</span>: would pass on its own (95%), but not after that.{' '}
+            <span className="text-zinc-200">Slightly</span>: a difference big enough to matter that more games may
+            confirm or wash out. Faded marks in the charts are likely or slight; grey means no clear difference.
           </li>
           <li>
             These are associations, not causes. Scoring worse late in a session could be tiredness, or playing on to
@@ -289,7 +306,15 @@ function Question({ title, answer, children }: { title: string; answer: Answer; 
         <span aria-hidden className={`row-span-2 self-center text-zinc-500 transition ${open ? 'rotate-90' : ''}`}>
           ›
         </span>
-        <span className="text-sm" style={{ color: TONE_COLOUR[answer.tone] }}>
+        <span className="text-sm text-zinc-300">
+          {answer.level && (
+            <span
+              className="mr-2 inline-block rounded px-1.5 py-0.5 text-xs font-medium"
+              style={{ color: TONE_COLOUR[answer.tone], background: `${TONE_COLOUR[answer.tone]}${answer.level === 'clear' ? '26' : '14'}` }}
+            >
+              {levelLabel(answer.level, answer.tone)}
+            </span>
+          )}
           {answer.text}
           {answer.more.length > 0 && <span className="text-zinc-500"> +{answer.more.length} more</span>}
         </span>
@@ -323,7 +348,12 @@ function EngineNeeded({ note, analysisHref }: { note: string; analysisHref: stri
   )
 }
 
-const toneOf = (t: Test | null): Tone => (t?.clear ? (t.effect >= 0 ? 'good' : 'bad') : 'neutral')
+/** A mark's colour: full for a clear difference, faded for likely or slight, grey for none. */
+function markColour(t: Test | null): string {
+  if (!t?.level) return GREY
+  const c = TONE_COLOUR[t.effect >= 0 ? 'good' : 'bad']
+  return t.level === 'clear' ? c : `${c}99`
+}
 
 /* ------------------------------------------------------------------------------------------------
  * Charts
@@ -355,7 +385,7 @@ function ScoreRows({ groups }: { groups: ScoreGroup[] }) {
           </span>
           <span className="order-last col-span-2 sm:order-none sm:col-span-1">
             {g.vsExpected ? (
-              <DiffPlot est={g.vsExpected} range={40} colour={g.test?.clear ? TONE_COLOUR[toneOf(g.test)] : GREY} />
+              <DiffPlot est={g.vsExpected} range={40} colour={markColour(g.test)} />
             ) : (
               <span className="text-xs text-zinc-500">Too few games</span>
             )}
@@ -401,7 +431,7 @@ function ErrorRows({ groups }: { groups: ErrorGroup[] }) {
             <span className="text-xs text-zinc-500">Too few moves</span>
           ) : (
             <div className="space-y-1">
-              <Bar label="You" value={g.rate} max={max} colour={g.test?.clear ? TONE_COLOUR[toneOf(g.test)] : GREY} />
+              <Bar label="You" value={g.rate} max={max} colour={markColour(g.test)} />
               <Bar label="Opponents" value={g.baseline} max={max} colour="#3f3f46" />
             </div>
           )}
@@ -438,7 +468,7 @@ function ClockBody({ b, engineNote }: { b: BehaviourData; engineNote: string | n
           Games with under {LOW_TIME * 100}% of your time left at some point
         </h3>
         <div className="max-w-md space-y-1">
-          <Bar label="You" value={t.lowTime * 100} max={100} colour={t.lowTimeTest?.clear ? TONE_COLOUR[toneOf(t.lowTimeTest)] : GREY} text={pct(t.lowTime)} />
+          <Bar label="You" value={t.lowTime * 100} max={100} colour={markColour(t.lowTimeTest)} text={pct(t.lowTime)} />
           <Bar label="Opponents" value={t.opponentLowTime * 100} max={100} colour="#3f3f46" text={pct(t.opponentLowTime)} />
         </div>
         <p className="mt-2 text-sm text-zinc-300">

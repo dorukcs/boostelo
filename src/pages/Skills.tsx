@@ -93,12 +93,15 @@ const VERDICT: Record<CategoryResult['verdict'], string> = {
 
 function verdictLabel(c: CategoryResult): string {
   if (c.verdict === 'weakness' && !c.clear) return 'Likely weakness'
+  if (c.lean) return c.lean === 'better' ? 'Slightly better' : 'Slightly worse'
   return VERDICT[c.verdict]
 }
 
+/** Full colour for a clear verdict, faded for a likely weakness or a slight lean, grey otherwise. */
 function verdictColour(c: CategoryResult): string {
-  if (c.verdict === 'weakness') return RESULT_COLOUR.loss
+  if (c.verdict === 'weakness') return c.clear ? RESULT_COLOUR.loss : `${RESULT_COLOUR.loss}cc`
   if (c.verdict === 'strength') return RESULT_COLOUR.win
+  if (c.lean) return c.lean === 'better' ? `${RESULT_COLOUR.win}99` : `${RESULT_COLOUR.loss}99`
   return '#71717a'
 }
 
@@ -142,6 +145,7 @@ function caveat(c: CategoryResult, games: number): string | null {
   if (c.verdict === 'weakness' && !c.clear)
     return `With ${gamesLabel(games)} the gap isn't statistically clear yet, so treat it as a lead rather than a verdict.`
   if (c.verdict === 'not-enough-data') return 'Too few examples to compare yet. More analysed games will fill this in.'
+  if (c.lean) return `A slight lean ${c.lean === 'better' ? 'in your favour' : 'against you'}, not yet clear: more games may confirm it or wash it out.`
   return null
 }
 
@@ -344,6 +348,10 @@ export function Skills({ games, analysisHref, openingsHref }: {
             Mistakes are compared at the same balance: your moves in roughly level positions against theirs in
             roughly level positions, and so on. Weaknesses are ranked by how many winning chances they cost you
             beyond what your opponents lose the same way.
+          </li>
+          <li>
+            "Slightly better" or "slightly worse" means a difference big enough to matter that more games may
+            confirm or wash out.
           </li>
           <li>
             "Likely" means the gap points one way but isn't statistically clear (95%) yet. These are associations

@@ -28,3 +28,6 @@ dist-ssr
 
 # Stockfish, copied from node_modules by scripts/copy-engine.mjs
 public/engine
+
+# Large downloads (e.g. the Lichess puzzle database); only derived files are committed
+data/raw/

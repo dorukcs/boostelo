@@ -1,7 +1,7 @@
 import { Chess } from 'chess.js'
 import { describe, expect, it } from 'vitest'
 import type { Game } from '../types/game'
-import { behaviour, compareErrors, duration, holm, normalCdf, pValue, residual, sessions } from './behaviour'
+import { behaviour, benjaminiHochberg, compareErrors, duration, holm, normalCdf, pValue, residual, sessions } from './behaviour'
 import type { MoveFact } from './moves'
 import type { AnalysedGame } from './weaknesses'
 
@@ -60,6 +60,13 @@ describe('statistics', () => {
     expect(normalCdf(1.96)).toBeCloseTo(0.975, 3)
     expect(pValue(1.96)).toBeCloseTo(0.05, 3)
     expect(pValue(-1.96)).toBeCloseTo(0.05, 3)
+  })
+
+  it('adjusts p-values with Benjamini–Hochberg, keeping their order', () => {
+    const q = benjaminiHochberg([0.01, 0.04, 0.03])
+    expect(q[0]).toBeCloseTo(0.03)
+    expect(q[1]).toBeCloseTo(0.04)
+    expect(q[2]).toBeCloseTo(0.04)
   })
 
   it('adjusts p-values with Holm, keeping their order', () => {
