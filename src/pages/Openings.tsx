@@ -13,11 +13,7 @@ import {
   type OpeningStats,
   type Replies,
 } from '../analytics/openings'
-import { CompareWithToggle } from '../components/CompareWith'
 import { ResultBar } from '../components/Results'
-import { openingRecord, type Pooled } from '../analytics/benchmarks'
-import { useBenchmark, useWho, type Who } from '../lib/useBenchmark'
-import { useAnalysedGames } from '../lib/useSkillProfile'
 import { Card, ExpandIcon, HoverValue, Segmented, VerdictChip } from '../components/ui'
 import { toneText, verdictColour, type Strength, type Tone } from '../lib/verdict'
 import { pct, RESULT_COLOUR, shortDate, signedPts } from '../lib/format'
@@ -28,26 +24,8 @@ const MIN_PERFORMANCE_GAMES = 5
 const FIRST_FAMILIES = 12
 const FIRST_GAMES = 5
 
-/**
- * With the "rated 200 higher" comparison: how far above expectation stronger players score with
- * each opening and colour, which becomes the line the player is measured against. Null below
- * 30 of their games.
- */
-type RefFor = (family: string) => number | null
-
 export function Openings({ games }: { games: Game[] }) {
   const [colour, setColour] = useState<Colour>('white')
-  const { analysed } = useAnalysedGames(games)
-  const bench = useBenchmark(games, analysed)
-  const who = useWho(bench)
-  const target = bench.kind === 'ready' ? bench.bench.targetPool : null
-  const refFor: RefFor | null =
-    who.higher && target
-      ? (family) => {
-          const o = openingRecord(target.results, colour, family)
-          return o && o[0] >= 30 ? (o[1] - o[2]) / o[0] : null
-        }
-      : null
   const both = useMemo(
     () => ({ white: repertoire(games, 'white'), black: repertoire(games, 'black') }),
     [games],
@@ -75,14 +53,12 @@ export function Openings({ games }: { games: Game[] }) {
         )}
       </div>
 
-      <CompareWithToggle bench={bench} />
-
       {r.total.games === 0 ? (
         <Card>
           <p className="py-12 text-center text-zinc-400">No games as {colour} in this selection.</p>
         </Card>
       ) : (
-        <Repertoire key={colour} families={r.families} colour={colour} who={who} refFor={refFor} target={target} />
+        <Repertoire key={colour} families={r.families} colour={colour} />
       )}
 
       <Card title="How to read this">
@@ -121,13 +97,7 @@ export function Openings({ games }: { games: Game[] }) {
 
 const GRID = 'md:grid md:grid-cols-[minmax(0,1fr)_3.5rem_7rem_5.5rem_19rem_5.5rem] md:items-center md:gap-4'
 
-function Repertoire({ families, colour, who, refFor, target }: {
-  families: OpeningFamily[]
-  colour: Colour
-  who: Who
-  refFor: RefFor | null
-  target: Pooled | null
-}) {
+function Repertoire({ families, colour }: { families: OpeningFamily[]; colour: Colour }) {
   const [open, setOpen] = useState<string | null>(null)
   const [showAll, setShowAll] = useState(false)
   const shown = showAll ? families : families.slice(0, FIRST_FAMILIES)
@@ -139,7 +109,7 @@ function Repertoire({ families, colour, who, refFor, target }: {
         <span className="text-right">Games</span>
         <span>Results</span>
         <span className="text-right">Score</span>
-        <span className="text-center">{refFor ? `Vs ${who.label.toLowerCase()}` : 'Vs expected'}</span>
+        <span className="text-center">Vs expected</span>
         <span className="text-right">Performance</span>
       </div>
       <ul className="divide-y divide-zinc-800 border-t border-zinc-800 md:border-t-0">
@@ -155,7 +125,6 @@ function Repertoire({ families, colour, who, refFor, target }: {
               >
                 <StatsRow
                   stats={f}
-                  ref_={refFor ? { value: refFor(f.name) } : null}
                   name={
                     <span className="flex min-w-0 items-center gap-2">
                       <ExpandIcon open={isOpen} />
@@ -164,9 +133,7 @@ function Repertoire({ families, colour, who, refFor, target }: {
                   }
                 />
               </button>
-              {isOpen && (
-                <FamilyDetail family={f} colour={colour} ref_={refFor ? { value: refFor(f.name) } : null} who={who} target={target} />
-              )}
+              {isOpen && <FamilyDetail family={f} colour={colour} />}
             </li>
           )
         })}
@@ -187,10 +154,7 @@ function Repertoire({ families, colour, who, refFor, target }: {
 }
 
 /** One opening's numbers: a grid row on wider screens, stacked lines on phones. */
-/** `ref_`: with the higher comparison, stronger players' score above expectation (null: no data). */
-type Ref = { value: number | null } | null
-
-function StatsRow({ stats, name, ref_ }: { stats: OpeningStats; name: ReactNode; ref_: Ref }) {
+function StatsRow({ stats, name }: { stats: OpeningStats; name: ReactNode }) {
   const r = stats.record
   const perf = r.games >= MIN_PERFORMANCE_GAMES ? stats.performance : null
   return (
@@ -216,7 +180,7 @@ function StatsRow({ stats, name, ref_ }: { stats: OpeningStats; name: ReactNode;
             {pct(stats.interval.low)}–{pct(stats.interval.high)}
           </p>
         </div>
-        <VsExpected stats={stats} ref_={ref_} />
+        <VsExpected stats={stats} />
         <div className="text-right text-sm tabular-nums md:block">
           <span className={perf === null ? 'text-zinc-600' : ''}>{perf ?? '–'}</span>
           <p className="text-[11px] text-zinc-500 md:hidden">performance</p>
@@ -241,24 +205,9 @@ const LEAN: Record<OpeningLean, { label: string; tone: Tone; strength: Strength 
   few: { label: 'Too few games', tone: 'neutral', strength: null },
 }
 
-/**
- * A dot for score minus expected and a line for its 90% range, on a shared scale. Against stronger
- * players the centre line is their score above expectation with the opening instead of zero.
- */
-function VsExpected({ stats, ref_ }: { stats: OpeningStats; ref_: Ref }) {
-  const { record, interval } = stats
-  if (ref_ && ref_.value === null) {
-    return (
-      <div className="order-last flex min-w-0 basis-full items-center justify-end gap-3 md:order-none md:basis-auto">
-        <span className="text-xs text-zinc-500">Too few of their games</span>
-        <VerdictChip tone="neutral" strength={null} className="w-32">
-          No comparison
-        </VerdictChip>
-      </div>
-    )
-  }
-  const shift = ref_?.value ?? 0
-  const r = { ...record, expected: record.expected + shift }
+/** A dot for score minus expected and a line for its 90% range, on a shared scale. */
+function VsExpected({ stats }: { stats: OpeningStats }) {
+  const { record: r, interval } = stats
   const diff = r.score - r.expected
   const low = interval.low - r.expected
   const high = interval.high - r.expected
@@ -268,7 +217,7 @@ function VsExpected({ stats, ref_ }: { stats: OpeningStats; ref_: Ref }) {
   return (
     <div
       className="order-last flex min-w-0 basis-full items-center gap-3 md:order-none md:basis-auto"
-      title={`${signedPts(diff)} ${ref_ ? 'against stronger players' : 'vs expected'} (90% range ${signedPts(low)} to ${signedPts(high)}): ${lean.label.toLowerCase()}`}
+      title={`${signedPts(diff)} vs expected (90% range ${signedPts(low)} to ${signedPts(high)}): ${lean.label.toLowerCase()}`}
     >
       <div className="relative h-4 min-w-16 flex-1">
         <div aria-hidden className="absolute -inset-y-0.5 left-1/2 w-0.5 -translate-x-1/2 rounded-full bg-zinc-400" />
@@ -300,31 +249,10 @@ function VsExpected({ stats, ref_ }: { stats: OpeningStats; ref_: Ref }) {
  * Expanded opening
  * ---------------------------------------------------------------------------------------------- */
 
-function FamilyDetail({ family, colour, ref_, who, target }: {
-  family: OpeningFamily
-  colour: Colour
-  ref_: Ref
-  who: Who
-  target: Pooled | null
-}) {
+function FamilyDetail({ family, colour }: { family: OpeningFamily; colour: Colour }) {
   const onlyFamily = family.variations.length === 1 && family.variations[0].name === NO_VARIATION
-  const theirs = target && openingRecord(target.results, colour, family.name)
-  const total = target ? Object.values(target.results.openings[colour]).reduce((a, o) => a + o[0], 0) : 0
   return (
     <div className="space-y-5 bg-zinc-950/40 px-5 pb-5 pt-1">
-      {ref_ && (
-        <p className="pt-2 text-sm text-zinc-400">
-          {theirs && ref_.value !== null ? (
-            <>
-              {who.them[0].toUpperCase() + who.them.slice(1)} play it in {pct(theirs[0] / Math.max(1, total))} of their
-              games as {colour} and score {signedPts(ref_.value)} against expectation with it ({theirs[0].toLocaleString()}{' '}
-              games). Your line is measured against that{family.variations.length > 1 ? ', variations included' : ''}.
-            </>
-          ) : (
-            <>Too few games by {who.them} with this opening as {colour} to compare.</>
-          )}
-        </p>
-      )}
       {!onlyFamily && (
         <section>
           <h3 className="mb-1 text-xs font-medium uppercase tracking-wide text-zinc-500">Variations</h3>
@@ -333,7 +261,6 @@ function FamilyDetail({ family, colour, ref_, who, target }: {
               <li key={v.name} className="py-2.5">
                 <StatsRow
                   stats={v}
-                  ref_={ref_}
                   name={
                     <span className="truncate pl-5 text-sm text-zinc-300">
                       {v.name !== NO_VARIATION ? v.name : v.line.length > 0 ? formatLine(v.line) : 'Other lines'}

@@ -8,7 +8,6 @@
 // on the site. For each game type and 100-point rating band it writes, to public/benchmarks/:
 // - skills: moves and mistakes per skill and win% band, from games Lichess had analysed (evals),
 //   and points from clearly won or lost positions;
-// - openings: games, points and expected points per opening family and colour;
 // - behaviour: score minus expected by session place, previous result and rating gap, pace after
 //   a loss, time trouble, time by phase, and mistakes by clock and balance.
 // Bot games are left out. Ratings are the pre-game ratings the database records.
@@ -20,13 +19,12 @@ import { isMainThread, parentPort, Worker, workerData } from 'node:worker_thread
 import { fileURLToPath } from 'node:url'
 import { ERROR_LOSS, analyseGame, band as winBand, BANDS, RULES, WINNING, LOSING, type AnalysedGame } from '../src/analytics/weaknesses'
 import { replay, type Phase } from '../src/analytics/positions'
-import { expectedScore, points } from '../src/analytics/overview'
-import { splitLichessName } from '../src/analytics/openings'
+import { points } from '../src/analytics/overview'
 import {
   AFTER_GROUPS, BALANCES, CLOCK_BANDS, duration, LOW_TIME, lowestClock, paceOf, playerSide, RATING_GAPS, residual,
   SESSION_GAP, SESSION_GROUPS,
 } from '../src/analytics/behaviour'
-import type { Colour, Eval, Game, Outcome, TimeClass } from '../src/types/game'
+import type { Eval, Game, Outcome, TimeClass } from '../src/types/game'
 
 const BAND = 100
 const MIN_BAND = 400
@@ -265,7 +263,7 @@ function runWorker() {
 }
 
 /* ------------------------------------------------------------------------------------------------
- * Every game (main thread, in order): openings and results-based behaviour
+ * Every game (main thread, in order): results-based behaviour
  * ---------------------------------------------------------------------------------------------- */
 
 /** [n, sum, sum of squares] of score minus expected, in percentage points. */
@@ -289,8 +287,6 @@ interface ResultBand {
   lowTime: [number, number]
   withTrouble: Moments
   withoutTrouble: Moments
-  /** Per colour and opening family: [games, points, expected points]. */
-  openings: Record<Colour, Record<string, [number, number, number]>>
 }
 
 const newResultBand = (): ResultBand => ({
@@ -303,7 +299,6 @@ const newResultBand = (): ResultBand => ({
   lowTime: [0, 0],
   withTrouble: moments(),
   withoutTrouble: moments(),
-  openings: { white: {}, black: {} },
 })
 
 interface SessionState {
@@ -341,14 +336,6 @@ function resultSide(b: ResultBand, g: Game, start: number, players: Map<string, 
     if (trouble) b.lowTime[1]++
     push(trouble ? b.withTrouble : b.withoutTrouble, r)
   }
-
-  const family = g.opening.name ? splitLichessName(g.opening.name).family : null
-  if (family) {
-    const o = (b.openings[g.colour][family] ??= [0, 0, 0])
-    o[0]++
-    o[1] += points(g.outcome)
-    o[2] += expectedScore(g.playerRating, g.opponentRating)
-  }
 }
 
 /* ------------------------------------------------------------------------------------------------
@@ -357,16 +344,10 @@ function resultSide(b: ResultBand, g: Game, start: number, players: Map<string, 
 
 const round = (x: number, d = 4) => Math.round(x * 10 ** d) / 10 ** d
 
-/** Smaller files: rounded sums, and opening families with too few games dropped. */
+/** Smaller files: rounded sums. */
 function compact(b: ResultBand) {
   const mom = (m: Moments) => [m[0], round(m[1], 2), round(m[2], 1)]
   const rec = (r: Record<string, Moments>) => Object.fromEntries(Object.entries(r).map(([k, v]) => [k, mom(v)]))
-  const openings = (c: Colour) =>
-    Object.fromEntries(
-      Object.entries(b.openings[c])
-        .filter(([, v]) => v[0] >= 30)
-        .map(([k, v]) => [k, [v[0], round(v[1], 1), round(v[2], 1)]]),
-    )
   return {
     games: b.games,
     ratingGap: rec(b.ratingGap),
@@ -377,7 +358,6 @@ function compact(b: ResultBand) {
     lowTime: b.lowTime,
     withTrouble: mom(b.withTrouble),
     withoutTrouble: mom(b.withoutTrouble),
-    openings: { white: openings('white'), black: openings('black') },
   }
 }
 

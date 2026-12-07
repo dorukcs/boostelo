@@ -1,4 +1,4 @@
-import type { Colour, TimeClass } from '../types/game'
+import type { TimeClass } from '../types/game'
 import { band as winBand, BANDS, type AnalysedGame } from './weaknesses'
 import { ERROR_LOSS } from './weaknesses'
 
@@ -40,7 +40,6 @@ export interface ResultBand {
   lowTime: [number, number]
   withTrouble: Moments
   withoutTrouble: Moments
-  openings: Record<Colour, Record<string, [number, number, number]>>
 }
 
 export interface BenchmarkData {
@@ -78,7 +77,6 @@ export function pool(data: BenchmarkData, rating: number): Pooled | null {
     lowTime: [0, 0],
     withTrouble: [0, 0, 0],
     withoutTrouble: [0, 0, 0],
-    openings: { white: {}, black: {} },
   }
   let engine: EngineBand | null = null
   for (const k of keys) {
@@ -89,7 +87,6 @@ export function pool(data: BenchmarkData, rating: number): Pooled | null {
       results[f] = addArr(results[f], r[f]) as Moments
     }
     results.lowTime = addArr(results.lowTime, r.lowTime) as [number, number]
-    for (const c of ['white', 'black'] as const) addRec(results.openings[c], r.openings[c])
     if (e) {
       engine ??= {
         games: 0,
@@ -196,32 +193,6 @@ export function placeOnScale(
     }
   }
   return points[points.length - 1].rating
-}
-
-/** Chess.com's names for families Lichess names differently. */
-const LICHESS_FAMILY: Record<string, string> = {
-  "Queen's Pawn Opening": "Queen's Pawn Game",
-  "King's Pawn Opening": "King's Pawn Game",
-  'Indian Game': 'Indian Defense',
-  "Owen's Defense": 'Owen Defense',
-  'Nimzowitsch-Larsen Attack': 'Nimzo-Larsen Attack',
-  "King's Fianchetto Opening": 'Hungarian Opening',
-}
-
-const plain = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
-
-/** The database's record [games, points, expected] for an opening family, by either site's name. */
-export function openingRecord(
-  results: ResultBand,
-  colour: Colour,
-  family: string,
-): [number, number, number] | undefined {
-  const byName = results.openings[colour]
-  const name = LICHESS_FAMILY[family] ?? family
-  if (byName[name]) return byName[name]
-  const key = plain(name)
-  for (const [k, v] of Object.entries(byName)) if (plain(k) === key) return v
-  return undefined
 }
 
 /** Mean and its standard error from moments; null when too few. */

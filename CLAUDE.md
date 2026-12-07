@@ -172,16 +172,15 @@ Cloudflare serves `dist/` as static files, and unknown paths fall back to `index
    first player's dashboard tabs stay on the page (`components/DashboardNav.tsx`). The engine interleaves both
    players' games. Players are blue #338ced and orange #e76624 (validated on the dark cards)
 
-11. ✅ Players rated 200 higher: a "Compare with: Your opponents | Players rated 200 higher" toggle on Skills,
-   Openings and Behaviour (localStorage `boostelo:compare-with`). Data: `public/benchmarks/{rapid,blitz}.json`,
+11. ✅ Players rated 200 higher: a "Compare with: Your opponents | Players rated 200 higher" toggle on Skills
+   and Behaviour (localStorage `boostelo:compare-with`). Data: `public/benchmarks/{rapid,blitz}.json`,
    built by `npm run benchmarks` (`scripts/build-benchmarks.ts`, bundled with esbuild and run in worker threads)
    from the first 3 GB of a Lichess monthly database file, reusing `src/analytics` so every number means the
    same. Per 100-point band: mistakes by skill and win% band (games Lichess analysed), converting/defending,
-   opening families' score vs expected, and behaviour groups' score vs expected (moments). Pages pool the band
+   and behaviour groups' score vs expected (moments). Pages pool the band
    ±1. Placing the player: a Lichess player's rating; a Chess.com player (another scale) by the Lichess band
-   whose mistake rate matches their opponents' (`placeOnScale`, needs 20 analysed games; our Quick engine finds about 0.91 times the database's rate, measured on five Lichess players at 0.85–1.01, so placement is rough, ±200, and the page says so. Chess.com's opening family names map to Lichess's through `openingRecord`). Skills scale the
-   opponents' rate by rate(level+200)/rate(level) (`SkillTarget`), so our engine's bias cancels; Openings move
-   the centre line to stronger players' score vs expected in that family; Behaviour (`againstStronger`) tests
+   whose mistake rate matches their opponents' (`placeOnScale`, needs 20 analysed games; our Quick engine finds about 0.91 times the database's rate, measured on five Lichess players at 0.85–1.01, so placement is rough, ±200, and the page says so.). Skills scale the
+   opponents' rate by rate(level+200)/rate(level) (`SkillTarget`), so our engine's bias cancels; Behaviour (`againstStronger`) tests
    each group against theirs. Training focus (`withHigherFocus`): clear weaknesses, then the biggest gap to
    stronger players, then leans, so the +200 gap always shapes puzzle picks
 

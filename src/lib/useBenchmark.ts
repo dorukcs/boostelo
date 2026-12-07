@@ -12,7 +12,7 @@ import type { AnalysedGame, SkillTarget } from '../analytics/weaknesses'
 import type { Game, TimeClass } from '../types/game'
 import { MIN_PROFILE_GAMES } from './useSkillProfile'
 
-/** What the Skills, Openings and Behaviour pages compare the player with. */
+/** What the Skills and Behaviour pages compare the player with. */
 export type CompareWith = 'opponents' | 'higher'
 
 const KEY = 'boostelo:compare-with'
