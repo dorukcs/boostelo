@@ -72,7 +72,7 @@ describe('moveFacts', () => {
       clocks: [300, 290, 298, 280],
       timeControl: { initial: 300, increment: 2 },
     })
-    const facts = moveFacts(g, { evals, best: [null, 'g8f6', null, 'f6d5'], source: 'engine' }, [
+    const facts = moveFacts(g, { evals, best: [null, 'd7d5', null, 'f6d5'], source: 'engine' }, [
       'opening',
       'opening',
       'opening',

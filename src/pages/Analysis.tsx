@@ -14,7 +14,7 @@ import {
 } from '../engine/runner'
 import { RESULT_COLOUR, shortDate } from '../lib/format'
 import type { Phase } from '../analytics/positions'
-import { phasesOf } from '../lib/useSkillProfile'
+import { phasesOf, replayOf } from '../lib/useSkillProfile'
 import type { Game } from '../types/game'
 
 export function Analysis({ games }: { games: Game[] }) {
@@ -27,7 +27,7 @@ export function Analysis({ games }: { games: Game[] }) {
 
   const analysed = games.filter((g) => a.results.has(g.id))
   const reports = useMemo(
-    () => analysed.map((g) => reportGame(g, a.results.get(g.id)!, phasesOf(g))),
+    () => analysed.map((g) => reportGame(g, a.results.get(g.id)!, phasesOf(g), replayOf(g).uci)),
     // Recompute when another game finishes, not on every progress tick.
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [analysed.length, games],
@@ -199,7 +199,7 @@ function speedInfo(speed: Speed, n: number): string {
 
 const DEPTH_INFO: Record<Depth, string> = {
   quick:
-    "The default: half the search per move, so it finishes in about half the time of Thorough. Tested on 21 games, accuracy was within about 1 point of Thorough's, and blunder counts matched Lichess's in 28 of 42 sides against Thorough's 30.",
+    "The default: half the search per move, so it finishes in about half the time of Thorough. Accuracy lands within about 1 point of Thorough's. Close calls are checked again with a deeper search: on 59 games Lichess had analysed, per-game blunder counts were within one of Lichess's for 103 of 118 players.",
   thorough:
     'About depth 15 for every move, taking twice as long. The closest match to Lichess on how many blunders each game has.',
 }

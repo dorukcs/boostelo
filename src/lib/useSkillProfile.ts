@@ -1,5 +1,5 @@
 import { useMemo } from 'react'
-import { replay, type Phase } from '../analytics/positions'
+import { replay, type Phase, type Replay } from '../analytics/positions'
 import { analyseGame, skillProfile, withHigherFocus, type AnalysedGame, type SkillProfile } from '../analytics/weaknesses'
 import { LEVEL, OPPONENTS, skillTarget, useBenchmark, type BenchmarkState, type Who } from './useBenchmark'
 import { useAnalysis } from '../engine/runner'
@@ -8,16 +8,20 @@ import type { Game } from '../types/game'
 /** The skill profile (and the engine parts of the behaviour page) need this many analysed games. */
 export const MIN_PROFILE_GAMES = 20
 
-/** Replays are pure and games don't change, so keep each game's phases for the visit. */
-const phaseCache = new Map<string, Phase[]>()
-export function phasesOf(game: Game): Phase[] {
-  let phases = phaseCache.get(game.id)
-  if (!phases) {
-    phases = replay(game).phases
-    phaseCache.set(game.id, phases)
+/** Replays are pure and games don't change, so keep each one for the visit. */
+const replayCache = new Map<string, Replay>()
+
+/** A game's replay (UCI moves and phases), kept per game so each game is replayed once. */
+export function replayOf(game: Game): Replay {
+  let r = replayCache.get(game.id)
+  if (!r) {
+    r = replay(game)
+    replayCache.set(game.id, r)
   }
-  return phases
+  return r
 }
+
+export const phasesOf = (game: Game): Phase[] => replayOf(game).phases
 
 /** Move facts for both sides, kept per game and analysis so each game is replayed once. */
 const analysedCache = new Map<string, AnalysedGame>()

@@ -11,7 +11,7 @@ import { setGames, start, useAnalysis } from '../engine/runner'
 import { pct, PLATFORM_LABEL, RESULT_COLOUR, shortDate, signedPts } from '../lib/format'
 import { comparePath, dashboardPath, GAME_COUNTS, navigate, type GameCount, type PlayerRef } from '../lib/router'
 import { SKILL } from '../lib/skills'
-import { useAnalysedGames, phasesOf } from '../lib/useSkillProfile'
+import { useAnalysedGames, phasesOf, replayOf } from '../lib/useSkillProfile'
 import { useGames, useProfile, type GamesState } from '../lib/useGames'
 import { rateDiff, verdictLabel, verdictTone } from '../lib/verdict'
 import type { Game, Profile, TimeClass } from '../types/game'
@@ -273,7 +273,7 @@ function SideBySide({ players, mode }: { players: [Player, Player]; mode: TimeCl
   const a = useAnalysis()
   const rows = players.map((p) => {
     const o = overview(p.games)
-    const reports = p.games.filter((g) => a.results.has(g.id)).map((g) => reportGame(g, a.results.get(g.id)!, phasesOf(g)))
+    const reports = p.games.filter((g) => a.results.has(g.id)).map((g) => reportGame(g, a.results.get(g.id)!, phasesOf(g), replayOf(g).uci))
     const s = summarise(reports)
     return {
       rating: p.profile.modes[mode].rating,

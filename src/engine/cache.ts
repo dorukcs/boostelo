@@ -4,9 +4,7 @@ import type { GameAnalysis } from '../analytics/accuracy'
  * Engine results kept in IndexedDB, so a game is only ever analysed once per browser, at whichever
  * depth it was analysed. Bump ANALYSIS_VERSION when the engine changes, to re-analyse old entries.
  */
-export const ANALYSIS_VERSION = 'sf19-lite'
-/** Entries from before depth was a setting were all searched at 100k nodes. */
-const LEGACY = { version: 'sf19-lite-100k', nodes: 100_000 }
+export const ANALYSIS_VERSION = 'sf19-lite-recheck'
 
 const DB = 'boostelo'
 const STORE = 'analysis'
@@ -51,8 +49,6 @@ export async function loadAnalyses(ids: string[]): Promise<Map<string, GameAnaly
         const s = req.result as Stored | undefined
         if (s?.version === ANALYSIS_VERSION) {
           found.set(id, { evals: s.evals, best: s.best, source: 'engine', nodes: s.nodes })
-        } else if (s?.version === LEGACY.version) {
-          found.set(id, { evals: s.evals, best: s.best, source: 'engine', nodes: LEGACY.nodes })
         }
       }
     }

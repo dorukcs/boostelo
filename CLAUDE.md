@@ -39,7 +39,10 @@ Cloudflare serves `dist/` as static files, and unknown paths fall back to `index
   cores free and runs at most 2 on touch devices; Fast uses every spare core, at most 4 on
   touch devices) and Depth (Quick 50k nodes, the default; Thorough 100k, about depth 15, twice
   the time). On 21 analysed Lichess games Quick's accuracy was within about 1 point of
-  Thorough, and per-game blunder counts matched Lichess in 28 of 42 sides against 30. `cache.ts` keeps results in IndexedDB keyed by game
+  Thorough. Close calls (a loss of 7–23 win% where the move wasn't the engine's choice) get the
+  positions before and after re-searched at 4× the nodes (`analyseMoves`): on 59 Lichess-analysed
+  games (118 sides) exact per-game blunder counts went from 50 to 63, average miss 0.86 → 0.67, for
+  about 60% more time (10× gave 67 and 0.55 for +170%). `cache.ts` keeps results in IndexedDB keyed by game
   id and `ANALYSIS_VERSION` (bump it when search settings change).
 - `src/lib/`: a tiny router (`/privacy`, `/:platform/:username[/skills|/behaviour|/puzzles|/openings|/analysis]?mode=rapid|blitz&games=N|all`;
   the overview has no page segment, so old links still work; `/:p1/:u1/compare/:p2/:u2?mode&games` compares two
@@ -69,8 +72,12 @@ Cloudflare serves `dist/` as static files, and unknown paths fall back to `index
 - **Evals** are stored after each ply from White's side. "Mate in 0" means the side to move is
   mated; `whiteWinPercent` reads who delivered it from the ply number.
 - **Accuracy** follows lila's `AccuracyPercent.gameAccuracy` and matched Lichess's published
-  accuracies to within 0.5 on real games. Judgements use win% drops of 5/10/15 points
-  (Lichess's 0.1/0.2/0.3 on the −1…1 winning-chances scale).
+  accuracies to within 0.5 on real games. Judgements follow lila's `Advice` (`adviceJudgement`):
+  win% drops of 5/10/15 points (Lichess's 0.1/0.2/0.3 on the −1…1 winning-chances scale) between
+  centipawn evals, Lichess's own mate rules when a forced mate appears or slips, and no judgement
+  when the move played was the engine's choice (`isJudged`). On Lichess's evals this matches
+  Lichess's blunder counts in 118 of 118 sides (mistakes 117, inaccuracies 115). Skills use the raw
+  win% loss (`MoveFact.loss`), not the judgements, so the benchmark data didn't change.
 - **Chess.com opponent ratings** are after-game too, a few points off. Acceptable.
 - **Opening names:** Lichess gives "Family: Variation, Subvariation"; Chess.com only an ECOUrl
   slug that drops hyphens and apostrophes and ends in moves ("-3...Bf5", "...5.Nf3"). A list of
