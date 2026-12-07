@@ -2,7 +2,7 @@ import { Chess } from 'chess.js'
 import { describe, expect, it } from 'vitest'
 import type { Eval, Game } from '../types/game'
 import { hasPieceEnPrise, moveFacts, moveLabel, moveUrl, uciToSan, type MoveFact } from './moves'
-import { skillProfile, type AnalysedGame } from './weaknesses'
+import { focusKind, skillProfile, type AnalysedGame } from './weaknesses'
 
 let n = 0
 function game(opts: Partial<Game> = {}): Game {
@@ -134,6 +134,21 @@ describe('skillProfile', () => {
     expect(hanging.excessPerGame).toBeCloseTo(10, 0)
     expect(hanging.evidence).toHaveLength(5)
     expect(p.weaknesses[0].id).toBe('hanging')
+    expect(p.focus[0].id).toBe('hanging')
+    expect(focusKind(p.focus[0])).toBe('weakness')
+  })
+
+  it('still names a training focus when the player beats their opponents everywhere', () => {
+    const p = skillProfile(
+      games(
+        (i) => [error({ ply: 30 + i })],
+        () => [error({}), error({}), error({})],
+      ),
+      [],
+    )
+    expect(p.weaknesses).toEqual([])
+    expect(p.focus.length).toBeGreaterThan(0)
+    expect(focusKind(p.focus[0])).toBe('relative')
   })
 
   it('compares a situation with the opponents in the same situation', () => {

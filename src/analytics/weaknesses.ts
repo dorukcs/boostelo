@@ -156,6 +156,25 @@ export interface SkillProfile {
   weaknesses: CategoryResult[]
   /** Clearest first. */
   strengths: CategoryResult[]
+  /**
+   * What to train, most valuable first, at most three: weaknesses, then slight leans against the
+   * player, then the move skills where they come closest to (or furthest behind) their opponents.
+   * Never empty when any move skill has enough data, so even a strong player gets a next step.
+   */
+  focus: CategoryResult[]
+}
+
+/** How a training focus stands against the opponents. */
+export type FocusKind = 'weakness' | 'likely' | 'lean' | 'relative'
+export function focusKind(c: CategoryResult): FocusKind {
+  if (c.verdict === 'weakness') return c.clear ? 'weakness' : 'likely'
+  if (c.lean === 'worse') return 'lean'
+  return 'relative'
+}
+
+/** The player's mistake rate as a multiple of the opponents' (1 = the same), or null. */
+export function relativeRate(c: CategoryResult): number | null {
+  return c.rate && c.baseline ? c.rate.value / c.baseline : null
 }
 
 export interface AnalysedGame {
@@ -433,7 +452,22 @@ export function skillProfile(analysed: AnalysedGame[], all: Game[]): SkillProfil
     categories,
     weaknesses,
     strengths,
+    focus: trainingFocus(categories, weaknesses),
   }
+}
+
+/** Up to this many skills to train. */
+const FOCUS_SIZE = 3
+
+function trainingFocus(categories: CategoryResult[], weaknesses: CategoryResult[]): CategoryResult[] {
+  const byRelative = (a: CategoryResult, b: CategoryResult) => (relativeRate(b) ?? 0) - (relativeRate(a) ?? 0)
+  const leaning = categories.filter((c) => c.verdict === 'neutral' && c.lean === 'worse').sort(byRelative)
+  // Then the other move skills, highest mistake rate relative to the opponents first: for a player
+  // who beats their opponents everywhere, where the margin is thinnest.
+  const relative = categories
+    .filter((c) => !weaknesses.includes(c) && !leaning.includes(c) && relativeRate(c) !== null && c.verdict !== 'not-enough-data')
+    .sort(byRelative)
+  return [...weaknesses, ...leaning, ...relative].slice(0, FOCUS_SIZE)
 }
 
 /** How far better than the benchmark, as a share of it. */

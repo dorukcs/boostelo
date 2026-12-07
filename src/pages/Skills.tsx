@@ -1,10 +1,10 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import type { CategoryId, CategoryResult, Evidence } from '../analytics/weaknesses'
+import { focusKind, type CategoryId, type CategoryResult, type Evidence, type FocusKind } from '../analytics/weaknesses'
 import { Card } from '../components/ui'
 import { start, useAnalysis } from '../engine/runner'
 import { pct, RESULT_COLOUR, shortDate } from '../lib/format'
 import { followLink } from '../lib/router'
-import { SKILL } from '../lib/skills'
+import { SKILL, trainHref } from '../lib/skills'
 import { MIN_PROFILE_GAMES, useSkillProfile, type SkillProfileState } from '../lib/useSkillProfile'
 import type { Game } from '../types/game'
 
@@ -84,30 +84,50 @@ function caveat(c: CategoryResult, games: number): string | null {
  * Overview card
  * ---------------------------------------------------------------------------------------------- */
 
-/** The overview's skill profile: the biggest weakness in plain words, then the rest in brief. */
-export function SkillCard({ games, skillsHref, analysisHref }: {
+const FOCUS_HEADING: Record<FocusKind, string> = {
+  weakness: 'Your biggest weakness',
+  likely: 'Your most likely weakness',
+  lean: 'Where you slip slightly more than your opponents',
+  relative: 'Your best training opportunity',
+}
+
+/** The overview's skill profile: what to train first in plain words, then the rest in brief. */
+export function SkillCard({ games, skillsHref, analysisHref, puzzlesHref }: {
   games: Game[]
   skillsHref: string
   analysisHref: string
+  puzzlesHref: string
 }) {
   const state = useSkillProfile(games)
   const { profile } = state
   if (!profile) return <NotReady state={state} analysisHref={analysisHref} title="Skill profile" />
 
-  const [top, ...rest] = profile.weaknesses
+  const [top, ...rest] = profile.focus
+  const kind = top && focusKind(top)
+  const left = state.total - state.analysed
   return (
     <Card
       title="Skill profile"
-      aside={<span className="text-xs text-zinc-500">{gamesLabel(profile.games)} analysed</span>}
+      aside={
+        <span className="text-xs text-zinc-500">
+          {state.analysed.toLocaleString()} of {gamesLabel(state.total)} analysed by Stockfish
+        </span>
+      }
     >
-      {top ? (
+      {top && kind ? (
         <>
-          <p className="text-xs font-medium uppercase tracking-wide text-zinc-500">
-            {top.clear ? 'Your biggest weakness' : 'Your most likely weakness'}
-          </p>
+          <p className="text-xs font-medium uppercase tracking-wide text-zinc-500">{FOCUS_HEADING[kind]}</p>
           <p className="mt-1 text-2xl font-semibold tracking-tight">{SKILL[top.id].name}</p>
+          {kind === 'relative' && (
+            <p className="mt-2 max-w-3xl text-sm text-zinc-400">
+              No weakness stands out: you match or beat your opponents everywhere we measure. This is where your
+              margin over them is thinnest, so it's the best place to gain more.
+            </p>
+          )}
           <p className="mt-2 max-w-3xl text-sm text-zinc-300">{summary(top)}</p>
-          {caveat(top, profile.games) && <p className="mt-1 text-xs text-zinc-500">{caveat(top, profile.games)}</p>}
+          {caveat(top, profile.games) && kind !== 'relative' && (
+            <p className="mt-1 text-xs text-zinc-500">{caveat(top, profile.games)}</p>
+          )}
           {top.evidence.length > 0 && <EvidenceChips evidence={top.evidence.slice(0, 3)} />}
           {top.families.length === 0 && (
             <p className="mt-3 max-w-3xl text-sm text-zinc-400">
@@ -118,17 +138,47 @@ export function SkillCard({ games, skillsHref, analysisHref }: {
         </>
       ) : (
         <>
-          <p className="text-lg font-semibold">No weakness stands out</p>
+          <p className="text-lg font-semibold">Too few mistakes to compare yet</p>
           <p className="mt-1 text-sm text-zinc-400">
-            In these games you don't make more mistakes than your opponents in any situation we measure. More
-            games may still reveal one.
+            None of the skills has enough examples in these games. More analysed games will fill this in; until
+            then, general tactics are the best training.
           </p>
         </>
       )}
+      <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2">
+        <a
+          href={puzzlesHref}
+          onClick={(e) => followLink(e, puzzlesHref)}
+          className="rounded-lg bg-brand px-4 py-2 text-sm font-semibold text-zinc-950 hover:bg-brand-hover"
+        >
+          Start personalised training
+        </a>
+        <span className="text-xs text-zinc-500">12 puzzles picked for {top ? 'these skills' : 'you'}, near your rating</span>
+      </div>
       <div className="mt-4 grid gap-4 border-t border-zinc-800 pt-4 text-sm sm:grid-cols-2">
         <div>
-          <p className="text-xs font-medium uppercase tracking-wide text-zinc-500">Next to work on</p>
-          <p className="mt-1 text-zinc-200">{rest.length ? rest.map((c) => SKILL[c.id].name).join(' · ') : 'Nothing else stands out'}</p>
+          <p className="text-xs font-medium uppercase tracking-wide text-zinc-500">Then work on</p>
+          <p className="mt-1 text-zinc-200">
+            {rest.length ? (
+              rest.map((c, i) => (
+                <span key={c.id}>
+                  {i > 0 && ' · '}
+                  <a
+                    href={trainHref(puzzlesHref, c.id)}
+                    onClick={(e) => followLink(e, trainHref(puzzlesHref, c.id))}
+                    className="hover:text-brand"
+                  >
+                    {SKILL[c.id].name}
+                  </a>
+                  {focusKind(c) === 'relative' && (
+                    <span className="text-zinc-500">{c.verdict === 'strength' ? ' (already ahead)' : ' (level)'}</span>
+                  )}
+                </span>
+              ))
+            ) : (
+              <span className="text-zinc-400">Mixed tactics, to keep the rest sharp</span>
+            )}
+          </p>
         </div>
         <div>
           <p className="text-xs font-medium uppercase tracking-wide text-zinc-500">Strengths</p>
@@ -137,13 +187,16 @@ export function SkillCard({ games, skillsHref, analysisHref }: {
           </p>
         </div>
       </div>
-      <a
-        href={skillsHref}
-        onClick={(e) => followLink(e, skillsHref)}
-        className="mt-4 inline-block text-sm font-medium text-brand hover:text-brand-hover"
-      >
-        See all ten skills →
-      </a>
+      <div className="mt-4 flex flex-wrap gap-x-5 gap-y-1 text-sm">
+        <a href={skillsHref} onClick={(e) => followLink(e, skillsHref)} className="font-medium text-brand hover:text-brand-hover">
+          See all ten skills →
+        </a>
+        {left > 0 && (
+          <a href={analysisHref} onClick={(e) => followLink(e, analysisHref)} className="text-zinc-400 hover:text-zinc-200">
+            Based on {gamesLabel(state.analysed)} so far; {left.toLocaleString()} still to analyse →
+          </a>
+        )}
+      </div>
     </Card>
   )
 }
@@ -198,10 +251,11 @@ function EvidenceChips({ evidence }: { evidence: Evidence[] }) {
  * Skills page
  * ---------------------------------------------------------------------------------------------- */
 
-export function Skills({ games, analysisHref, openingsHref }: {
+export function Skills({ games, analysisHref, openingsHref, puzzlesHref }: {
   games: Game[]
   analysisHref: string
   openingsHref: string
+  puzzlesHref: string
 }) {
   const a = useAnalysis()
   // Like the Analysis page, this page needs the engine, so opening it starts it unless paused.
@@ -232,6 +286,33 @@ export function Skills({ games, analysisHref, openingsHref }: {
         kinds of positions.
       </p>
 
+      {profile.focus.length > 0 && (
+        <Card>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <p className="text-sm text-zinc-300">
+              <span className="text-xs font-medium uppercase tracking-wide text-zinc-500">Train first </span>
+              {profile.focus.map((c, i) => (
+                <span key={c.id}>
+                  {i > 0 && <span className="text-zinc-600"> · </span>}
+                  <span className="text-zinc-100">{i + 1}. {SKILL[c.id].name}</span>
+                </span>
+              ))}
+            </p>
+            <a
+              href={puzzlesHref}
+              onClick={(e) => followLink(e, puzzlesHref)}
+              className="rounded-lg bg-brand px-4 py-2 text-sm font-semibold text-zinc-950 hover:bg-brand-hover"
+            >
+              Start personalised training
+            </a>
+          </div>
+          <p className="mt-2 text-xs text-zinc-500">
+            Ranked by winning chances lost beyond your opponents; when nothing costs you more than them, by where
+            your margin over them is thinnest.
+          </p>
+        </Card>
+      )}
+
       <Card title="Mistakes compared with your opponents">
         <div className="mb-1 hidden grid-cols-[10rem_minmax(0,1fr)_9rem_8rem] gap-4 text-xs text-zinc-500 md:grid">
           <span />
@@ -245,7 +326,7 @@ export function Skills({ games, analysisHref, openingsHref }: {
         </div>
         <ul className="divide-y divide-zinc-800/70">
           {MOVE_CATEGORIES.map((id) => (
-            <SkillRow key={id} c={byId.get(id)!} games={profile.games} plot={<RatePlot c={byId.get(id)!} />}>
+            <SkillRow key={id} c={byId.get(id)!} games={profile.games} plot={<RatePlot c={byId.get(id)!} />} puzzlesHref={puzzlesHref}>
               {rateText(byId.get(id)!)}
             </SkillRow>
           ))}
@@ -259,13 +340,13 @@ export function Skills({ games, analysisHref, openingsHref }: {
       <Card title="Results from decisive positions">
         <ul className="divide-y divide-zinc-800/70">
           {OUTCOME_CATEGORIES.map((id) => (
-            <SkillRow key={id} c={byId.get(id)!} games={profile.games} plot={<OutcomeBars c={byId.get(id)!} />} />
+            <SkillRow key={id} c={byId.get(id)!} games={profile.games} plot={<OutcomeBars c={byId.get(id)!} />} puzzlesHref={puzzlesHref} />
           ))}
         </ul>
       </Card>
 
       <Card title="Repertoire">
-        <RepertoireBlock c={byId.get('repertoire')!} openingsHref={openingsHref} />
+        <RepertoireBlock c={byId.get('repertoire')!} openingsHref={openingsHref} puzzlesHref={puzzlesHref} />
       </Card>
 
       <Card title="How to read this">
@@ -298,10 +379,11 @@ export function Skills({ games, analysisHref, openingsHref }: {
   )
 }
 
-function SkillRow({ c, games, plot, children }: {
+function SkillRow({ c, games, plot, puzzlesHref, children }: {
   c: CategoryResult
   games: number
   plot: ReactNode
+  puzzlesHref: string
   children?: ReactNode
 }) {
   const [open, setOpen] = useState(false)
@@ -323,12 +405,13 @@ function SkillRow({ c, games, plot, children }: {
           </span>
         </span>
       </button>
-      {open && <SkillDetail c={c} games={games} />}
+      {open && <SkillDetail c={c} games={games} puzzlesHref={puzzlesHref} />}
     </li>
   )
 }
 
-function SkillDetail({ c, games }: { c: CategoryResult; games: number }) {
+function SkillDetail({ c, games, puzzlesHref }: { c: CategoryResult; games: number; puzzlesHref: string }) {
+  const train = trainHref(puzzlesHref, c.id)
   const copy = SKILL[c.id]
   return (
     <div className="space-y-2 pb-4 text-sm">
@@ -349,6 +432,9 @@ function SkillDetail({ c, games }: { c: CategoryResult; games: number }) {
           {copy.tip}
         </p>
       )}
+      <a href={train} onClick={(e) => followLink(e, train)} className="inline-block font-medium text-brand hover:text-brand-hover">
+        Practise {copy.name.toLowerCase()} with puzzles →
+      </a>
     </div>
   )
 }
@@ -441,7 +527,7 @@ function OutcomeBars({ c }: { c: CategoryResult }) {
   )
 }
 
-function RepertoireBlock({ c, openingsHref }: { c: CategoryResult; openingsHref: string }) {
+function RepertoireBlock({ c, openingsHref, puzzlesHref }: { c: CategoryResult; openingsHref: string; puzzlesHref: string }) {
   return (
     <div className="text-sm">
       <p className="mb-1 text-xs" style={{ color: verdictColour(c) }}>
@@ -475,6 +561,15 @@ function RepertoireBlock({ c, openingsHref }: { c: CategoryResult; openingsHref:
       >
         See every opening →
       </a>
+      {c.verdict === 'weakness' && (
+        <a
+          href={trainHref(puzzlesHref, 'repertoire')}
+          onClick={(e) => followLink(e, trainHref(puzzlesHref, 'repertoire'))}
+          className="ml-5 mt-3 inline-block font-medium text-brand hover:text-brand-hover"
+        >
+          Puzzles from these openings →
+        </a>
+      )}
     </div>
   )
 }

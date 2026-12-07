@@ -139,9 +139,15 @@ Cloudflare serves `dist/` as static files, and unknown paths fall back to `index
    profile, rating −150…+250, seen puzzles skipped via localStorage) and "From your games"
    (costliest mistakes, kept only when Stockfish's best move beats the second by ≥15 win%).
    Board: chessground (GPL-3.0), chessnut pieces (Apache 2.0), green board #d9e4d3/#6f9a7f.
-8. **Training recommendations (next):** the coach's card, the daily recommendation, links from each
-   weakness to its training
-9. Launch polish: privacy page, licence notices, analytics, README
+8. ✅ Training recommendations: `SkillProfile.focus` ranks up to three skills to train (weaknesses,
+   then leans against the player, then the move skills with the highest mistake rate relative to the
+   opponents), so even a player with no weakness gets "your best training opportunity" instead of a
+   dead end. Overview card: the top focus, a "Start personalised training" button, how many games
+   Stockfish has analysed; Skills page: "Train first" and a puzzle link in every skill
+   (`/puzzles?train=<skill>` trains one skill). Missed Lichess puzzles come back after 1, 3 and 7
+   days (localStorage `boostelo:puzzle-reviews`); own-game puzzles explain the win% the move cost
+9. **Launch polish (next):** privacy page, licence notices, analytics, README, the QA checklist
+   (invalid users, empty accounts, mobile Safari/Chrome, slow connections), six tabs on phones
 
 Later (V1.1/V2): adaptive weekly plans, progress tracking, tactical themes, rating-band
 benchmarks from the Lichess open database, ML (blunder prediction, SHAP), AI coach.

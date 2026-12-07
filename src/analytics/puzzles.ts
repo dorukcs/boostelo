@@ -67,6 +67,12 @@ export interface Puzzle {
   game?: Game
   played?: string
   label?: string
+  /** Own puzzles: the best move (SAN), and the player's win% before and after the move played. */
+  bestSan?: string
+  before?: number
+  after?: number
+  /** Lichess puzzles: the stored row, so a missed puzzle can come back for review. */
+  raw?: RawPuzzle
   url: string
 }
 
@@ -84,6 +90,7 @@ export function fromLichess(raw: RawPuzzle, reason: string): Puzzle {
     line,
     rating,
     reason,
+    raw,
     url: `https://lichess.org/training/${id}`,
   }
 }
@@ -140,6 +147,9 @@ export interface OwnCandidate {
   best: string
   played: string
   label: string
+  /** The player's win% before and after the move. */
+  before: number
+  after: number
   loss: number
 }
 
@@ -149,7 +159,17 @@ export function ownCandidates(analysed: AnalysedGame[], limit = 40): OwnCandidat
   for (const { game, facts } of analysed) {
     for (const f of facts) {
       if (f.loss < ERROR_LOSS || !f.best) continue
-      all.push({ game, ply: f.ply, fen: f.fen, best: f.best, played: f.san, label: moveLabel(f.ply, f.san), loss: f.loss })
+      all.push({
+        game,
+        ply: f.ply,
+        fen: f.fen,
+        best: f.best,
+        played: f.san,
+        label: moveLabel(f.ply, f.san),
+        before: f.before,
+        after: f.after,
+        loss: f.loss,
+      })
     }
   }
   all.sort((a, b) => b.loss - a.loss || b.game.endedAt - a.game.endedAt)
@@ -185,6 +205,12 @@ export function isClearPuzzle(lines: EngineLine[], best: string): boolean {
 }
 
 export function fromOwn(c: OwnCandidate, reason: string): Puzzle {
+  let bestSan: string | undefined
+  try {
+    bestSan = new Chess(c.fen).move({ from: c.best.slice(0, 2), to: c.best.slice(2, 4), promotion: c.best[4] }).san
+  } catch {
+    bestSan = undefined
+  }
   return {
     id: `own:${c.game.id}:${c.ply}`,
     source: 'own',
@@ -196,6 +222,9 @@ export function fromOwn(c: OwnCandidate, reason: string): Puzzle {
     game: c.game,
     played: c.played,
     label: c.label,
+    bestSan,
+    before: c.before,
+    after: c.after,
     // The position before the move: after the previous ply.
     url: moveUrl(c.game, c.ply - 1),
   }
@@ -211,6 +240,12 @@ export interface Focus {
   sets: PuzzleSet[]
   /** Opening families (as in the Lichess index) for opening practice. */
   openings: string[]
+}
+
+/** Practice for one skill, or null when there's nothing to practise it with (no weak openings). */
+export function skillFocus(id: CategoryId, weakOpenings: string[], mainOpenings: string[] = []): Focus | null {
+  if (id === 'repertoire') return weakOpenings.length ? { skill: id, sets: [], openings: weakOpenings } : null
+  return { skill: id, sets: SETS_FOR[id], openings: id === 'opening' ? mainOpenings : [] }
 }
 
 /** An opening family file from /puzzles/openings.json. */
@@ -230,22 +265,57 @@ export function openingFilesFor(family: string, index: OpeningFile[]): OpeningFi
 }
 
 /**
- * What to practise, most important first: the player's weaknesses (clear, likely, then slight
- * leans), or general tactics when nothing stands out. Opening practice uses the player's most
+ * What to practise, most important first: the profile's training focus (weaknesses, slight leans,
+ * then where the player is closest to their opponents), or general tactics without a profile. Opening practice uses the player's most
  * played openings (`mainOpenings`), repertoire practice the ones they score poorly with.
  */
 export function focusFor(profile: SkillProfile | null, weakOpenings: string[], mainOpenings: string[] = []): Focus[] {
   const out: Focus[] = []
   if (profile) {
-    const leaning = profile.categories.filter((c) => c.verdict === 'neutral' && c.lean === 'worse')
-    for (const c of [...profile.weaknesses, ...leaning]) {
-      if (c.id === 'repertoire') {
-        if (weakOpenings.length) out.push({ skill: 'repertoire', sets: [], openings: weakOpenings })
-      } else if (!out.some((f) => f.sets.join() === SETS_FOR[c.id].join())) {
-        out.push({ skill: c.id, sets: SETS_FOR[c.id], openings: c.id === 'opening' ? mainOpenings : [] })
-      }
+    for (const c of profile.focus) {
+      const f = skillFocus(c.id, weakOpenings, mainOpenings)
+      if (f && !out.some((o) => o.sets.join() === f.sets.join() && o.openings.join() === f.openings.join())) out.push(f)
     }
   }
   if (!out.length) out.push({ skill: null, sets: ['tactics'], openings: [] })
   return out
+}
+
+/* ------------------------------------------------------------------------------------------------
+ * Reviewing missed puzzles
+ * ---------------------------------------------------------------------------------------------- */
+
+/** A missed Lichess puzzle waiting to come back. */
+export interface Review {
+  raw: RawPuzzle
+  reason: string
+  /** Solved reviews in a row so far, and when it's next due (ms). */
+  streak: number
+  due: number
+}
+
+const DAY = 86_400_000
+/** Days until the next review after 0, 1 and 2 solved reviews in a row; the third retires it. */
+export const REVIEW_DAYS = [1, 3, 7]
+
+/**
+ * The review entry after an attempt: a miss (re)starts it a day later, a solve pushes it further
+ * out, and solving it on the last interval retires it (null). A first solve never adds one.
+ */
+export function nextReview(entry: Review | undefined, puzzle: Puzzle, result: 'solved' | 'failed', now: number): Review | null {
+  if (result === 'failed') {
+    if (!puzzle.raw) return entry ?? null
+    return { raw: puzzle.raw, reason: entry?.reason ?? puzzle.reason, streak: 0, due: now + REVIEW_DAYS[0] * DAY }
+  }
+  if (!entry) return null
+  const streak = entry.streak + 1
+  return streak >= REVIEW_DAYS.length ? null : { ...entry, streak, due: now + REVIEW_DAYS[streak] * DAY }
+}
+
+/** Reviews due now, longest overdue first. */
+export function dueReviews(reviews: Record<string, Review>, now: number, limit: number): Review[] {
+  return Object.values(reviews)
+    .filter((r) => r.due <= now)
+    .sort((a, b) => a.due - b.due)
+    .slice(0, limit)
 }

@@ -70,3 +70,8 @@ export const SKILL: Record<CategoryId, SkillCopy> = {
     tip: 'Swap a struggling opening for a line with clearer plans, or go through the games you lost with it.',
   },
 }
+
+/** Link to the Puzzles page training one skill. */
+export function trainHref(puzzlesHref: string, id: CategoryId): string {
+  return `${puzzlesHref}${puzzlesHref.includes('?') ? '&' : '?'}train=${id}`
+}
