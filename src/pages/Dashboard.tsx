@@ -167,11 +167,11 @@ function PlayerHeader({ profile, platform, active, count, onMode, onCount }: {
 /** Tab order: the summary, then the coaching pages, then the detail behind them. */
 const VIEW_LABEL: Record<View, string> = {
   overview: 'Overview',
-  skills: 'Skills',
-  behaviour: 'Behaviour',
-  puzzles: 'Puzzles',
-  openings: 'Openings',
   analysis: 'Analysis',
+  openings: 'Openings',
+  behaviour: 'Behaviour',
+  skills: 'Skills',
+  puzzles: 'Puzzles',
 }
 
 /** The dashboard's pages, as links so each can be opened in a new tab or shared. */
