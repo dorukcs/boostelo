@@ -34,7 +34,7 @@ Cloudflare serves `dist/` as static files, and unknown paths fall back to `index
 - `src/engine/`: Stockfish 19 lite single-threaded (no cross-origin isolation needed), copied
   from `node_modules/stockfish` into `public/engine` by `scripts/copy-engine.mjs` before dev and
   build. `runner.ts` runs several engines in parallel, newest game first, with pause/resume;
-  it follows the dashboard's selected games on every page. Optional settings on the Analysis
+  it follows the dashboard's selected games on every page. It starts by itself only when none of the selected games has engine results; once some do, choosing more games waits for an "Analyse N more games" click. Optional settings on the Analysis
   page, remembered in localStorage: Speed (Gentle 1 engine; Balanced, the default, leaves 2
   cores free and runs at most 2 on touch devices; Fast uses every spare core, at most 4 on
   touch devices) and Depth (Quick 50k nodes, the default; Thorough 100k, about depth 15, twice

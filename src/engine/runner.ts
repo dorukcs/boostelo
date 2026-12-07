@@ -56,7 +56,11 @@ export function enginesForSpeed(speed: Speed, d = device()): number {
 /** Analysis runs newest game first and reports these checkpoints on the way to the whole set. */
 export const CHECKPOINTS = [20, 100]
 
-export type RunStatus = 'idle' | 'running' | 'paused' | 'done' | 'error'
+/**
+ * idle: nothing analysed yet for these games, so opening an engine page starts it.
+ * waiting: some games already analysed by the engine and more selected; it waits for the player to ask.
+ */
+export type RunStatus = 'idle' | 'waiting' | 'running' | 'paused' | 'done' | 'error'
 
 export interface AnalysisSnapshot {
   status: RunStatus
@@ -156,7 +160,10 @@ export async function setGames(games: Game[]): Promise<void> {
   if (running) {
     if (left) void startEngines()
   } else {
-    update({ status: left ? (snapshot.status === 'paused' ? 'paused' : 'idle') : 'done' })
+    const someAnalysed = games.some((g) => results.get(g.id)?.source === 'engine')
+    update({
+      status: !left ? 'done' : snapshot.status === 'paused' ? 'paused' : someAnalysed ? 'waiting' : 'idle',
+    })
   }
 }
 
