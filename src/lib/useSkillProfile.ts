@@ -79,7 +79,7 @@ export function useSkillProfile(games: Game[]): SkillProfileState {
     [analysed, games, levelTarget],
   )
   const higher = useMemo(() => {
-    const target = ready && skillTarget(ready.targetPool)
+    const target = ready?.targetPool && skillTarget(ready.targetPool)
     return base && target ? skillProfile(analysed, games, target) : null
   }, [base, ready, analysed, games])
   const profile = useMemo(() => (base && higher ? withHigherFocus(base, higher) : base), [base, higher])

@@ -56,7 +56,8 @@ export interface Benchmark {
   level: number
   target: number
   levelPool: Pooled
-  targetPool: Pooled
+  /** Null when the data has too few players 200 above (the very top): only the level compares. */
+  targetPool: Pooled | null
   source: string
 }
 
@@ -84,7 +85,12 @@ export function useBenchmark(games: Game[]): BenchmarkState {
 
   if (!timeClass) return { kind: 'unavailable', reason: 'No games to compare.' }
   if (!data || data.timeClass !== timeClass) return { kind: 'loading' }
-  if (!data.data) return { kind: 'unavailable', reason: "The comparison data couldn't be loaded." }
+  if (!data.data) {
+    return {
+      kind: 'unavailable',
+      reason: "The comparison data couldn't be loaded, so for now the page compares you with your opponents in the same games.",
+    }
+  }
   return benchmarkFor(games, data.data)
 }
 
@@ -94,10 +100,14 @@ export function benchmarkFor(games: Game[], data: BenchmarkData): BenchmarkState
   const onLichess = (r: number) => (platform === 'lichess' ? r : chesscomToLichess(r, timeClass))
   const level = onLichess(rating)
   const target = onLichess(targetRating)
-  const levelPool = pool(data, level)
-  const targetPool = pool(data, target)
-  if (!levelPool || !targetPool) {
-    return { kind: 'unavailable', reason: 'There are too few players at this level in the comparison data.' }
+  const levelPool = usable(pool(data, level))
+  const targetPool = usable(pool(data, target))
+  if (!levelPool) {
+    return {
+      kind: 'unavailable',
+      reason:
+        "The Lichess database BoostElo compares with has too few games from players at your rating, so you're compared with your opponents in the same games instead.",
+    }
   }
   return {
     kind: 'ready',
@@ -105,7 +115,10 @@ export function benchmarkFor(games: Game[], data: BenchmarkData): BenchmarkState
   }
 }
 
-/** Skills against the stronger players (see weaknesses.ts). */
+/** Fewer games than this in a pool (the band and its neighbours) make too noisy a benchmark. */
+export const MIN_POOL_GAMES = 500
+const usable = (p: Pooled | null) => (p?.engine && p.engine.games >= MIN_POOL_GAMES ? p : null)
+
 /** Skills against the database's players in a pool: at the player's level or 200 above. */
 export function skillTarget(p: Pooled): SkillTarget | undefined {
   const e = p.engine
@@ -143,7 +156,7 @@ export const OPPONENTS: Who = { them: 'your opponents', label: 'Opponents', high
 export const LEVEL: Who = { them: 'players at your rating', label: 'Your rating', higher: false, database: true }
 
 export function higherWho(bench: BenchmarkState): Who | null {
-  if (bench.kind !== 'ready') return null
+  if (bench.kind !== 'ready' || !bench.bench.targetPool) return null
   const r = Math.round(bench.bench.targetRating / 25) * 25
   return { them: `players rated about ${r}`, label: `Rated ${r}`, higher: true, database: true }
 }
