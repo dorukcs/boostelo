@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { RateLimitError } from './errors'
-import { fetchLichessGames, normaliseLichessGame, type LichessGame } from './lichess'
+import { fetchLichessGames, fetchLichessProfile, normaliseLichessGame, type LichessGame } from './lichess'
 
 function game(overrides: Partial<LichessGame> = {}): LichessGame {
   return {
@@ -86,21 +86,42 @@ describe('fetchLichessGames', () => {
     expect(params.get('perfType')).toBe('rapid,blitz')
     expect(params.get('clocks')).toBe('true')
     expect(params.get('evals')).toBe('true')
-    expect(params.get('max')).toBe('50')
+    // A few extra, since Lichess counts games we drop.
+    expect(params.get('max')).toBe('58')
     expect(init.headers).toEqual({ Accept: 'application/x-ndjson' })
     expect(games.map((g) => g.id)).toEqual(['lichess:iet0Heir', 'lichess:two'])
     expect(complete).toBe(true)
   })
 
-  it('is incomplete when Lichess sent as many games as asked, even if some were filtered out', async () => {
-    const body = [game(), game({ id: 'b', variant: 'chess960' })].map((g) => JSON.stringify(g)).join('\n')
-    const res = await fetchLichessGames('alice', { max: 2, fetchFn: async () => new Response(body) })
-    expect(res.games).toHaveLength(1)
+  it('trims to max and is incomplete when Lichess sent every game asked for', async () => {
+    // max 1 asks for 7; send 7, one of them a variant game that gets dropped.
+    const raws = [game({ id: 'v', variant: 'chess960' }), ...Array.from({ length: 6 }, (_, i) => game({ id: `g${i}`, lastMoveAt: i }))]
+    const body = raws.map((g) => JSON.stringify(g)).join('\n')
+    const res = await fetchLichessGames('alice', { max: 1, fetchFn: async () => new Response(body) })
+    expect(res.games.map((g) => g.id)).toEqual(['lichess:g5'])
     expect(res.complete).toBe(false)
+  })
+
+  it('asks for one game type when given', async () => {
+    const fetchFn = vi.fn(async () => new Response(''))
+    await fetchLichessGames('alice', { timeClass: 'rapid', fetchFn: fetchFn as unknown as typeof fetch })
+    const [url] = fetchFn.mock.calls[0] as unknown as [string]
+    expect(new URL(url).searchParams.get('perfType')).toBe('rapid')
   })
 
   it('reports rate limiting', async () => {
     const fetchFn = async () => new Response('', { status: 429 })
     await expect(fetchLichessGames('alice', { fetchFn })).rejects.toBeInstanceOf(RateLimitError)
+  })
+})
+
+describe('fetchLichessProfile', () => {
+  it('reads game totals and ratings per type', async () => {
+    const fetchFn = async () =>
+      Response.json({ username: 'Alice', perfs: { blitz: { games: 120, rating: 1650 }, rapid: { games: 0, rating: 1500 } } })
+    expect(await fetchLichessProfile('alice', { fetchFn })).toEqual({
+      username: 'Alice',
+      modes: { rapid: { games: 0, rating: null, best: null }, blitz: { games: 120, rating: 1650, best: null } },
+    })
   })
 })

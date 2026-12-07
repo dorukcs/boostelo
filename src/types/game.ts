@@ -1,5 +1,12 @@
 export type Platform = 'chesscom' | 'lichess'
 
+/** Totals and ratings from the player's profile, so the page knows them before loading games. */
+export interface Profile {
+  /** The name as the platform spells it. */
+  username: string
+  modes: Record<TimeClass, { games: number; rating: number | null; best: number | null }>
+}
+
 export interface FetchedGames {
   /** Newest first. */
   games: Game[]

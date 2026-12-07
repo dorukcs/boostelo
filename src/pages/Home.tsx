@@ -1,16 +1,17 @@
 import { useState, type FormEvent } from 'react'
 import { Logo, Segmented } from '../components/ui'
-import { dashboardPath, navigate } from '../lib/router'
+import { dashboardPath, DEFAULT_COUNT, GAME_COUNTS, navigate, type GameCount } from '../lib/router'
 import type { Platform } from '../types/game'
 
 export function Home() {
   const [platform, setPlatform] = useState<Platform>('chesscom')
   const [username, setUsername] = useState('')
+  const [count, setCount] = useState<GameCount>(DEFAULT_COUNT)
 
   function onSubmit(e: FormEvent) {
     e.preventDefault()
     const name = username.trim()
-    if (name) navigate(dashboardPath(platform, name))
+    if (name) navigate(dashboardPath(platform, name, { count }))
   }
 
   return (
@@ -54,7 +55,18 @@ export function Home() {
             Analyse my games →
           </button>
         </div>
-        <p className="text-xs text-zinc-500">Free · No sign-up · Uses public game data only</p>
+        <div className="flex flex-wrap items-center gap-3 pt-1">
+          <span className="text-sm text-zinc-400">Analyse my last</span>
+          <Segmented
+            label="Number of recent games to analyse"
+            size="sm"
+            value={String(count)}
+            onChange={(v) => setCount(v === 'all' ? 'all' : Number(v))}
+            options={GAME_COUNTS.map((c) => ({ id: String(c), label: c === 'all' ? 'All' : String(c) }))}
+          />
+          <span className="text-sm text-zinc-400">games</span>
+        </div>
+        <p className="pt-2 text-xs text-zinc-500">Free · No sign-up · Uses public game data only</p>
       </form>
     </main>
   )

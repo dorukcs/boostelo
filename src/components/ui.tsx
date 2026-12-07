@@ -9,9 +9,12 @@ export function Logo({ onClick }: { onClick?: () => void }) {
         e.preventDefault()
         onClick()
       }}
-      className="text-lg font-semibold tracking-tight"
+      className="inline-flex items-center gap-2 text-lg font-semibold tracking-tight"
     >
-      Boost<span className="text-emerald-400">Elo</span>
+      <img src="/favicon.svg" alt="" className="size-7" />
+      <span>
+        Boost<span className="text-emerald-400">Elo</span>
+      </span>
     </a>
   )
 }

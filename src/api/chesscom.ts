@@ -1,5 +1,5 @@
 import { Chess } from 'chess.js'
-import type { Colour, FetchedGames, Game, Outcome } from '../types/game'
+import type { Colour, FetchedGames, Game, Outcome, Profile, TimeClass } from '../types/game'
 import { checkResponse, type FetchFn } from './errors'
 
 const BASE = 'https://api.chess.com/pub/player'
@@ -139,6 +139,8 @@ export interface FetchOptions {
   maxMonths?: number
   /** Stop once at least this many games are collected, and keep only the newest this many. */
   maxGames?: number
+  /** Only this game type. Default: rapid and blitz. */
+  timeClass?: TimeClass
   signal?: AbortSignal
   fetchFn?: FetchFn
   /** Called after each monthly archive with months fetched, total months and games collected so far. */
@@ -167,7 +169,7 @@ export async function fetchChessComGames(username: string, opts: FetchOptions = 
     const data = (await monthRes.json()) as { games: ChessComGame[] }
     for (const raw of data.games) {
       const game = normaliseChessComGame(raw, username)
-      if (game) games.push(game)
+      if (game && (!opts.timeClass || game.timeClass === opts.timeClass)) games.push(game)
     }
     opts.onProgress?.(i + 1, months.length, games.length)
     if (opts.maxGames !== undefined && games.length >= opts.maxGames) {
@@ -180,4 +182,37 @@ export async function fetchChessComGames(username: string, opts: FetchOptions = 
     games: fillPreGameRatings(opts.maxGames === undefined ? newest : newest.slice(0, opts.maxGames)),
     complete,
   }
+}
+
+interface ChessComStats {
+  last?: { rating: number }
+  best?: { rating: number }
+  record?: { win: number; loss: number; draw: number }
+}
+
+/** Game totals and ratings per game type, from two small requests. */
+export async function fetchChessComProfile(
+  username: string,
+  opts: { signal?: AbortSignal; fetchFn?: FetchFn } = {},
+): Promise<Profile> {
+  const fetchFn = opts.fetchFn ?? fetch
+  const user = encodeURIComponent(username.trim().toLowerCase())
+  const profileUrl = `${BASE}/${user}`
+  const statsUrl = `${BASE}/${user}/stats`
+
+  const profileRes = await fetchFn(profileUrl, { signal: opts.signal })
+  checkResponse(profileRes, profileUrl, username)
+  const profile = (await profileRes.json()) as { username?: string; url?: string }
+  const statsRes = await fetchFn(statsUrl, { signal: opts.signal })
+  checkResponse(statsRes, statsUrl, username)
+  const stats = (await statsRes.json()) as Record<string, ChessComStats | undefined>
+
+  const mode = (s: ChessComStats | undefined) => ({
+    games: s?.record ? s.record.win + s.record.loss + s.record.draw : 0,
+    rating: s?.last?.rating ?? null,
+    best: s?.best?.rating ?? null,
+  })
+  // The profile URL keeps the player's own capitalisation; the username field is lower case.
+  const shown = profile.url?.split('/member/')[1] ?? profile.username ?? username
+  return { username: decodeURIComponent(shown), modes: { rapid: mode(stats.chess_rapid), blitz: mode(stats.chess_blitz) } }
 }

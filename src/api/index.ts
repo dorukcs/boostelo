@@ -1,13 +1,15 @@
-import type { FetchedGames, Game, Platform, TimeClass } from '../types/game'
-import { fetchChessComGames } from './chesscom'
-import { fetchLichessGames } from './lichess'
+import type { FetchedGames, Game, Platform, Profile, TimeClass } from '../types/game'
+import { fetchChessComGames, fetchChessComProfile } from './chesscom'
+import { fetchLichessGames, fetchLichessProfile } from './lichess'
 
-export type { FetchedGames } from '../types/game'
+export type { FetchedGames, Profile } from '../types/game'
 export { PlayerNotFoundError, RateLimitError, ApiError } from './errors'
 
 export interface FetchGamesOptions {
   /** Newest this many games only. Default: the whole history. */
   limit?: number
+  /** Only this game type. Default: rapid and blitz. */
+  timeClass?: TimeClass
   signal?: AbortSignal
   onProgress?: (progress: FetchProgress) => void
 }
@@ -26,14 +28,22 @@ export function fetchGames(
   return platform === 'chesscom'
     ? fetchChessComGames(username, {
         maxGames: opts.limit,
+        timeClass: opts.timeClass,
         signal: opts.signal,
         onProgress: (done, total, games) => opts.onProgress?.({ kind: 'months', done, total, games }),
       })
     : fetchLichessGames(username, {
         max: opts.limit,
+        timeClass: opts.timeClass,
         signal: opts.signal,
         onProgress: (received) => opts.onProgress?.({ kind: 'games', received }),
       })
+}
+
+export function fetchProfile(platform: Platform, username: string, signal?: AbortSignal): Promise<Profile> {
+  return platform === 'chesscom'
+    ? fetchChessComProfile(username, { signal })
+    : fetchLichessProfile(username, { signal })
 }
 
 /** Drops duplicate ids, keeping the first, so re-fetching overlapping ranges is safe. */
