@@ -20,7 +20,7 @@ import type { Game } from '../types/game'
 export function Analysis({ games }: { games: Game[] }) {
   const a = useAnalysis()
 
-  // Opening this page starts the engines, unless the player paused them.
+  // Opening this page starts the engines, unless the player paused them or already has results and chose more games.
   useEffect(() => {
     if (a.status === 'idle') start()
   }, [a.status])
@@ -127,6 +127,8 @@ function Progress({ a, games, done }: { a: AnalysisSnapshot; games: Game[]; done
       "The engine couldn't start, so only games analysed before are shown. Try again, or reload the page; the engine needs a recent Chrome, Firefox, Safari or Edge."
   else if (left === 0) status = `All ${total.toLocaleString()} games analysed.`
   else if (a.status === 'paused') status = 'Paused.'
+  else if (a.status === 'waiting')
+    status = `${done.toLocaleString()} games analysed. The other ${left.toLocaleString()} wait until you start them.`
   else if (a.status === 'running')
     status = `Analysing with Stockfish in your browser, ${a.engines || '…'} ${a.engines === 1 ? 'game' : 'games'} at a time.`
   else status = 'Starting the engine…'
@@ -153,7 +155,11 @@ function Progress({ a, games, done }: { a: AnalysisSnapshot; games: Game[]; done
                 : 'bg-brand text-zinc-950 hover:bg-brand-hover'
             }`}
           >
-            {a.status === 'running' ? 'Pause' : 'Resume'}
+            {a.status === 'running'
+              ? 'Pause'
+              : a.status === 'waiting'
+                ? `Analyse ${left.toLocaleString()} more ${left === 1 ? 'game' : 'games'}`
+                : 'Resume'}
           </button>
         ) : undefined
       }
