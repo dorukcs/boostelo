@@ -14,6 +14,7 @@ const VIEW_ALIASES = new Map<string, View>([['weaknesses', 'skills']])
 
 export type Route =
   | { page: 'home' }
+  | { page: 'privacy' }
   | {
       page: 'dashboard'
       platform: Platform
@@ -33,6 +34,7 @@ function parseCount(value: string | null): GameCount {
 
 export function parseRoute(pathname: string, search: string): Route {
   const [platform, username, view] = pathname.split('/').filter(Boolean)
+  if (platform === 'privacy' && !username) return { page: 'privacy' }
   if (PLATFORMS.includes(platform as Platform) && username) {
     const params = new URLSearchParams(search)
     const mode = params.get('mode')

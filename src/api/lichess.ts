@@ -1,5 +1,5 @@
 import type { Colour, Eval, FetchedGames, Game, Outcome, Profile, TimeClass } from '../types/game'
-import { checkResponse, type FetchFn } from './errors'
+import { checkResponse, fetchPolitely, NetworkError, type FetchFn } from './errors'
 
 const BASE = 'https://lichess.org/api/games/user'
 
@@ -117,7 +117,7 @@ export async function fetchLichessGames(username: string, opts: FetchOptions = {
   if (ask !== undefined) params.set('max', String(ask))
   const url = `${BASE}/${encodeURIComponent(username.trim())}?${params}`
 
-  const res = await fetchFn(url, { headers: { Accept: 'application/x-ndjson' }, signal: opts.signal })
+  const res = await fetchPolitely(fetchFn, url, { headers: { Accept: 'application/x-ndjson' }, signal: opts.signal }, { site: 'Lichess' })
   checkResponse(res, url, username)
 
   const games: Game[] = []
@@ -134,7 +134,15 @@ export async function fetchLichessGames(username: string, opts: FetchOptions = {
     const reader = res.body.pipeThrough(new TextDecoderStream()).getReader()
     let buffer = ''
     for (;;) {
-      const { done, value } = await reader.read()
+      let chunk: ReadableStreamReadResult<string>
+      try {
+        chunk = await reader.read()
+      } catch (err) {
+        // The connection dropped mid-download.
+        if (opts.signal?.aborted) throw err
+        throw new NetworkError('Lichess')
+      }
+      const { done, value } = chunk
       if (done) break
       buffer += value
       const lines = buffer.split('\n')
@@ -161,7 +169,7 @@ export async function fetchLichessProfile(
 ): Promise<Profile> {
   const fetchFn = opts.fetchFn ?? fetch
   const url = `https://lichess.org/api/user/${encodeURIComponent(username.trim())}`
-  const res = await fetchFn(url, { signal: opts.signal })
+  const res = await fetchPolitely(fetchFn, url, { signal: opts.signal }, { site: 'Lichess' })
   checkResponse(res, url, username)
   const user = (await res.json()) as {
     username: string

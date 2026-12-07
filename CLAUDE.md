@@ -41,7 +41,7 @@ Cloudflare serves `dist/` as static files, and unknown paths fall back to `index
   the time). On 21 analysed Lichess games Quick's accuracy was within about 1 point of
   Thorough, and per-game blunder counts matched Lichess in 28 of 42 sides against 30. `cache.ts` keeps results in IndexedDB keyed by game
   id and `ANALYSIS_VERSION` (bump it when search settings change).
-- `src/lib/`: a tiny router (`/:platform/:username[/skills|/behaviour|/openings|/analysis]?mode=rapid|blitz&games=N|all`;
+- `src/lib/`: a tiny router (`/privacy`, `/:platform/:username[/skills|/behaviour|/puzzles|/openings|/analysis]?mode=rapid|blitz&games=N|all`;
   the overview has no page segment, so old links still work), the
   `useProfile`/`useGames` hooks (session cache by platform/user/mode/count), `useAnalysedGames`
   and `useSkillProfile` (needs 20 analysed games) and formatting. Tabs run Overview · Skills ·
@@ -146,8 +146,13 @@ Cloudflare serves `dist/` as static files, and unknown paths fall back to `index
    Stockfish has analysed; Skills page: "Train first" and a puzzle link in every skill
    (`/puzzles?train=<skill>` trains one skill). Missed Lichess puzzles come back after 1, 3 and 7
    days (localStorage `boostelo:puzzle-reviews`); own-game puzzles explain the win% the move cost
-9. **Launch polish (next):** privacy page, licence notices, analytics, README, the QA checklist
-   (invalid users, empty accounts, mobile Safari/Chrome, slow connections), six tabs on phones
+9. ✅ Launch polish: `/privacy` (what's fetched and kept, a "Delete my BoostElo data" button for
+   every `boostelo:` key and the IndexedDB database), `/licences.txt` generated at build by
+   `scripts/licences-plugin.ts` from the packages actually bundled, README, robots.txt, sitemap,
+   Open Graph tags, page titles per route, six tabs fitting a 375px phone. Fetchers back off on 429
+   (`fetchPolitely`: Retry-After, else a minute for Lichess, 10 s for Chess.com; two retries) and
+   name the site when the connection drops. Visitor numbers: Cloudflare Web Analytics, switched on
+   in the Cloudflare dashboard (no code, no cookies); the privacy page describes it
 
 Later (V1.1/V2): adaptive weekly plans, progress tracking, tactical themes, rating-band
 benchmarks from the Lichess open database, ML (blunder prediction, SHAP), AI coach.

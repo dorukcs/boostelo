@@ -1,6 +1,6 @@
 import { Chess } from 'chess.js'
 import type { Colour, FetchedGames, Game, Outcome, Profile, TimeClass } from '../types/game'
-import { checkResponse, type FetchFn } from './errors'
+import { checkResponse, fetchPolitely, type FetchFn } from './errors'
 
 const BASE = 'https://api.chess.com/pub/player'
 
@@ -156,7 +156,7 @@ export async function fetchChessComGames(username: string, opts: FetchOptions = 
   const user = encodeURIComponent(username.trim().toLowerCase())
   const archivesUrl = `${BASE}/${user}/games/archives`
 
-  const res = await fetchFn(archivesUrl, { signal: opts.signal })
+  const res = await fetchPolitely(fetchFn, archivesUrl, { signal: opts.signal }, { site: 'Chess.com', waitMs: 10_000 })
   checkResponse(res, archivesUrl, username)
   const { archives } = (await res.json()) as { archives: string[] }
 
@@ -164,7 +164,7 @@ export async function fetchChessComGames(username: string, opts: FetchOptions = 
   const games: Game[] = []
   let complete = months.length === archives.length
   for (const [i, monthUrl] of months.entries()) {
-    const monthRes = await fetchFn(monthUrl, { signal: opts.signal })
+    const monthRes = await fetchPolitely(fetchFn, monthUrl, { signal: opts.signal }, { site: 'Chess.com', waitMs: 10_000 })
     checkResponse(monthRes, monthUrl, username)
     const data = (await monthRes.json()) as { games: ChessComGame[] }
     for (const raw of data.games) {
@@ -200,10 +200,10 @@ export async function fetchChessComProfile(
   const profileUrl = `${BASE}/${user}`
   const statsUrl = `${BASE}/${user}/stats`
 
-  const profileRes = await fetchFn(profileUrl, { signal: opts.signal })
+  const profileRes = await fetchPolitely(fetchFn, profileUrl, { signal: opts.signal }, { site: 'Chess.com', waitMs: 10_000 })
   checkResponse(profileRes, profileUrl, username)
   const profile = (await profileRes.json()) as { username?: string; url?: string }
-  const statsRes = await fetchFn(statsUrl, { signal: opts.signal })
+  const statsRes = await fetchPolitely(fetchFn, statsUrl, { signal: opts.signal }, { site: 'Chess.com', waitMs: 10_000 })
   checkResponse(statsRes, statsUrl, username)
   const stats = (await statsRes.json()) as Record<string, ChessComStats | undefined>
 
