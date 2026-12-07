@@ -1,29 +1,49 @@
 import { useEffect, useState } from 'react'
 import type { Platform, TimeClass } from '../types/game'
 
+/** How many recent games to analyse: a number, or the whole history. */
+export type GameCount = number | 'all'
+export const GAME_COUNTS: GameCount[] = [50, 100, 250, 500, 1000, 'all']
+export const DEFAULT_COUNT: GameCount = 250
+
 export type Route =
   | { page: 'home' }
-  | { page: 'dashboard'; platform: Platform; username: string; mode: TimeClass | null }
+  | { page: 'dashboard'; platform: Platform; username: string; mode: TimeClass | null; count: GameCount }
 
 const PLATFORMS: Platform[] = ['chesscom', 'lichess']
+
+function parseCount(value: string | null): GameCount {
+  if (value === 'all') return 'all'
+  const n = Number(value)
+  return GAME_COUNTS.includes(n) ? n : DEFAULT_COUNT
+}
 
 export function parseRoute(pathname: string, search: string): Route {
   const [platform, username] = pathname.split('/').filter(Boolean)
   if (PLATFORMS.includes(platform as Platform) && username) {
-    const mode = new URLSearchParams(search).get('mode')
+    const params = new URLSearchParams(search)
+    const mode = params.get('mode')
     return {
       page: 'dashboard',
       platform: platform as Platform,
       username: decodeURIComponent(username),
       mode: mode === 'rapid' || mode === 'blitz' ? mode : null,
+      count: parseCount(params.get('games')),
     }
   }
   return { page: 'home' }
 }
 
-export function dashboardPath(platform: Platform, username: string, mode?: TimeClass | null): string {
-  const path = `/${platform}/${encodeURIComponent(username)}`
-  return mode ? `${path}?mode=${mode}` : path
+export function dashboardPath(
+  platform: Platform,
+  username: string,
+  { mode, count }: { mode?: TimeClass | null; count?: GameCount } = {},
+): string {
+  const params = new URLSearchParams()
+  if (mode) params.set('mode', mode)
+  if (count !== undefined && count !== DEFAULT_COUNT) params.set('games', String(count))
+  const query = params.toString()
+  return `/${platform}/${encodeURIComponent(username)}${query ? `?${query}` : ''}`
 }
 
 /** Changes the URL without reloading. `replace` keeps the back button from collecting every toggle. */

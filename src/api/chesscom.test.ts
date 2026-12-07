@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import type { Game } from '../types/game'
 import {
   fetchChessComGames,
+  fetchChessComProfile,
   fillPreGameRatings,
   normaliseChessComGame,
   openingNameFromUrl,
@@ -169,5 +170,35 @@ describe('fillPreGameRatings', () => {
       ['r2', 1400, 1410],
       ['r1', 1400, 1400],
     ])
+  })
+})
+
+describe('fetchChessComGames with a time class', () => {
+  it('keeps and counts only that game type', async () => {
+    const fetchFn = async (url: string) =>
+      url.endsWith('/archives')
+        ? Response.json({ archives: ['m/1', 'm/2'] })
+        : Response.json({ games: [game({ uuid: `${url}r` }), game({ uuid: `${url}b`, time_class: 'blitz' })] })
+    const res = await fetchChessComGames('alice', { timeClass: 'blitz', maxGames: 1, fetchFn: fetchFn as typeof fetch })
+    expect(res.games.map((g) => g.id)).toEqual(['chesscom:m/2b'])
+    expect(res.complete).toBe(false)
+  })
+})
+
+describe('fetchChessComProfile', () => {
+  it('reads totals, current and best ratings, and the capitalised name', async () => {
+    const fetchFn = async (url: string) =>
+      url.endsWith('/stats')
+        ? Response.json({
+            chess_rapid: { last: { rating: 1417 }, best: { rating: 1450 }, record: { win: 300, loss: 250, draw: 70 } },
+          })
+        : Response.json({ username: 'alice', url: 'https://www.chess.com/member/Alice' })
+    expect(await fetchChessComProfile('ALICE', { fetchFn: fetchFn as typeof fetch })).toEqual({
+      username: 'Alice',
+      modes: {
+        rapid: { games: 620, rating: 1417, best: 1450 },
+        blitz: { games: 0, rating: null, best: null },
+      },
+    })
   })
 })

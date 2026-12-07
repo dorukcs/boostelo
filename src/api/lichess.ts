@@ -1,4 +1,4 @@
-import type { Colour, Eval, FetchedGames, Game, Outcome } from '../types/game'
+import type { Colour, Eval, FetchedGames, Game, Outcome, Profile, TimeClass } from '../types/game'
 import { checkResponse, type FetchFn } from './errors'
 
 const BASE = 'https://lichess.org/api/games/user'
@@ -93,6 +93,8 @@ export function normaliseLichessGame(raw: LichessGame, username: string): Game |
 export interface FetchOptions {
   /** Only the newest N games. Default: all of them. */
   max?: number
+  /** Only this game type. Default: rapid and blitz. */
+  timeClass?: TimeClass
   signal?: AbortSignal
   fetchFn?: FetchFn
   /** Called as games arrive, with the number received so far. */
@@ -103,12 +105,14 @@ export interface FetchOptions {
 export async function fetchLichessGames(username: string, opts: FetchOptions = {}): Promise<FetchedGames> {
   const fetchFn = opts.fetchFn ?? fetch
   const params = new URLSearchParams({
-    perfType: 'rapid,blitz',
+    perfType: opts.timeClass ?? 'rapid,blitz',
     clocks: 'true',
     evals: 'true',
     opening: 'true',
   })
-  if (opts.max !== undefined) params.set('max', String(opts.max))
+  // Lichess counts games we then drop (aborted, no clock) towards `max`, so ask for a few extra.
+  const ask = opts.max === undefined ? undefined : Math.ceil(opts.max * 1.05) + 5
+  if (ask !== undefined) params.set('max', String(ask))
   const url = `${BASE}/${encodeURIComponent(username.trim())}?${params}`
 
   const res = await fetchFn(url, { headers: { Accept: 'application/x-ndjson' }, signal: opts.signal })
@@ -140,6 +144,32 @@ export async function fetchLichessGames(username: string, opts: FetchOptions = {
   } else {
     (await res.text()).split('\n').forEach(onLine)
   }
-  // `max` counts every game Lichess sends, including ones filtered out above.
-  return { games: games.sort((a, b) => b.endedAt - a.endedAt), complete: opts.max === undefined || received < opts.max }
+  const newest = games.sort((a, b) => b.endedAt - a.endedAt)
+  return {
+    games: opts.max === undefined ? newest : newest.slice(0, opts.max),
+    // Fewer games than asked for means Lichess ran out: this is the whole history.
+    complete: ask === undefined || received < ask,
+  }
+}
+
+/** Game totals and ratings per game type, from one small request. */
+export async function fetchLichessProfile(
+  username: string,
+  opts: { signal?: AbortSignal; fetchFn?: FetchFn } = {},
+): Promise<Profile> {
+  const fetchFn = opts.fetchFn ?? fetch
+  const url = `https://lichess.org/api/user/${encodeURIComponent(username.trim())}`
+  const res = await fetchFn(url, { signal: opts.signal })
+  checkResponse(res, url, username)
+  const user = (await res.json()) as {
+    username: string
+    disabled?: boolean
+    perfs?: Partial<Record<TimeClass, { games: number; rating: number; prov?: boolean }>>
+  }
+  const mode = (p: { games: number; rating: number } | undefined) => ({
+    games: p?.games ?? 0,
+    rating: p && p.games > 0 ? p.rating : null,
+    best: null,
+  })
+  return { username: user.username, modes: { rapid: mode(user.perfs?.rapid), blitz: mode(user.perfs?.blitz) } }
 }
