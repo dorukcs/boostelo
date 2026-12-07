@@ -222,10 +222,10 @@ describe('openingLean', () => {
     expect(openingLean({ games: 20, score: 0.35, expected: 0.5 })).toBe('slightly-below')
   })
   it('stays level with few games, small gaps or no evidence', () => {
-    expect(openingLean({ games: 4, score: 0.875, expected: 0.5 })).toBe('level')
+    expect(openingLean({ games: 4, score: 0.875, expected: 0.5 })).toBe('few')
     expect(openingLean({ games: 2000, score: 0.53, expected: 0.5 })).toBe('above')
     expect(openingLean({ games: 300, score: 0.53, expected: 0.5 })).toBe('level')
     expect(openingLean({ games: 10, score: 0.56, expected: 0.5 })).toBe('level')
-    expect(openingLean({ games: 0, score: 0, expected: 0.5 })).toBe('level')
+    expect(openingLean({ games: 0, score: 0, expected: 0.5 })).toBe('few')
   })
 })

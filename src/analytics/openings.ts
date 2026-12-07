@@ -337,7 +337,7 @@ export function nextMovePrefix(line: string[]): string {
   return ply % 2 === 0 ? `${ply / 2 + 1}.` : `${(ply + 1) / 2}…`
 }
 
-export type OpeningLean = 'above' | 'slightly-above' | 'level' | 'slightly-below' | 'below'
+export type OpeningLean = 'above' | 'slightly-above' | 'level' | 'slightly-below' | 'below' | 'few'
 
 /** A lean needs at least this many games and a gap of at least this many score points. */
 export const LEAN_MIN_GAMES = 5
@@ -346,14 +346,15 @@ export const LEAN_MIN_GAP = 0.05
 /**
  * How an opening's score compares with the expected score. Clear when the 95% interval leaves out
  * the expected score; slight when the narrower 75% interval does (|z| ≥ 1.15, the Skills page's
- * lean) and the gap is at least 5 points, from 5 games.
+ * lean) and the gap is at least 5 points, from 5 games. 'few' when there are fewer games and no clear gap.
  */
 export function openingLean(r: Pick<Record3, 'games' | 'score' | 'expected'>): OpeningLean {
-  if (r.games === 0) return 'level'
+  if (r.games === 0) return 'few'
   const wide = scoreInterval(r.score, r.games)
   if (wide.low > r.expected) return 'above'
   if (wide.high < r.expected) return 'below'
-  if (r.games < LEAN_MIN_GAMES || Math.abs(r.score - r.expected) < LEAN_MIN_GAP) return 'level'
+  if (r.games < LEAN_MIN_GAMES) return 'few'
+  if (Math.abs(r.score - r.expected) < LEAN_MIN_GAP) return 'level'
   const narrow = scoreInterval(r.score, r.games, 1.15)
   if (narrow.low > r.expected) return 'slightly-above'
   if (narrow.high < r.expected) return 'slightly-below'
