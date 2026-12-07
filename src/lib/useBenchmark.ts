@@ -71,7 +71,7 @@ export type BenchmarkState =
  * converted to Lichess's scale for Chess.com players (ratingScale.ts). Loaded whatever the page
  * shows, since training recommendations use it too.
  */
-export function useBenchmark(games: Game[]): BenchmarkState {
+export function useBenchmark(games: Game[], gap = TARGET_GAP): BenchmarkState {
   const timeClass: TimeClass | undefined = games[0]?.timeClass
   const [data, setData] = useState<{ timeClass: TimeClass; data: BenchmarkData | null } | null>(null)
   useEffect(() => {
@@ -91,12 +91,12 @@ export function useBenchmark(games: Game[]): BenchmarkState {
       reason: "The comparison data couldn't be loaded, so for now the page compares you with your opponents in the same games.",
     }
   }
-  return benchmarkFor(games, data.data)
+  return benchmarkFor(games, data.data, gap)
 }
 
-export function benchmarkFor(games: Game[], data: BenchmarkData): BenchmarkState {
+export function benchmarkFor(games: Game[], data: BenchmarkData, gap = TARGET_GAP): BenchmarkState {
   const { platform, timeClass, ratingAfter: rating } = games[0]
-  const targetRating = rating + TARGET_GAP
+  const targetRating = rating + gap
   const onLichess = (r: number) => (platform === 'lichess' ? r : chesscomToLichess(r, timeClass))
   const level = onLichess(rating)
   const target = onLichess(targetRating)

@@ -190,7 +190,7 @@ export function SkillCard({ player, games, skillsHref, analysisHref, puzzlesHref
   )
 }
 
-function NotReady({ state, analysisHref, title }: { state: SkillProfileState; analysisHref: string; title: string }) {
+export function NotReady({ state, analysisHref, title }: { state: SkillProfileState; analysisHref: string; title: string }) {
   const needed = Math.min(MIN_PROFILE_GAMES, state.total)
   return (
     <Card title={title}>
