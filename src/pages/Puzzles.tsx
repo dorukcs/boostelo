@@ -87,7 +87,7 @@ function verdictWords(c: CategoryResult | undefined, profile: SkillProfile | nul
     case 'weakness':
       return 'a weakness of yours'
     case 'likely':
-      return 'a likely weakness'
+      return 'slightly worse than your opponents'
     case 'lean':
       return 'slightly worse than your opponents'
     case 'relative':
