@@ -98,6 +98,9 @@ Cloudflare serves `dist/` as static files, and unknown paths fall back to `index
 - **Brand green `#00d58c`**, from the logo, set as the Tailwind theme colour `brand`
   (`text-brand`, `bg-brand`, `hover:bg-brand-hover`) in `src/index.css`. Don't use
   Tailwind's emerald.
+- Verdicts look the same on every page: `VerdictChip` (Strength, Slightly better, No clear difference,
+  Slightly worse, Weakness), `ExpandIcon` on every row that opens, `HoverValue` over plot dots
+  (`components/ui.tsx`, colours in `lib/verdict.ts`). Openings' "slightly" uses the same |z| ≥ 1.15.
 - Results palette (validated for the dark surface with the dataviz skill's validator): win
   `#00b878` (a deeper step of the brand green, since the brand green is too light beside the
   others), draw `#6b8ac9`, loss `#e5484d`. Always paired with text labels.
@@ -115,7 +118,7 @@ Cloudflare serves `dist/` as static files, and unknown paths fall back to `index
 2. ✅ Overview dashboard: rating, peak, 30-day change, results, white vs black, average
    opponent, recent form, score against expected over the last 10/30/100 games
 3. ✅ Opening analytics: repertoire by family and variation for each colour, with games,
-   W/D/L, score with a 95% Wilson interval, score against expected (clear when the 95% interval leaves out the expected score, "slightly" when a 75% one does with a gap ≥ 5 points over ≥ 5 games), performance rating,
+   W/D/L, score with a 95% Wilson interval, score against expected (clear when the 95% interval leaves out the expected score, "slightly" when a z-test on points per game gives |z| ≥ 1.15 with a gap ≥ 5 points over ≥ 5 games), performance rating,
    opponent replies and example games; dashboard navigation (Overview · Openings)
 4. ✅ Engine analysis: Analysis page with progress, pause/resume, accuracy, blunders/mistakes/
    inaccuracies per game and by phase, analysed games list

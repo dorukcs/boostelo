@@ -14,7 +14,8 @@ import {
   type Replies,
 } from '../analytics/openings'
 import { ResultBar } from '../components/Results'
-import { Card, Segmented } from '../components/ui'
+import { Card, ExpandIcon, HoverValue, Segmented, VerdictChip } from '../components/ui'
+import { toneText, verdictColour, type Strength, type Tone } from '../lib/verdict'
 import { pct, RESULT_COLOUR, shortDate, signedPts } from '../lib/format'
 import type { Colour, Game } from '../types/game'
 
@@ -69,12 +70,13 @@ export function Openings({ games }: { games: Game[] }) {
           </li>
           <li>
             <span className="text-zinc-200">Vs expected</span> compares your score with the score expected from
-            the rating gap with each opponent. The dot is the difference and the line its 95% range. Full green
-            or red means the whole range is above or below zero. Faded means slightly: a gap of at least 5
-            points over {LEAN_MIN_GAMES} or more games that a narrower 75% range still keeps on one side, so
-            worth watching but not settled. Grey means the games can't tell yet: "Too few games" under{' '}
-            {LEAN_MIN_GAMES} games, "No clear gap" when the range still reaches across zero. A dot well off the
-            middle line can still be grey when its range is wide.
+            the rating gap with each opponent. The dot is the difference and the line its 95% range.{' '}
+            <span className="text-zinc-200">Strength</span> or <span className="text-zinc-200">Weakness</span> means
+            the whole range is above or below zero. <span className="text-zinc-200">Slightly better</span> or{' '}
+            <span className="text-zinc-200">worse</span> means a gap of at least 5 points over {LEAN_MIN_GAMES} or
+            more games that points one way but isn't settled (the same test as the Skills and Behaviour pages).
+            Grey means the games can't tell yet: "Too few games" under {LEAN_MIN_GAMES} games, "No clear
+            difference" when the range still reaches well across zero.
           </li>
           <li>
             <span className="text-zinc-200">Performance</span> is the rating at which your results would be
@@ -94,7 +96,7 @@ export function Openings({ games }: { games: Game[] }) {
  * Table
  * ---------------------------------------------------------------------------------------------- */
 
-const GRID = 'md:grid md:grid-cols-[minmax(0,1fr)_3.5rem_7rem_5.5rem_15.5rem_5.5rem] md:items-center md:gap-4'
+const GRID = 'md:grid md:grid-cols-[minmax(0,1fr)_3.5rem_7rem_5.5rem_19rem_5.5rem] md:items-center md:gap-4'
 
 function Repertoire({ families, colour }: { families: OpeningFamily[]; colour: Colour }) {
   const [open, setOpen] = useState<string | null>(null)
@@ -120,13 +122,13 @@ function Repertoire({ families, colour }: { families: OpeningFamily[]; colour: C
                 type="button"
                 onClick={() => setOpen(isOpen ? null : f.name)}
                 aria-expanded={isOpen}
-                className="block w-full px-5 py-3 text-left transition hover:bg-zinc-800/40"
+                className="group block w-full cursor-pointer px-5 py-3 text-left transition hover:bg-zinc-800/40"
               >
                 <StatsRow
                   stats={f}
                   name={
                     <span className="flex min-w-0 items-center gap-2">
-                      <Chevron open={isOpen} />
+                      <ExpandIcon open={isOpen} />
                       <span className="truncate font-medium text-zinc-100">{f.name}</span>
                     </span>
                   }
@@ -194,13 +196,14 @@ const PLOT_RANGE = 0.5
 
 const count = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`
 
-const LEAN: Record<OpeningLean, { label: string; colour: string; opacity: number }> = {
-  above: { label: 'Above expected', colour: RESULT_COLOUR.win, opacity: 1 },
-  'slightly-above': { label: 'Slightly above', colour: RESULT_COLOUR.win, opacity: 0.55 },
-  level: { label: 'No clear gap', colour: '#a1a1aa', opacity: 1 },
-  'slightly-below': { label: 'Slightly below', colour: RESULT_COLOUR.loss, opacity: 0.55 },
-  below: { label: 'Below expected', colour: RESULT_COLOUR.loss, opacity: 1 },
-  few: { label: 'Too few games', colour: '#a1a1aa', opacity: 1 },
+/** The site's shared verdict words: an opening is a strength or weakness like any skill. */
+const LEAN: Record<OpeningLean, { label: string; tone: Tone; strength: Strength }> = {
+  above: { label: 'Strength', tone: 'good', strength: 'clear' },
+  'slightly-above': { label: 'Slightly better', tone: 'good', strength: 'slight' },
+  level: { label: 'No clear difference', tone: 'neutral', strength: null },
+  'slightly-below': { label: 'Slightly worse', tone: 'bad', strength: 'slight' },
+  below: { label: 'Weakness', tone: 'bad', strength: 'clear' },
+  few: { label: 'Too few games', tone: 'neutral', strength: null },
 }
 
 /** A dot for score minus expected and a line for its 95% range, on a shared scale. */
@@ -210,40 +213,36 @@ function VsExpected({ stats }: { stats: OpeningStats }) {
   const low = interval.low - r.expected
   const high = interval.high - r.expected
   const lean = LEAN[openingLean(r)]
+  const colour = verdictColour(lean.tone, lean.strength)
   const x = (v: number) => `${((Math.max(-PLOT_RANGE, Math.min(PLOT_RANGE, v)) + PLOT_RANGE) / (2 * PLOT_RANGE)) * 100}%`
   return (
     <div
-      className="order-last flex min-w-0 basis-full items-center gap-2 md:order-none md:basis-auto"
+      className="order-last flex min-w-0 basis-full items-center gap-3 md:order-none md:basis-auto"
       title={`${signedPts(diff)} vs expected (95% range ${signedPts(low)} to ${signedPts(high)}): ${lean.label.toLowerCase()}`}
     >
-      <div className="relative h-4 min-w-16 flex-1" aria-hidden style={{ opacity: lean.opacity }}>
-        <div className="absolute -inset-y-0.5 left-1/2 w-0.5 -translate-x-1/2 rounded-full bg-zinc-400" />
+      <div className="relative h-4 min-w-16 flex-1">
+        <div aria-hidden className="absolute -inset-y-0.5 left-1/2 w-0.5 -translate-x-1/2 rounded-full bg-zinc-400" />
         <div
+          aria-hidden
           className="absolute top-1/2 h-0.5 -translate-y-1/2 rounded-full"
-          style={{ left: x(low), right: `calc(100% - ${x(high)})`, background: lean.colour, opacity: 0.7 }}
+          style={{ left: x(low), right: `calc(100% - ${x(high)})`, background: colour, opacity: 0.7 }}
         />
         <div
+          aria-hidden
           className="absolute top-1/2 size-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full ring-2 ring-zinc-900"
-          style={{ left: x(diff), background: lean.colour }}
+          style={{ left: x(diff), background: colour }}
         />
+        <HoverValue left={x(diff)} colour={toneText(lean.tone, lean.strength)}>
+          {signedPts(diff)}
+        </HoverValue>
       </div>
-      <div className="w-[5.5rem] shrink-0 text-right">
+      <div className="flex shrink-0 flex-col items-end gap-1">
         <span className="text-xs tabular-nums text-zinc-300">{signedPts(diff)}</span>
-        <p className="text-[11px] text-zinc-500">{lean.label}</p>
+        <VerdictChip tone={lean.tone} strength={lean.strength} className="w-32">
+          {lean.label}
+        </VerdictChip>
       </div>
     </div>
-  )
-}
-
-function Chevron({ open }: { open: boolean }) {
-  return (
-    <svg
-      viewBox="0 0 16 16"
-      className={`size-3.5 shrink-0 text-zinc-500 transition ${open ? 'rotate-90' : ''}`}
-      aria-hidden
-    >
-      <path d="M6 3l5 5-5 5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-    </svg>
   )
 }
 

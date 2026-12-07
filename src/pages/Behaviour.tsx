@@ -11,7 +11,7 @@ import {
   type Test,
 } from '../analytics/behaviour'
 import type { Phase } from '../analytics/positions'
-import { Card } from '../components/ui'
+import { Card, ExpandIcon, VerdictChip } from '../components/ui'
 import { start, useAnalysis } from '../engine/runner'
 import { pct, RESULT_COLOUR } from '../lib/format'
 import { followLink } from '../lib/router'
@@ -280,7 +280,7 @@ export function BehaviourPage({ games, analysisHref }: { games: Game[]; analysis
             even after allowing for every comparison on this page.{' '}
             <span className="text-zinc-200">Slightly better</span> or{' '}
             <span className="text-zinc-200">slightly worse</span>: points one way, but more games may confirm it or
-            wash it out. Faded marks in the charts are slight; grey means no clear pattern.
+            wash it out. Faded marks in the charts are slight; grey means no clear difference.
           </li>
           <li>
             These are associations, not causes. Scoring worse late in a session could be tiredness, or playing on to
@@ -300,24 +300,17 @@ function Question({ title, answer, children }: { title: string; answer: Answer; 
         type="button"
         onClick={() => setOpen(!open)}
         aria-expanded={open}
-        className="grid w-full grid-cols-[minmax(0,1fr)_auto] gap-x-4 gap-y-1 py-4 text-left"
+        className="group -mx-2 grid w-[calc(100%+1rem)] cursor-pointer grid-cols-[minmax(0,1fr)_auto] gap-x-4 gap-y-1 rounded-lg px-2 py-4 text-left transition hover:bg-zinc-800/40"
       >
         <span className="text-sm font-medium text-zinc-100">{title}</span>
-        <span aria-hidden className={`row-span-2 self-center text-zinc-500 transition ${open ? 'rotate-90' : ''}`}>
-          ›
+        <span className="row-span-2 self-center">
+          <ExpandIcon open={open} />
         </span>
         <span className="flex flex-col items-start gap-1.5 text-sm text-zinc-300 sm:flex-row sm:items-baseline sm:gap-3">
           {/* A fixed-width chip, so every answer's text starts in the same place and wraps under itself. */}
-          <span
-            className="shrink-0 rounded px-1.5 py-0.5 text-center text-xs font-medium sm:w-32"
-            style={
-              answer.level
-                ? { color: TONE_COLOUR[answer.tone], background: `${TONE_COLOUR[answer.tone]}${answer.level === 'clear' ? '26' : '14'}` }
-                : { color: '#a1a1aa', background: '#a1a1aa1a' }
-            }
-          >
-            {answer.level ? levelLabel(answer.level, answer.tone) : 'No clear pattern'}
-          </span>
+          <VerdictChip tone={answer.level ? answer.tone : 'neutral'} strength={answer.level ? (answer.level === 'clear' ? 'clear' : 'slight') : null} className="sm:w-32">
+            {answer.level ? levelLabel(answer.level, answer.tone) : 'No clear difference'}
+          </VerdictChip>
           <span className="min-w-0">
             {answer.text}
             {answer.more.length > 0 && <span className="text-zinc-500"> +{answer.more.length} more</span>}

@@ -213,19 +213,26 @@ describe('formatLine', () => {
 })
 
 describe('openingLean', () => {
+  // No draws: wins make up the score.
+  const rec = (games: number, wins: number, expected: number, draws = 0) => ({
+    games, wins, draws, losses: games - wins - draws, score: (wins + draws / 2) / games, expected,
+  })
   it('is clear when the 95% range leaves out the expected score', () => {
-    expect(openingLean({ games: 40, score: 0.75, expected: 0.5 })).toBe('above')
-    expect(openingLean({ games: 40, score: 0.25, expected: 0.5 })).toBe('below')
+    expect(openingLean(rec(40, 30, 0.5))).toBe('above')
+    expect(openingLean(rec(40, 10, 0.5))).toBe('below')
   })
-  it('is slight when only the 75% range does and the gap is at least 5 points', () => {
-    expect(openingLean({ games: 20, score: 0.65, expected: 0.5 })).toBe('slightly-above')
-    expect(openingLean({ games: 20, score: 0.35, expected: 0.5 })).toBe('slightly-below')
+  it('is slight when a z-test gives |z| ≥ 1.15 and the gap is at least 5 points', () => {
+    // 2 wins, 5 losses against an expected 49%: z about 1.2.
+    expect(openingLean(rec(7, 2, 0.491))).toBe('slightly-below')
+    expect(openingLean(rec(20, 13, 0.5))).toBe('slightly-above')
   })
-  it('stays level with few games, small gaps or no evidence', () => {
-    expect(openingLean({ games: 4, score: 0.875, expected: 0.5 })).toBe('few')
-    expect(openingLean({ games: 2000, score: 0.53, expected: 0.5 })).toBe('above')
-    expect(openingLean({ games: 300, score: 0.53, expected: 0.5 })).toBe('level')
-    expect(openingLean({ games: 10, score: 0.56, expected: 0.5 })).toBe('level')
-    expect(openingLean({ games: 0, score: 0, expected: 0.5 })).toBe('few')
+  it('counts draws as half a point with less spread', () => {
+    expect(openingLean(rec(10, 4, 0.5, 5))).toBe('slightly-above')
+  })
+  it('says too few games under 5, level for small or uncertain gaps', () => {
+    expect(openingLean(rec(4, 3, 0.5))).toBe('few')
+    expect(openingLean(rec(0, 0, 0.5))).toBe('few')
+    expect(openingLean(rec(300, 159, 0.5))).toBe('level')
+    expect(openingLean(rec(10, 6, 0.5))).toBe('level')
   })
 })
