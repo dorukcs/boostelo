@@ -2,8 +2,8 @@ import type { ReactNode } from 'react'
 import { followLink } from '../lib/router'
 
 const LOGO_SIZE = {
-  md: { link: 'gap-2 text-xl', mark: 'h-8' },
-  lg: { link: 'gap-2.5 text-3xl', mark: 'h-10' },
+  md: 'text-xl',
+  lg: 'text-3xl',
 }
 
 /** The queen mark and wordmark. The mark is the logo alone, cropped tight, so it isn't lost in padding. */
@@ -16,9 +16,9 @@ export function Logo({ onClick, size = 'md' }: { onClick?: () => void; size?: ke
         e.preventDefault()
         onClick()
       }}
-      className={`inline-flex items-center font-semibold tracking-tight ${LOGO_SIZE[size].link}`}
+      className={`inline-flex items-baseline gap-[0.2em] font-semibold tracking-tight ${LOGO_SIZE[size]}`}
     >
-      <img src="/logo.svg" alt="" className={`w-auto ${LOGO_SIZE[size].mark}`} />
+      <img src="/logo.svg" alt="" className="h-[0.92em] w-auto translate-y-[0.07em]" />
       <span>
         Boost<span className="text-brand">Elo</span>
       </span>
@@ -90,7 +90,7 @@ export const SOURCE_URL = 'https://github.com/dorukcs/boostelo'
 export function Footer() {
   return (
     <footer className="border-t border-zinc-900">
-      <p className="mx-auto max-w-6xl px-4 py-6 text-xs sm:px-6 text-zinc-600">
+      <p className="mx-auto max-w-6xl px-4 py-6 text-xs text-zinc-500 sm:px-6">
         <a href="/privacy" onClick={(e) => followLink(e, '/privacy')} className="underline hover:text-zinc-400">
           Privacy
         </a>{' '}

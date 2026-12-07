@@ -66,5 +66,5 @@ export function Board({ fen, orientation, movable, lastMove, shapes, squares, on
     api.current?.setAutoShapes(shapes ?? [])
   }, [fen, orientation, movable, lastMove, shapes, squares])
 
-  return <div ref={el} className="aspect-square w-full" />
+  return <div ref={el} className="aspect-square w-full [container-type:inline-size]" />
 }

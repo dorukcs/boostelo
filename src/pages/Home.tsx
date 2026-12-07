@@ -19,7 +19,7 @@ export function Home() {
       <div className="mb-10">
         <Logo size="lg" />
       </div>
-      <h1 className="text-4xl font-bold tracking-tight sm:text-5xl">
+      <h1 className="text-[clamp(1.625rem,8.2vw,2.25rem)] font-bold tracking-tight sm:text-5xl">
         Understand your game.
         <br />
         <span className="text-brand">Improve your rating.</span>

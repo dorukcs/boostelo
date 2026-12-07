@@ -44,8 +44,8 @@ Cloudflare serves `dist/` as static files, and unknown paths fall back to `index
 - `src/lib/`: a tiny router (`/privacy`, `/:platform/:username[/skills|/behaviour|/puzzles|/openings|/analysis]?mode=rapid|blitz&games=N|all`;
   the overview has no page segment, so old links still work), the
   `useProfile`/`useGames` hooks (session cache by platform/user/mode/count), `useAnalysedGames`
-  and `useSkillProfile` (needs 20 analysed games) and formatting. Tabs run Overview · Skills ·
-  Behaviour · Openings · Analysis: the summary, the coaching pages, then the detail behind them.
+  and `useSkillProfile` (needs 20 analysed games) and formatting. Tabs run Overview · Analysis ·
+  Openings · Behaviour · Skills · Puzzles (the owner's order).
 - `src/components/`, `src/pages/`: React with Tailwind v4 and Recharts. The dashboard is
   lazy-loaded (it brings the fetchers and chess.js), and Recharts loads only with the overview's
   rating chart, so the home page's main bundle is about 71 KB gzipped.

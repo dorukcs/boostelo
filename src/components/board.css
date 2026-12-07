@@ -28,3 +28,54 @@ cg-board square.hint {
 cg-board square.wrong {
   background-color: rgba(229, 72, 77, 0.6);
 }
+
+/*
+ * Coordinates inside the edge squares, sized to the board (chessground's defaults sit outside it at
+ * fixed offsets, which drift on phone-sized boards): rank numbers top left of the left file, file
+ * letters bottom right of the bottom rank, each in the colour of the opposite square.
+ */
+.cg-wrap coords {
+  opacity: 1;
+  font-family: inherit;
+  font-weight: 600;
+  font-size: clamp(9px, 2.4cqw, 13px);
+  line-height: 1;
+}
+.cg-wrap coords.ranks {
+  left: 0;
+  top: 0;
+  width: 12.5%;
+  height: 100%;
+}
+.cg-wrap coords.ranks coord {
+  flex: 1 1 0;
+  padding: 0.25em 0 0 0.3em;
+  transform: none;
+}
+.cg-wrap coords.files {
+  left: 0;
+  bottom: 0;
+  width: 100%;
+  height: 12.5%;
+  text-transform: lowercase;
+}
+.cg-wrap coords.files coord {
+  flex: 1 1 0;
+  display: flex;
+  align-items: flex-end;
+  justify-content: flex-end;
+  padding: 0 0.3em 0.25em 0;
+}
+/* From White's side the a1 corner is dark; from Black's, the h8 corner is. */
+.cg-wrap coords coord:nth-child(odd) {
+  color: #d9e4d3;
+}
+.cg-wrap coords coord:nth-child(even) {
+  color: #6f9a7f;
+}
+.cg-wrap coords.black coord:nth-child(odd) {
+  color: #6f9a7f;
+}
+.cg-wrap coords.black coord:nth-child(even) {
+  color: #d9e4d3;
+}

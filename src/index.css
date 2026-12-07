@@ -4,6 +4,10 @@
 @theme {
   --color-brand: #00d58c;
   --color-brand-hover: #33dea3;
+  /* Lighter than Tailwind's own greys, so secondary text reads easily on the dark cards
+     (zinc-500 is about 5:1 on zinc-900, Tailwind's was under 4:1). */
+  --color-zinc-500: #8d8d96;
+  --color-zinc-600: #74747d;
 }
 
 html {
