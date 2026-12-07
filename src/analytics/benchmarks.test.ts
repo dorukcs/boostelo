@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { meanOf, openingRecord, placeOnScale, pool, rateFactor, rates, type BenchmarkData, type EngineBand, type ResultBand } from './benchmarks'
+import { meanOf, placeOnScale, pool, rateFactor, rates, type BenchmarkData, type EngineBand, type ResultBand } from './benchmarks'
 import type { MoveFact } from './moves'
 import type { AnalysedGame } from './weaknesses'
 import type { Game } from '../types/game'
@@ -14,7 +14,6 @@ const results = (games: number): ResultBand => ({
   lowTime: [games, games / 4],
   withTrouble: [0, 0, 0],
   withoutTrouble: [0, 0, 0],
-  openings: { white: { 'Italian Game': [games, games / 2, games / 2] }, black: {} },
 })
 
 /** A band where every move in every win% band is a mistake `rate` of the time. */
@@ -49,7 +48,6 @@ describe('pool', () => {
     const p = pool(data, 1550)!
     expect(p.rating).toBe(1550)
     expect(p.results.games).toBe(300)
-    expect(p.results.openings.white['Italian Game'][0]).toBe(300)
     expect(p.engine!.moves.all[0]).toBe(3000)
   })
   it('is null outside the data', () => {
@@ -98,16 +96,5 @@ describe('meanOf', () => {
     expect(m.mean).toBe(2)
     expect(m.se).toBeCloseTo(Math.sqrt(((20 / 4 - 4) * (4 / 3)) / 4))
     expect(meanOf([4, 8, 20], 30)).toBeNull()
-  })
-})
-
-describe('openingRecord', () => {
-  const results = {
-    openings: { white: { "Queen's Pawn Game": [100, 55, 50] as [number, number, number], 'Réti Opening': [40, 20, 20] as [number, number, number] }, black: {} },
-  } as unknown as ResultBand
-  it("reads Chess.com's names in Lichess's", () => {
-    expect(openingRecord(results, 'white', "Queen's Pawn Opening")?.[0]).toBe(100)
-    expect(openingRecord(results, 'white', 'Reti Opening')?.[0]).toBe(40)
-    expect(openingRecord(results, 'black', 'Reti Opening')).toBeUndefined()
   })
 })
