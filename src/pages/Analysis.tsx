@@ -87,9 +87,8 @@ export function Analysis({ games }: { games: Game[] }) {
               </li>
               <li>
                 Games Lichess already analysed use Lichess's deeper analysis; the rest use Stockfish 19 (lite)
-                in your browser, at about depth 14, with close calls checked again four times deeper (on 59
-                games Lichess had analysed, per-game blunder counts were within one of Lichess's for 103 of
-                118 players). Results are kept in this browser, so each game is only analysed once.
+                in your browser, with close calls checked again four times deeper (on 130 games Lichess had
+                analysed, per-game blunder counts were within one of Lichess's for 243 of 260 players). Results are kept in this browser, so each game is only analysed once.
               </li>
             </ul>
           </Card>

@@ -109,6 +109,12 @@ export class Stockfish {
 const CLOSE_CALL = { low: 7, high: 23 }
 /** How many times the first search's nodes a close call gets. */
 const RECHECK_FACTOR = 4
+/**
+ * Nodes for a position when the one before it was already decided (beyond ±10 pawns, or a forced
+ * mate): win% barely moves there, so a light search tells the same story.
+ */
+const DECIDED_NODES = 10_000
+const decided = (e: Eval) => 'mate' in e || Math.abs(e.cp) > 1000
 
 /**
  * Engine evaluations for a whole game: the eval after each ply (from White's side) and the best
@@ -117,8 +123,10 @@ const RECHECK_FACTOR = 4
  * A quick search wobbles by a few points of win%, enough to tip a move over a judgement line
  * either way. So after the first pass, close calls (a loss of 7 to 23 points, when the move played
  * wasn't the engine's choice) have the positions before and after them searched four times
- * deeper. On 59 Lichess-analysed games this lifted exact per-game blunder counts from 50 to 63 of
- * 118 sides and cut the average miss from 0.86 to 0.67, for about 60% more time.
+ * deeper. On 130 Lichess-analysed games (260 sides), dropping the re-check cost 12 exact per-game
+ * blunder counts (157 → 145). With it, 35k nodes, a 140k re-check and light searches in decided
+ * positions matched the old 50k/200k exactly (163 exact, 243 vs 244 within one, accuracy within
+ * 0.1) in 37% less time.
  */
 export async function analyseMoves(
   engine: Stockfish,
@@ -132,7 +140,8 @@ export async function analyseMoves(
   const best: (string | null)[] = [null]
   for (let ply = 0; ply < uci.length; ply++) {
     if (isCancelled()) return null
-    const { score, best: next } = await engine.analyse(uci.slice(0, ply + 1), nodes)
+    const n = ply > 0 && decided(evals[ply - 1]) ? Math.min(nodes, DECIDED_NODES) : nodes
+    const { score, best: next } = await engine.analyse(uci.slice(0, ply + 1), n)
     // After an even ply (White's move) Black is to move, so flip to White's side.
     evals.push(toWhite(score, ply % 2 === 1))
     if (ply + 1 < uci.length) best.push(next)
