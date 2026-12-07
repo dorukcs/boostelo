@@ -25,3 +25,6 @@ dist-ssr
 
 # Cloudflare
 .wrangler
+
+# Stockfish, copied from node_modules by scripts/copy-engine.mjs
+public/engine

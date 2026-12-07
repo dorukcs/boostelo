@@ -7,8 +7,8 @@ export const GAME_COUNTS: GameCount[] = [50, 100, 250, 500, 1000, 'all']
 export const DEFAULT_COUNT: GameCount = 250
 
 /** The dashboard's pages. The overview has no path segment, so older links still open it. */
-export type View = 'overview' | 'openings'
-export const VIEWS: View[] = ['overview', 'openings']
+export type View = 'overview' | 'openings' | 'analysis'
+export const VIEWS: View[] = ['overview', 'openings', 'analysis']
 
 export type Route =
   | { page: 'home' }

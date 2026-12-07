@@ -82,3 +82,27 @@ export function Segmented<T extends string>({ options, value, onChange, label, s
     </div>
   )
 }
+
+export const SOURCE_URL = 'https://github.com/dorukcs/boostelo'
+
+/** Licence notice: the site ships Stockfish (GPL-3.0), so its own source is offered under the GPL too. */
+export function Footer() {
+  return (
+    <footer className="border-t border-zinc-900">
+      <p className="mx-auto max-w-6xl px-6 py-6 text-xs text-zinc-600">
+        BoostElo is free software under the GPL-3.0 ·{' '}
+        <a href={SOURCE_URL} className="underline hover:text-zinc-400">
+          Source code
+        </a>{' '}
+        · Engine analysis by{' '}
+        <a href="https://stockfishchess.org" className="underline hover:text-zinc-400">
+          Stockfish
+        </a>{' '}
+        (GPL-3.0) via{' '}
+        <a href="https://github.com/nmrugg/stockfish.js" className="underline hover:text-zinc-400">
+          stockfish.js
+        </a>
+      </p>
+    </footer>
+  )
+}
