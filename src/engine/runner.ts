@@ -6,11 +6,11 @@ import { loadAnalyses, saveAnalysis } from './cache'
 import { analyseMoves, Stockfish } from './stockfish'
 
 /**
- * Nodes searched per position: about depth 14, 75 ms a position on a recent laptop. Twice as many
- * (the old "Thorough" setting) moved accuracy by under a point on 21 Lichess games, so there's no
- * depth choice any more.
+ * Nodes searched per position (close calls get 4×, decided positions less; see analyseMoves).
+ * 35k matched 50k against Lichess's analysis on 130 games, and twice 50k (the old "Thorough"
+ * setting) moved accuracy by under a point, so there's no depth choice.
  */
-export const NODES = 50_000
+export const NODES = 35_000
 
 /** How many engines run at once: Gentle about half the cores, Balanced all but one, Fast all; phones and tablets get fewer. */
 export type Speed = 'gentle' | 'balanced' | 'fast'

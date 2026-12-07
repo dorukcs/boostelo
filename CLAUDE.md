@@ -36,12 +36,15 @@ Cloudflare serves `dist/` as static files, and unknown paths fall back to `index
   build. `runner.ts` runs several engines in parallel, newest game first, with pause/resume;
   it follows the dashboard's selected games on every page. It starts by itself only when none of the selected games has engine results, and then analyses only the newest 100 (`AUTO_GAMES`; 100 per player on Compare); the rest of the selection, and any games chosen once some have results, wait for an "Analyse N more games" click. The selection itself defaults to 250 games. One setting on the Analysis page, remembered in localStorage: Speed (Gentle about half the cores, at most 2 on touch devices;
   Balanced, the default, leaves 1 core free and runs at most 3 on touch devices; Fast uses every
-  core, at most 5 on touch devices). Every position gets 50k nodes (`NODES`, about depth 14, 75 ms
-  on an M-series Mac); the Thorough setting (100k) was removed, since on 21 analysed Lichess games
-  its accuracy was within about 1 point. Compare defaults to 100 games per player. Close calls (a loss of 7–23 win% where the move wasn't the engine's choice) get the
-  positions before and after re-searched at 4× the nodes (`analyseMoves`): on 59 Lichess-analysed
-  games (118 sides) exact per-game blunder counts went from 50 to 63, average miss 0.86 → 0.67, for
-  about 60% more time (10× gave 67 and 0.55 for +170%). `cache.ts` keeps results in IndexedDB keyed by game
+  core, at most 5 on touch devices). Every position gets 35k nodes (`NODES`, about depth 13, 55 ms
+  on an M-series Mac), or 10k when the position before is decided (beyond ±10 pawns or a mate).
+  Close calls (a loss of 7–23 win% where the move wasn't the engine's choice) get the positions
+  before and after re-searched at 4× the nodes (`analyseMoves`). Tested against Lichess's own
+  analysis of 130 games (260 sides): the re-check is worth it (without it exact per-game blunder
+  counts fell 157 → 145), and 35k/140k/decided-10k matched the earlier 50k/200k (163 exact, 243 vs
+  244 within one, accuracy within 0.1) in 37% less time. Twice 50k (the removed Thorough setting)
+  moved accuracy by under a point. Compare defaults to 100 games per player. Results from the 50k
+  settings were kept (same `ANALYSIS_VERSION`), since they're as good. `cache.ts` keeps results in IndexedDB keyed by game
   id and `ANALYSIS_VERSION` (bump it when search settings change).
 - `src/lib/`: a tiny router (`/privacy`, `/:platform/:username[/skills|/behaviour|/puzzles|/openings|/analysis]?mode=rapid|blitz&games=N|all`;
   the overview has no page segment, so old links still work; `/:p1/:u1/compare/:p2/:u2?mode&games` compares two
