@@ -17,7 +17,7 @@ export function Home() {
   return (
     <main className="mx-auto flex min-h-screen max-w-2xl flex-col justify-center px-6 py-16">
       <div className="mb-10">
-        <Logo />
+        <Logo size="lg" />
       </div>
       <h1 className="text-4xl font-bold tracking-tight sm:text-5xl">
         Understand your game.
