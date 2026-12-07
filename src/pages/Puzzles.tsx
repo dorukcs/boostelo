@@ -2,7 +2,10 @@ import { Chess, type Square } from 'chess.js'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { openingFamily } from '../analytics/openings'
 import {
+  dueReviews,
   focusFor,
+  nextReview,
+  skillFocus,
   fromLichess,
   fromOwn,
   isClearPuzzle,
@@ -15,9 +18,10 @@ import {
   type OpeningFile,
   type Puzzle,
   type RawPuzzle,
+  type Review,
 } from '../analytics/puzzles'
 import { UNKNOWN_OPENING } from '../analytics/openings'
-import type { CategoryResult, SkillProfile } from '../analytics/weaknesses'
+import { focusKind, type CategoryId, type CategoryResult, type SkillProfile } from '../analytics/weaknesses'
 import { Board } from '../components/Board'
 import { Card, Segmented } from '../components/ui'
 import { Stockfish } from '../engine/stockfish'
@@ -34,6 +38,10 @@ import type { Game } from '../types/game'
 type Result = 'solved' | 'failed'
 const RESULTS_KEY = 'boostelo:puzzle-results'
 const CHECKS_KEY = 'boostelo:own-puzzle-checks'
+/** Missed Lichess puzzles waiting to come back, by puzzle id. */
+const REVIEWS_KEY = 'boostelo:puzzle-reviews'
+/** At most this many reviews open a session. */
+const SESSION_REVIEWS = 4
 
 function readJson<T>(key: string, fallback: T): T {
   try {
@@ -73,16 +81,25 @@ const OWN_CANDIDATES = 30
  * Reasons
  * ---------------------------------------------------------------------------------------------- */
 
-function verdictWords(c: CategoryResult | undefined): string {
+function verdictWords(c: CategoryResult | undefined, profile: SkillProfile | null): string {
   if (!c) return ''
-  if (c.verdict === 'weakness') return c.clear ? 'a weakness of yours' : 'a likely weakness'
-  if (c.lean === 'worse') return 'slightly worse than your opponents'
-  return ''
+  switch (focusKind(c)) {
+    case 'weakness':
+      return 'a weakness of yours'
+    case 'likely':
+      return 'a likely weakness'
+    case 'lean':
+      return 'slightly worse than your opponents'
+    case 'relative':
+      // Only the profile's first focus is "the thinnest margin"; a skill trained by choice may be a strength.
+      if (profile?.focus[0]?.id === c.id) return c.verdict === 'strength' ? 'your thinnest margin' : 'level with your opponents'
+      return c.verdict === 'strength' ? 'one of your strengths' : c.verdict === 'neutral' ? 'level with your opponents' : ''
+  }
 }
 
 function reasonFor(focus: Focus, profile: SkillProfile | null): string {
-  if (!focus.skill) return profile ? 'General tactics: no weakness stands out yet' : 'General tactics'
-  const words = verdictWords(profile?.categories.find((c) => c.id === focus.skill))
+  if (!focus.skill) return 'General tactics'
+  const words = verdictWords(profile?.categories.find((c) => c.id === focus.skill), profile)
   return `${SKILL[focus.skill].name}${words ? `: ${words}` : ''}`
 }
 
@@ -95,6 +112,9 @@ type Mode = 'picked' | 'own'
 export function Puzzles({ games, analysisHref, skillsHref }: { games: Game[]; analysisHref: string; skillsHref: string }) {
   const [mode, setMode] = useState<Mode>('picked')
   const { profile, analysed } = useSkillProfile(games)
+  // A link from a skill trains that skill alone: /puzzles?train=endgame.
+  const asked = new URLSearchParams(location.search).get('train')
+  const train = asked && asked in SKILL ? (asked as CategoryId) : null
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -114,7 +134,7 @@ export function Puzzles({ games, analysisHref, skillsHref }: { games: Game[]; an
         </p>
       </div>
       {mode === 'picked' ? (
-        <Picked games={games} profile={profile} analysed={analysed} skillsHref={skillsHref} />
+        <Picked games={games} profile={profile} analysed={analysed} skillsHref={skillsHref} train={train} />
       ) : (
         <Own games={games} analysisHref={analysisHref} />
       )}
@@ -135,23 +155,27 @@ function mainOpenings(games: Game[], n = 2): string[] {
   return [...counts.entries()].sort((a, b) => b[1] - a[1]).slice(0, n).map(([f]) => f)
 }
 
-function Picked({ games, profile, analysed, skillsHref }: {
+function Picked({ games, profile, analysed, skillsHref, train }: {
   games: Game[]
   profile: SkillProfile | null
   analysed: number
   skillsHref: string
+  train: CategoryId | null
 }) {
   const rating = ratingOf(games)
-  const focus = useMemo(() => {
+  const { focus, single } = useMemo(() => {
     const weak = profile?.categories.find((c) => c.id === 'repertoire')
     const weakOpenings = weak?.verdict === 'weakness' ? weak.families.map((f) => f.name) : []
-    return focusFor(profile, weakOpenings, mainOpenings(games)).slice(0, 3)
-  }, [profile, games])
+    const one = train && skillFocus(train, weakOpenings, mainOpenings(games))
+    if (one) return { focus: [one], single: true }
+    return { focus: focusFor(profile, weakOpenings, mainOpenings(games)).slice(0, 3), single: false }
+  }, [profile, games, train])
+  const mixHref = location.pathname + location.search.replace(/[?&]train=[^&]*/, '').replace(/^&/, '?')
 
   const [loaded, setLoaded] = useState<{ key: string; puzzles: Puzzle[] } | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [round, setRound] = useState(0)
-  const key = focus.map((f) => `${f.skill}:${f.sets.join()}:${f.openings.join()}`).join('|')
+  const key = `${single ? 'one' : 'mix'}|${focus.map((f) => `${f.skill}:${f.sets.join()}:${f.openings.join()}`).join('|')}`
   const sessionKey = `${key}:${rating}:${round}`
   const puzzles = loaded?.key === sessionKey ? loaded.puzzles : null
 
@@ -162,7 +186,10 @@ function Picked({ games, profile, analysed, skillsHref }: {
         const seen = new Set(Object.keys(readJson<Record<string, Result>>(RESULTS_KEY, {})))
         const index = await load<OpeningFile[]>('/puzzles/openings.json')
         const seed = Math.floor(Date.now() / 86_400_000) * 31 + round
-        const perFocus = Math.ceil(SESSION_SIZE / focus.length)
+        // Missed puzzles that are due come back first, in the mixed sessions.
+        const reviews = single ? [] : dueReviews(readJson<Record<string, Review>>(REVIEWS_KEY, {}), Date.now(), SESSION_REVIEWS)
+        const review = reviews.map((r) => fromLichess(r.raw, `Review · ${r.reason}`))
+        const perFocus = Math.ceil((SESSION_SIZE - review.length) / focus.length)
         const groups: Puzzle[][] = []
         for (const f of focus) {
           const files = [
@@ -174,7 +201,7 @@ function Picked({ games, profile, analysed, skillsHref }: {
           groups.push(picked.map((raw) => fromLichess(raw, reasonFor(f, profile))))
         }
         // Interleave the focuses, so a session isn't all one theme.
-        const mixed: Puzzle[] = []
+        const mixed: Puzzle[] = [...review]
         for (let i = 0; mixed.length < SESSION_SIZE && groups.some((g) => i < g.length); i++)
           for (const g of groups) if (g[i] && mixed.length < SESSION_SIZE) mixed.push(g[i])
         if (!cancelled) setLoaded({ key: sessionKey, puzzles: mixed })
@@ -193,6 +220,7 @@ function Picked({ games, profile, analysed, skillsHref }: {
     <>
       <Card>
         <p className="text-sm text-zinc-300">
+          {single && <span className="text-zinc-100">Only one skill this session. </span>}
           Around your rating ({rating}), training{' '}
           {focus.map((f, i) => (
             <span key={i}>
@@ -203,7 +231,11 @@ function Picked({ games, profile, analysed, skillsHref }: {
             </span>
           ))}
           .{' '}
-          {profile ? (
+          {single ? (
+            <a href={mixHref} onClick={(e) => followLink(e, mixHref)} className="text-brand hover:text-brand-hover">
+              Back to your full mix
+            </a>
+          ) : profile ? (
             <a href={skillsHref} onClick={(e) => followLink(e, skillsHref)} className="text-brand hover:text-brand-hover">
               Why these?
             </a>
@@ -345,13 +377,21 @@ function Session({ puzzles, onMore }: { puzzles: Puzzle[]; onMore?: () => void }
   const current = puzzles[Math.min(index, puzzles.length - 1)]
   const finished = index >= puzzles.length
 
-  const record = useCallback((id: string, result: Result) => {
+  const record = useCallback((puzzle: Puzzle, result: Result) => {
+    const id = puzzle.id
     setResults((r) => (r[id] ? r : { ...r, [id]: result }))
     const all = readJson<Record<string, Result>>(RESULTS_KEY, {})
     if (!all[id]) writeJson(RESULTS_KEY, { ...all, [id]: result })
+    // Lichess puzzles missed now (or reviewed) are scheduled to come back.
+    const reviews = readJson<Record<string, Review>>(REVIEWS_KEY, {})
+    const next = nextReview(reviews[id], puzzle, result, Date.now())
+    if (next) reviews[id] = next
+    else delete reviews[id]
+    writeJson(REVIEWS_KEY, reviews)
   }, [])
 
   const solved = Object.values(results).filter((r) => r === 'solved').length
+  const missedLichess = puzzles.filter((p) => p.source === 'lichess' && results[p.id] === 'failed').length
   return (
     <div className="grid gap-4 lg:grid-cols-[minmax(0,34rem)_minmax(0,1fr)]">
       {finished ? (
@@ -359,6 +399,8 @@ function Session({ puzzles, onMore }: { puzzles: Puzzle[]; onMore?: () => void }
           <p className="text-lg font-semibold">Session done</p>
           <p className="mt-1 text-sm text-zinc-400">
             {solved} of {puzzles.length} solved at the first try.
+            {missedLichess > 0 &&
+              ` The ${missedLichess === 1 ? 'one' : missedLichess} you missed will come back tomorrow, then after 3 and 7 days until you solve ${missedLichess === 1 ? 'it' : 'them'} each time.`}
           </p>
           {onMore && (
             <button
@@ -371,7 +413,7 @@ function Session({ puzzles, onMore }: { puzzles: Puzzle[]; onMore?: () => void }
           )}
         </Card>
       ) : (
-        <Solver key={current.id} puzzle={current} onResult={(r) => record(current.id, r)} onNext={() => setIndex(index + 1)}>
+        <Solver key={current.id} puzzle={current} onResult={(r) => record(current, r)} onNext={() => setIndex(index + 1)}>
           <Progress puzzles={puzzles} index={index} results={results} />
         </Solver>
       )}
@@ -399,6 +441,14 @@ function Progress({ puzzles, index, results }: { puzzles: Puzzle[]; index: numbe
 }
 
 type Status = 'playing' | 'wrong' | 'solved' | 'shown'
+
+/** Why the move played in the game was a mistake, in winning chances. */
+function ownExplanation(p: Puzzle): string {
+  const played = `In the game you played ${p.label}`
+  if (p.before === undefined || p.after === undefined) return `${played}.`
+  const fell = `${played}, and your winning chances fell from ${Math.round(p.before)}% to ${Math.round(p.after)}%.`
+  return p.bestSan ? `${fell} ${p.bestSan} keeps them at about ${Math.round(p.before)}%.` : fell
+}
 
 function Solver({ puzzle, onResult, onNext, children }: {
   puzzle: Puzzle
@@ -521,7 +571,7 @@ function Solver({ puzzle, onResult, onNext, children }: {
         <p className="mt-1 text-sm text-zinc-400">
           {puzzle.source === 'own' && puzzle.label
             ? status === 'solved' || status === 'shown'
-              ? `In the game you played ${puzzle.label}.`
+              ? ownExplanation(puzzle)
               : 'This is a position from your game where you went wrong.'
             : status === 'playing' && step > 0
               ? 'Good. Keep going.'

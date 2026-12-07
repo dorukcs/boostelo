@@ -101,6 +101,7 @@ export default function Dashboard({ platform, username, view, mode, count }: {
                     <Skills
                       games={games.games}
                       analysisHref={path({ view: 'analysis' })}
+                      puzzlesHref={path({ view: 'puzzles' })}
                       openingsHref={path({ view: 'openings' })}
                     />
                   ) : (
@@ -240,7 +241,7 @@ function Overview({ games, profile, active, href }: {
         <FormCard o={o} />
       </div>
 
-      <SkillCard games={games} skillsHref={href('skills')} analysisHref={href('analysis')} />
+      <SkillCard games={games} skillsHref={href('skills')} analysisHref={href('analysis')} puzzlesHref={href('puzzles')} />
     </div>
   )
 }

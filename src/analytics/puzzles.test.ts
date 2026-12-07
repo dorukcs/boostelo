@@ -3,11 +3,13 @@ import { describe, expect, it } from 'vitest'
 import type { Game } from '../types/game'
 import type { MoveFact } from './moves'
 import {
+  dueReviews,
   focusFor,
   fromLichess,
   fromOwn,
   isClearPuzzle,
   isSolution,
+  nextReview,
   openingFilesFor,
   ownCandidates,
   pickNear,
@@ -119,9 +121,14 @@ describe('own puzzles', () => {
 
   it('links to the position before the move', () => {
     const g = game({ url: 'https://lichess.org/abc' })
-    const p = fromOwn({ game: g, ply: 20, fen: 'f', best: 'e2e4', played: 'Nf3', label: '11.Nf3', loss: 30 }, 'Middlegame')
+    const p = fromOwn(
+      { game: g, ply: 20, fen: 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1', best: 'e2e4', played: 'Nf3', label: '11.Nf3', before: 60, after: 30, loss: 30 },
+      'Middlegame',
+    )
     expect(p.url).toBe('https://lichess.org/abc#20')
     expect(p.line).toEqual(['e2e4'])
+    expect(p.bestSan).toBe('e4')
+    expect([p.before, p.after]).toEqual([60, 30])
   })
 })
 
@@ -129,7 +136,12 @@ describe('what to train', () => {
   const cat = (id: CategoryResult['id'], verdict: CategoryResult['verdict'], lean: CategoryResult['lean'] = null) =>
     ({ id, verdict, lean }) as CategoryResult
   const profile = (cats: CategoryResult[]) =>
-    ({ categories: cats, weaknesses: cats.filter((c) => c.verdict === 'weakness'), strengths: [] }) as unknown as SkillProfile
+    ({
+      categories: cats,
+      weaknesses: cats.filter((c) => c.verdict === 'weakness'),
+      strengths: [],
+      focus: [...cats.filter((c) => c.verdict === 'weakness'), ...cats.filter((c) => c.lean === 'worse')],
+    }) as unknown as SkillProfile
 
   it('trains weaknesses first, then slight leans, without repeating a set', () => {
     const p = profile([cat('middlegame', 'weakness'), cat('missed', 'weakness'), cat('endgame', 'neutral', 'worse'), cat('opening', 'neutral', 'better')])
@@ -149,5 +161,29 @@ describe('what to train', () => {
       { name: 'Kings Indian Defense', file: 'kings-indian-defense', puzzles: 10 },
     ]
     expect(openingFilesFor("King's Gambit", index).map((f) => f.file)).toEqual(['kings-gambit', 'kings-gambit-accepted'])
+  })
+})
+
+describe('reviewing missed puzzles', () => {
+  const raw: RawPuzzle = ['abc', '4k3/8/8/8/8/8/4P3/4K3 w - - 0 1', 'e1d1 e8d8 e2e4', 1500]
+  const puzzle = fromLichess(raw, 'Endgames')
+  const day = 86_400_000
+
+  it('brings a miss back after a day, then further out, and retires it after three solves', () => {
+    const missed = nextReview(undefined, puzzle, 'failed', 0)!
+    expect(missed.due).toBe(day)
+    const once = nextReview(missed, puzzle, 'solved', day)!
+    expect(once.due).toBe(day + 3 * day)
+    const twice = nextReview(once, puzzle, 'solved', 4 * day)!
+    expect(twice.due).toBe(4 * day + 7 * day)
+    expect(nextReview(twice, puzzle, 'solved', 11 * day)).toBeNull()
+    expect(nextReview(twice, puzzle, 'failed', 11 * day)!.streak).toBe(0)
+  })
+
+  it('never adds a puzzle solved at the first try, and lists only due reviews', () => {
+    expect(nextReview(undefined, puzzle, 'solved', 0)).toBeNull()
+    const r = nextReview(undefined, puzzle, 'failed', 0)!
+    expect(dueReviews({ a: r }, day - 1, 5)).toEqual([])
+    expect(dueReviews({ a: r }, day, 5)).toEqual([r])
   })
 })
