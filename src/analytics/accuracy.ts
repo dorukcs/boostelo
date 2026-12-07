@@ -19,7 +19,7 @@ export interface GameAnalysis {
  * ---------------------------------------------------------------------------------------------- */
 
 /** Lichess's evaluation of the starting position, in centipawns. */
-const INITIAL_CP = 15
+export const INITIAL_CP = 15
 const CP_CEILING = 1000
 
 /** White's chance of winning, 0–100, from centipawns. */
@@ -57,6 +57,46 @@ export function judge(winLoss: number): Judgement | null {
   if (winLoss >= 10) return 'mistake'
   if (winLoss >= 5) return 'inaccuracy'
   return null
+}
+
+/**
+ * Lichess's judgement of one move (lila's Advice), from the evals before and after it (White's
+ * side) and who moved. Between two centipawn evals it is `judge` on the win% drop. When a forced
+ * mate appears or disappears, Lichess judges the mate itself rather than the win%: allowing a
+ * forced mate is a blunder (a mistake or inaccuracy if the position was already lost by 7 or 10
+ * pawns), and letting a forced mate slip is a blunder unless you stay 7 or 10 pawns up.
+ */
+export function adviceJudgement(prev: Eval, next: Eval, moverIsWhite: boolean): Judgement | null {
+  const sign = moverIsWhite ? 1 : -1
+  if ('cp' in prev && 'cp' in next) {
+    const before = winPercentFromCp(prev.cp * sign)
+    const after = winPercentFromCp(next.cp * sign)
+    return judge(before - after)
+  }
+  // From the mover's side: mate > 0 means the mover mates; 0 after the move means they just did.
+  const prevMate = 'mate' in prev ? prev.mate * sign : null
+  const nextMate = 'mate' in next ? next.mate * sign : null
+  const prevCp = 'cp' in prev ? prev.cp * sign : 0
+  const nextCp = 'cp' in next ? next.cp * sign : 0
+  if (prevMate === null && nextMate !== null && nextMate < 0) {
+    return prevCp < -999 ? 'inaccuracy' : prevCp < -700 ? 'mistake' : 'blunder'
+  }
+  if (prevMate !== null && prevMate > 0 && (nextMate === null || nextMate < 0)) {
+    return nextCp > 999 ? 'inaccuracy' : nextCp > 700 ? 'mistake' : 'blunder'
+  }
+  return null
+}
+
+/**
+ * Whether ply `ply` gets a judgement at all. Lichess judges a move only when its engine preferred
+ * another one: when the move played was the engine's own choice, a lower eval afterwards is the
+ * search changing its mind, not the player's error. Lichess's analysis gives a best move exactly
+ * where it judged one; for our engine, the move played is compared with its best move.
+ */
+export function isJudged(analysis: Pick<GameAnalysis, 'best' | 'source'>, ply: number, played: string | undefined): boolean {
+  const best = analysis.best?.[ply]
+  if (analysis.source === 'lichess') return analysis.best ? best != null : true
+  return !(best && played && best === played)
 }
 
 function stdev(xs: number[]): number {
@@ -138,8 +178,11 @@ export interface GameReport {
 const emptyTally = (): PhaseTally => ({ moves: 0, accuracySum: 0, inaccuracies: 0, mistakes: 0, blunders: 0 })
 const COUNT_KEY = { inaccuracy: 'inaccuracies', mistake: 'mistakes', blunder: 'blunders' } as const
 
-/** The player's side of one analysed game. `phases[i]` is the phase before ply i. */
-export function reportGame(game: Game, analysis: GameAnalysis, phases: Phase[]): GameReport {
+/**
+ * The player's side of one analysed game. `phases[i]` is the phase before ply i and `uci[i]` the
+ * move played, which decides whether a move is judged (`isJudged`).
+ */
+export function reportGame(game: Game, analysis: GameAnalysis, phases: Phase[], uci?: string[]): GameReport {
   const plies = Math.min(analysis.evals.length, phases.length)
   const wins = [winPercentFromCp(INITIAL_CP)]
   for (let i = 0; i < plies; i++) wins.push(whiteWinPercent(analysis.evals[i], i))
@@ -164,7 +207,9 @@ export function reportGame(game: Game, analysis: GameAnalysis, phases: Phase[]):
     report.moves++
     tally.moves++
     tally.accuracySum += acc
-    const judgement = judge(before - after)
+    const judgement = isJudged(analysis, i, uci?.[i])
+      ? adviceJudgement(i === 0 ? { cp: INITIAL_CP } : analysis.evals[i - 1], analysis.evals[i], i % 2 === 0)
+      : null
     if (judgement) {
       report[COUNT_KEY[judgement]]++
       tally[COUNT_KEY[judgement]]++

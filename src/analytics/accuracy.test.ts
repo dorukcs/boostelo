@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import type { Eval, Game } from '../types/game'
 import {
+  adviceJudgement,
   gameAccuracy,
+  isJudged,
   judge,
   meanEstimate,
   moveAccuracy,
@@ -79,6 +81,35 @@ describe('gameAccuracy', () => {
   })
   it('is null without moves for that colour', () => {
     expect(gameAccuracy([52], 'white')).toBeNull()
+  })
+})
+
+describe("Lichess's judgement rules", () => {
+  it('judges centipawn drops by win%', () => {
+    expect(adviceJudgement({ cp: 30 }, { cp: -300 }, true)).toBe('blunder')
+    expect(adviceJudgement({ cp: 30 }, { cp: -300 }, false)).toBeNull()
+  })
+  it('judges forced mates by the mate, not the win%', () => {
+    // Letting a forced mate slip while still +6: a blunder (our old win% rule said inaccuracy).
+    expect(adviceJudgement({ mate: 3 }, { cp: 600 }, true)).toBe('blunder')
+    expect(adviceJudgement({ mate: 3 }, { cp: 800 }, true)).toBe('mistake')
+    expect(adviceJudgement({ mate: 3 }, { cp: 1200 }, true)).toBe('inaccuracy')
+    // Allowing a forced mate, unless already lost by 10 pawns or 7.
+    expect(adviceJudgement({ cp: -200 }, { mate: -4 }, true)).toBe('blunder')
+    expect(adviceJudgement({ cp: -800 }, { mate: -4 }, true)).toBe('mistake')
+    expect(adviceJudgement({ cp: -1200 }, { mate: -4 }, true)).toBe('inaccuracy')
+    // Black lets White's mate in: from Black's side the same rule.
+    expect(adviceJudgement({ cp: 200 }, { mate: 4 }, false)).toBe('blunder')
+    // A longer mate, or delivering mate, is no slip.
+    expect(adviceJudgement({ mate: 3 }, { mate: 5 }, true)).toBeNull()
+    expect(adviceJudgement({ mate: 1 }, { mate: 0 }, true)).toBeNull()
+  })
+  it("doesn't judge the engine's own choice", () => {
+    expect(isJudged({ source: 'engine', best: [null, 'e7e5'] }, 1, 'e7e5')).toBe(false)
+    expect(isJudged({ source: 'engine', best: [null, 'e7e5'] }, 1, 'd7d5')).toBe(true)
+    // Lichess gives a best move exactly where it judged one.
+    expect(isJudged({ source: 'lichess', best: [null, 'e7e5'] }, 0, 'e2e4')).toBe(false)
+    expect(isJudged({ source: 'lichess', best: [null, 'e7e5'] }, 1, 'd7d5')).toBe(true)
   })
 })
 

@@ -1,6 +1,6 @@
 import { Chess, type Color, type PieceSymbol, type Square } from 'chess.js'
 import type { Game } from '../types/game'
-import { judge, whiteWinPercent, winPercentFromCp, type GameAnalysis, type Judgement } from './accuracy'
+import { adviceJudgement, INITIAL_CP, isJudged, whiteWinPercent, winPercentFromCp, type GameAnalysis, type Judgement } from './accuracy'
 import { OPENING_PLIES, type Phase } from './positions'
 
 /** Everything known about one of the player's moves. */
@@ -29,9 +29,6 @@ export interface MoveFact {
 }
 
 const VALUE: Record<PieceSymbol, number> = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 100 }
-
-/** Lichess's evaluation of the starting position, in centipawns. */
-const INITIAL_CP = 15
 
 /** True when one of `side`'s pieces worth 3 or more is attacked and either undefended or attackable by something cheaper. */
 export function hasPieceEnPrise(chess: Chess, side: Color): boolean {
@@ -69,8 +66,10 @@ export function moveFacts(game: Game, analysis: GameAnalysis, phases: Phase[]): 
   for (let ply = 0; ply < plies; ply++) {
     const fen = chess.fen()
     const isMine = (ply % 2 === 0) === (me === 'w')
+    let played: string
     try {
-      chess.move(game.moves[ply])
+      const m = chess.move(game.moves[ply])
+      played = m.from + m.to + (m.promotion ?? '')
     } catch {
       break
     }
@@ -90,7 +89,9 @@ export function moveFacts(game: Game, analysis: GameAnalysis, phases: Phase[]): 
       before,
       after,
       loss,
-      judgement: judge(loss),
+      judgement: isJudged(analysis, ply, played)
+        ? adviceJudgement(ply === 0 ? { cp: INITIAL_CP } : analysis.evals[ply - 1], analysis.evals[ply], me === 'w')
+        : null,
       best: analysis.best?.[ply] ?? null,
       clock,
       clockShare: clock !== null && initial > 0 ? clock / initial : null,

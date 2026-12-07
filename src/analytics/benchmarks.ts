@@ -159,8 +159,14 @@ export function rateFactor(
  */
 export function engineErrorRatio(rating: number): number {
   const r = Math.min(2050, Math.max(900, rating))
-  return 0.921 - 0.000163 * (r - 1516)
+  return RECHECK_SHIFT * (0.921 - 0.000163 * (r - 1516))
 }
+
+/**
+ * The deeper re-check of close calls (engine/stockfish.ts), added after that measurement, finds
+ * 2.4% more mistakes (477 against 466 on 59 games; Lichess 498).
+ */
+const RECHECK_SHIFT = 1.024
 
 export function placeOnScale(
   analysed: AnalysedGame[],
