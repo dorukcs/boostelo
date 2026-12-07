@@ -341,7 +341,7 @@ export function Skills({ games, analysisHref, openingsHref, puzzlesHref }: {
         </ul>
         <p className="mt-3 text-xs text-zinc-500">
           Share of moves in each situation that were mistakes or blunders (10 or more points of winning chances
-          lost). Left of the centre line means more mistakes than your opponents, right means fewer; the dot is your rate and the line its 95% range. The difference is in percentage points of moves: "1.8 pts more" means mistakes on 1.8 more moves in every 100.
+          lost). Left of the centre line means more mistakes than your opponents, right means fewer; the dot is your rate and the line its 90% range. The difference is in percentage points of moves: "1.8 pts more" means mistakes on 1.8 more moves in every 100. The chart runs from three times your opponents' rate to a third of it; an arrow at the edge means further still.
         </p>
       </Card>
 
@@ -370,7 +370,7 @@ export function Skills({ games, analysisHref, openingsHref, puzzlesHref }: {
             beyond what your opponents lose the same way.
           </li>
           <li>
-            "Slightly better" or "slightly worse" means the gap points one way but isn't statistically clear (95%)
+            "Slightly better" or "slightly worse" means the gap points one way but isn't statistically clear (90%)
             yet: more games may confirm it or wash it out.
           </li>
           <li>
@@ -488,16 +488,17 @@ const rateTitle = (c: CategoryResult) =>
     ? `Mistakes on ${ratePct(c.rate.value)} of your moves, ${ratePct(c.baseline)} of your opponents'`
     : undefined
 
-/** log(ratio) is clipped to this: a third of the opponents' rate to three times it. */
+/** log(ratio) is clipped to this: a third of the opponents' rate to three times it; beyond, an arrow at the edge. */
 const LOG_RANGE = Math.log(3)
 
 /** Your mistake rate as a multiple of your opponents', on a log scale: more mistakes on the left. */
 function RatePlot({ c }: { c: CategoryResult }) {
   if (!c.rate || !c.baseline) return <span className="text-xs text-zinc-500">Not enough moves to compare</span>
-  const x = (rate: number) => {
-    const v = Math.max(-LOG_RANGE, Math.min(LOG_RANGE, -Math.log(Math.max(rate, 1e-3) / c.baseline!)))
-    return `${((v + LOG_RANGE) / (2 * LOG_RANGE)) * 100}%`
-  }
+  // Position on the log scale, before clipping: beyond ±1 is off the chart.
+  const raw = (rate: number) => -Math.log(Math.max(rate, 1e-3) / c.baseline!) / LOG_RANGE
+  const x = (rate: number) => `${((Math.max(-1, Math.min(1, raw(rate))) + 1) / 2) * 100}%`
+  // The dot can't be drawn beyond the scale: an arrow at the edge says "even further this way".
+  const off = raw(c.rate.value) > 1 ? 'right' : raw(c.rate.value) < -1 ? 'left' : null
   const colour = markColour(c)
   const t = verdictTone(c)
   return (
@@ -509,10 +510,20 @@ function RatePlot({ c }: { c: CategoryResult }) {
           className="absolute top-1/2 h-0.5 -translate-y-1/2 rounded-full"
           style={{ left: x(c.rate.high), right: `calc(100% - ${x(c.rate.low)})`, background: colour, opacity: 0.7 }}
         />
-        <div
-          className="absolute top-1/2 size-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full ring-2 ring-zinc-900"
-          style={{ left: x(c.rate.value), background: colour }}
-        />
+        {off ? (
+          <svg
+            aria-hidden
+            viewBox="0 0 10 12"
+            className={`absolute top-1/2 h-3 w-2.5 -translate-y-1/2 ${off === 'right' ? 'right-0' : 'left-0 rotate-180'}`}
+          >
+            <path d="M0 0 L10 6 L0 12 Z" fill={colour} />
+          </svg>
+        ) : (
+          <div
+            className="absolute top-1/2 size-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full ring-2 ring-zinc-900"
+            style={{ left: x(c.rate.value), background: colour }}
+          />
+        )}
         <HoverValue left={x(c.rate.value)} colour={toneText(t.tone, t.strength)}>
           {rateDiff(c)}
         </HoverValue>

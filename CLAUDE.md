@@ -100,7 +100,9 @@ Cloudflare serves `dist/` as static files, and unknown paths fall back to `index
   Tailwind's emerald.
 - Verdicts look the same on every page: `VerdictChip` (Strength, Slightly better, No clear difference,
   Slightly worse, Weakness), `ExpandIcon` on every row that opens, `HoverValue` over plot dots
-  (`components/ui.tsx`, colours in `lib/verdict.ts`). Openings' "slightly" uses the same |z| ≥ 1.15.
+  (`components/ui.tsx`, colours in `lib/verdict.ts`). Openings' "slightly" uses the same |z| ≥ 1. All thresholds live in `analytics/thresholds.ts`:
+  clear = 90% (|z| ≥ 1.645), slight = |z| ≥ 1; the owner lowered them from 95%/1.15 so fewer findings read
+  "No clear difference".
 - Results palette (validated for the dark surface with the dataviz skill's validator): win
   `#00b878` (a deeper step of the brand green, since the brand green is too light beside the
   others), draw `#6b8ac9`, loss `#e5484d`. Always paired with text labels.
@@ -118,7 +120,7 @@ Cloudflare serves `dist/` as static files, and unknown paths fall back to `index
 2. ✅ Overview dashboard: rating, peak, 30-day change, results, white vs black, average
    opponent, recent form, score against expected over the last 10/30/100 games
 3. ✅ Opening analytics: repertoire by family and variation for each colour, with games,
-   W/D/L, score with a 95% Wilson interval, score against expected (clear when the 95% interval leaves out the expected score, "slightly" when a z-test on points per game gives |z| ≥ 1.15 with a gap ≥ 5 points over ≥ 5 games), performance rating,
+   W/D/L, score with a 90% Wilson interval, score against expected (clear when the 90% interval leaves out the expected score, "slightly" when a z-test on points per game gives |z| ≥ 1 with a gap ≥ 5 points over ≥ 5 games), performance rating,
    opponent replies and example games; dashboard navigation (Overview · Openings)
 4. ✅ Engine analysis: Analysis page with progress, pause/resume, accuracy, blunders/mistakes/
    inaccuracies per game and by phase, analysed games list
@@ -132,9 +134,9 @@ Cloudflare serves `dist/` as static files, and unknown paths fall back to `index
 6. ✅ Behaviour page: five questions, each with a one-line answer that opens to its chart
    (session game number, previous result and pace after a loss, the clock, ahead vs behind,
    rating gap). Results are score minus expected; mistakes are compared with the opponents at
-   the same win% band. Findings are graded: clear (Benjamini–Hochberg across the page, 10%
-   FDR), likely (p < 0.05 alone), slight (p < 0.25 and a big enough effect); the Skills tab
-   adds "slightly better/worse" leans the same way (|z| ≥ 1.15 and 15% apart). Sessions: next game starts within 30 minutes
+   the same win% band. Findings are graded: clear (Benjamini–Hochberg across the page, 20%
+   FDR), likely (p < 0.1 alone), slight (p < 0.32 and a big enough effect); the Skills tab
+   adds "slightly better/worse" leans the same way (|z| ≥ 1 and 10% apart). Sessions: next game starts within 30 minutes
    (start estimated from both clocks). Clock shares count from each side's first reading, since
    Lichess arena berserk halves the clock. Time by phase reads only the newest 300 games.
 7. ✅ Puzzles tab: "Picked for you" (Lichess puzzle database, CC0, built into public/puzzles by

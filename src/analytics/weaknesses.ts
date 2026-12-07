@@ -1,3 +1,4 @@
+import { CLEAR_Z, LEAN_Z } from './thresholds'
 import type { Colour, Game } from '../types/game'
 import { rateEstimate, type Estimate, type GameAnalysis } from './accuracy'
 import { moveFacts, moveLabel, moveUrl, uciToSan, type MoveFact } from './moves'
@@ -51,11 +52,11 @@ export const MIN_FAMILY_GAMES = 10
 export const MIN_EXCESS = 1
 /**
  * A category with no verdict can still lean one way: "slightly better" or "slightly worse".
- * It needs p < 0.25 (|z| at least this) and a difference big enough to matter.
+ * It needs |z| ≥ LEAN_Z (thresholds.ts) and a difference big enough to matter.
  */
-export const LEAN_Z = 1.15
-/** Error rates at least 15% apart, or scores at least 5 points apart. */
-export const LEAN_RATIO = 0.15
+export { LEAN_Z }
+/** Error rates at least 10% apart, or scores at least 5 points apart. */
+export const LEAN_RATIO = 0.1
 export const LEAN_POINTS = 0.05
 /** Clearly winning or clearly lost, in the mover's win%. */
 export const WINNING = 85
@@ -124,7 +125,7 @@ export type Verdict = 'weakness' | 'strength' | 'neutral' | 'not-enough-data'
 export interface CategoryResult {
   id: CategoryId
   verdict: Verdict
-  /** The difference from the opponents is statistically clear (95%), not just suggested. */
+  /** The difference from the opponents is statistically clear (90%), not just suggested. */
   clear: boolean
   /** For a neutral verdict: a slight lean either way, or null. */
   lean: 'better' | 'worse' | null
@@ -133,7 +134,7 @@ export interface CategoryResult {
   gamesWithErrors: number
   /** The player's moves in the situation, or null for categories without one. */
   situationMoves: number | null
-  /** The player's errors per 100 moves in the situation, with a 95% interval. */
+  /** The player's errors per 100 moves in the situation, with a 90% interval. */
   rate: Estimate | null
   /** Errors per 100 moves expected at the opponents' rate, matched on balance. */
   baseline: number | null
@@ -264,7 +265,7 @@ function scoreRule(rule: Rule, analysed: AnalysedGame[]): CategoryResult {
           return sum + (oppMoves[b] ? oppErrors[b] / oppMoves[b] : oppRate)
         }, 0)
 
-  const est = mine.length ? rateEstimate(observed, mine.length)! : null
+  const est = mine.length ? rateEstimate(observed, mine.length, CLEAR_Z)! : null
   const rate = est && { value: est.value * 100, low: est.low * 100, high: est.high * 100 }
   const baseline = expected !== null && mine.length ? (expected / mine.length) * 100 : null
   const costPerGame = n ? cost / n : 0
@@ -357,9 +358,9 @@ function scoreOutcome(id: 'converting' | 'defending', analysed: AnalysedGame[]):
   const z = (p1 - p2) / se
   // Points per game given away beyond the opponents' rate.
   const excess = n ? (Math.max(0, p2 - p1) * games * 100) / n : 0
-  if (z >= 1.96) return outcomeResult(id, 'strength', true, 0, outcome, shortfalls)
-  // Below the opponents with p < 0.25: a weakness (clear at 95%). Smaller gaps can still lean.
-  if (z <= -LEAN_Z) return outcomeResult(id, 'weakness', z <= -1.96, excess, outcome, shortfalls)
+  if (z >= CLEAR_Z) return outcomeResult(id, 'strength', true, 0, outcome, shortfalls)
+  // Below the opponents with |z| ≥ LEAN_Z: a weakness (clear at 90%). Smaller gaps can still lean.
+  if (z <= -LEAN_Z) return outcomeResult(id, 'weakness', z <= -CLEAR_Z, excess, outcome, shortfalls)
   const lean = z >= LEAN_Z && p1 - p2 >= LEAN_POINTS ? 'better' : null
   return outcomeResult(id, 'neutral', false, 0, outcome, shortfalls, lean)
 }

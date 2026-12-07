@@ -13,10 +13,10 @@ import { band, BANDS, ERROR_LOSS, type AnalysedGame } from './weaknesses'
  * points, so matchmaking and rating changes don't fake a pattern. Mistakes are compared with the
  * opponents in the same games, as on the Skills page. Every comparison gets a p-value, and the
  * page grades each difference:
- * - clear: passes after adjusting for every comparison on the page (Benjamini–Hochberg, a 10%
+ * - clear: passes after adjusting for every comparison on the page (Benjamini–Hochberg, a 20%
  *   false discovery rate), since slicing games many ways finds some differences by chance;
- * - likely: p < 0.05 on its own, but not after the adjustment;
- * - slight: p < 0.25 and big enough to matter (each test sets its own minimum), an early sign.
+ * - likely: p < 0.1 on its own, but not after the adjustment;
+ * - slight: p < 0.32 (|z| ≥ 1, as on the other pages) and big enough to matter (each test sets its own minimum), an early sign.
  * Anything else is "no clear difference". These are associations, not causes.
  */
 
@@ -47,9 +47,9 @@ export function normalCdf(z: number): number {
 export const pValue = (z: number) => 2 * (1 - normalCdf(Math.abs(z)))
 
 /** Grading thresholds (see the module comment). */
-export const FDR = 0.1
-export const LIKELY_P = 0.05
-export const SLIGHT_P = 0.25
+export const FDR = 0.2
+export const LIKELY_P = 0.1
+export const SLIGHT_P = 0.32
 
 /** Benjamini–Hochberg adjusted p-values (q-values), in the input's order. */
 export function benjaminiHochberg(ps: number[]): number[] {
