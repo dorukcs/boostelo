@@ -1,8 +1,18 @@
 import { useEffect, useMemo, useState } from 'react'
 import { reportGame, summarise, type Estimate, type GameReport } from '../analytics/accuracy'
 import { replay, type Phase } from '../analytics/positions'
-import { Card, StatTile } from '../components/ui'
-import { CHECKPOINTS, pause, start, useAnalysis, type AnalysisSnapshot } from '../engine/runner'
+import { Card, Segmented, StatTile } from '../components/ui'
+import {
+  changeSettings,
+  CHECKPOINTS,
+  enginesForSpeed,
+  pause,
+  start,
+  useAnalysis,
+  type AnalysisSnapshot,
+  type Depth,
+  type Speed,
+} from '../engine/runner'
 import { RESULT_COLOUR, shortDate } from '../lib/format'
 import type { Game } from '../types/game'
 
@@ -158,7 +168,7 @@ function Progress({ a, games, done }: { a: AnalysisSnapshot; games: Game[]; done
       <p className="mt-2 text-xs tabular-nums text-zinc-500">
         {done.toLocaleString()} of {total.toLocaleString()} games
         {fromLichess > 0 && ` (${fromLichess} already analysed by Lichess)`}
-        {left > 0 && checkpoint < total && ` · first checkpoint: ${checkpoint} games`}
+        {left > 0 && checkpoint < total && ` · next checkpoint: ${checkpoint} games`}
         {minutes !== null && left > 0 && ` · about ${minutes} min left`}
       </p>
       {left > 0 && a.status === 'running' && (
@@ -167,7 +177,64 @@ function Progress({ a, games, done }: { a: AnalysisSnapshot; games: Game[]; done
           saved.
         </p>
       )}
+      {left > 0 && <EngineSettings a={a} />}
     </Card>
+  )
+}
+
+const SPEED_LABEL: Record<Speed, string> = { gentle: 'Gentle', balanced: 'Balanced', fast: 'Fast' }
+
+function speedInfo(speed: Speed, n: number): string {
+  const games = `${n} ${n === 1 ? 'game' : 'games'} at a time on this device`
+  if (speed === 'gentle') return `${games}. Easiest on the battery and on older computers, but the slowest.`
+  if (speed === 'fast') return `${games}, using every spare core. The quickest; the device may get warm and fans may spin.`
+  return `${games}, leaving room for everything else you're doing. The default.`
+}
+
+const DEPTH_INFO: Record<Depth, string> = {
+  thorough:
+    'About depth 15 for every move. The default, and the closest match to Lichess on how many blunders each game has.',
+  quick:
+    "Half the search per move, so it finishes in about half the time. Tested on 21 games: accuracy was within about 1 point of Thorough on average, but blunder counts matched Lichess's a little less often (28 of 42 against 30).",
+}
+
+/** Optional speed and depth controls; the choice is remembered in this browser. */
+function EngineSettings({ a }: { a: AnalysisSnapshot }) {
+  const { speed, depth } = a.settings
+  return (
+    <div className="mt-5 grid gap-5 border-t border-zinc-800 pt-4 md:grid-cols-2">
+      <div>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span className="text-xs font-medium uppercase tracking-wide text-zinc-500">Speed</span>
+          <Segmented
+            label="Analysis speed"
+            size="sm"
+            value={speed}
+            onChange={(v) => void changeSettings({ speed: v })}
+            options={(['gentle', 'balanced', 'fast'] as const).map((id) => ({ id, label: SPEED_LABEL[id] }))}
+          />
+        </div>
+        <p className="mt-2 text-xs text-zinc-500">{speedInfo(speed, enginesForSpeed(speed))}</p>
+      </div>
+      <div>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span className="text-xs font-medium uppercase tracking-wide text-zinc-500">Depth</span>
+          <Segmented
+            label="Analysis depth"
+            size="sm"
+            value={depth}
+            onChange={(v) => void changeSettings({ depth: v })}
+            options={[
+              { id: 'thorough', label: 'Thorough' },
+              { id: 'quick', label: 'Quick' },
+            ]}
+          />
+        </div>
+        <p className="mt-2 text-xs text-zinc-500">
+          {DEPTH_INFO[depth]} Games already analysed keep their depth.
+        </p>
+      </div>
+    </div>
   )
 }
 
