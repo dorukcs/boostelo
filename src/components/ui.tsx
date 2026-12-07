@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { followLink } from '../lib/router'
 
 const LOGO_SIZE = {
   md: { link: 'gap-2 text-xl', mark: 'h-8' },
@@ -89,8 +90,11 @@ export const SOURCE_URL = 'https://github.com/dorukcs/boostelo'
 export function Footer() {
   return (
     <footer className="border-t border-zinc-900">
-      <p className="mx-auto max-w-6xl px-6 py-6 text-xs text-zinc-600">
-        BoostElo is free software under the GPL-3.0 ·{' '}
+      <p className="mx-auto max-w-6xl px-4 py-6 text-xs sm:px-6 text-zinc-600">
+        <a href="/privacy" onClick={(e) => followLink(e, '/privacy')} className="underline hover:text-zinc-400">
+          Privacy
+        </a>{' '}
+        · BoostElo is free software under the GPL-3.0 ·{' '}
         <a href={SOURCE_URL} className="underline hover:text-zinc-400">
           Source code
         </a>{' '}
@@ -114,7 +118,10 @@ export function Footer() {
         <a href="/pieces/chessnut/LICENSE.txt" className="underline hover:text-zinc-400">
           Apache 2.0
         </a>
-        )
+        ) ·{' '}
+        <a href="/licences.txt" className="underline hover:text-zinc-400">
+          All licences
+        </a>
       </p>
     </footer>
   )

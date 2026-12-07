@@ -50,14 +50,14 @@ export default function Dashboard({ platform, username, view, mode, count }: {
   return (
     <div className="min-h-screen">
       <header className="border-b border-zinc-800">
-        <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-6 py-4">
+        <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-4 sm:px-6">
           <Logo onClick={() => navigate('/')} />
           <button onClick={() => navigate('/')} className="text-sm text-zinc-400 transition hover:text-zinc-100">
             Change player
           </button>
         </div>
       </header>
-      <main className="mx-auto max-w-6xl px-6 py-8">
+      <main className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
         {profileState.kind === 'error' && <ErrorState message={profileState.message} />}
         {profileState.kind === 'loading' && <Loading progress={null} platform={platform} count={count} />}
         {profile && active && (
@@ -76,7 +76,11 @@ export default function Dashboard({ platform, username, view, mode, count }: {
             {games.kind === 'ready' &&
               (games.games.length === 0 ? (
                 <Card>
-                  <p className="py-12 text-center text-zinc-400">No {active} games found. Try the other game type.</p>
+                  <p className="py-12 text-center text-zinc-400">
+                    {profile.modes.rapid.games + profile.modes.blitz.games === 0
+                      ? 'No rapid or blitz games found. BoostElo analyses rapid and blitz games only, not bullet, daily or variants.'
+                      : `No ${active} games found. Try the other game type.`}
+                  </p>
                 </Card>
               ) : (
                 <>
@@ -174,14 +178,14 @@ const VIEW_LABEL: Record<View, string> = {
 function DashboardNav({ view, href }: { view: View; href: (v: View) => string }) {
   return (
     <nav aria-label="Dashboard" className="mb-6 border-b border-zinc-800">
-      <ul className="-mb-px flex gap-3 overflow-x-auto sm:gap-6">
+      <ul className="-mb-px flex justify-between gap-2 overflow-x-auto sm:justify-start sm:gap-6">
         {(Object.keys(VIEW_LABEL) as View[]).map((v) => (
           <li key={v}>
             <a
               href={href(v)}
               onClick={(e) => followLink(e, href(v))}
               aria-current={v === view ? 'page' : undefined}
-              className={`block whitespace-nowrap border-b-2 pb-3 text-[13px] font-medium transition sm:text-sm ${
+              className={`block whitespace-nowrap border-b-2 pb-3 text-xs font-medium transition min-[400px]:text-[13px] sm:text-sm ${
                 v === view
                   ? 'border-brand text-zinc-100'
                   : 'border-transparent text-zinc-400 hover:border-zinc-600 hover:text-zinc-100'

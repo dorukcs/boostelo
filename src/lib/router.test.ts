@@ -26,6 +26,10 @@ describe('parseRoute', () => {
   it('falls back to defaults for unknown modes and counts', () => {
     expect(parseRoute('/chesscom/abc', '?mode=bullet&games=37')).toMatchObject({ mode: null, count: DEFAULT_COUNT })
   })
+  it('opens the privacy page', () => {
+    expect(parseRoute('/privacy', '')).toEqual({ page: 'privacy' })
+  })
+
   it('falls back home for unknown paths', () => {
     expect(parseRoute('/', '')).toEqual({ page: 'home' })
     expect(parseRoute('/fide/abc', '')).toEqual({ page: 'home' })

@@ -118,9 +118,18 @@ describe('fetchLichessGames', () => {
     expect(new URL(url).searchParams.get('perfType')).toBe('rapid')
   })
 
-  it('reports rate limiting', async () => {
-    const fetchFn = async () => new Response('', { status: 429 })
-    await expect(fetchLichessGames('alice', { fetchFn })).rejects.toBeInstanceOf(RateLimitError)
+  it('waits a minute after rate limiting, and reports it if it persists', async () => {
+    vi.useFakeTimers()
+    try {
+      let calls = 0
+      const fetchFn = async () => (calls++, new Response('', { status: 429 }))
+      const result = expect(fetchLichessGames('alice', { fetchFn })).rejects.toBeInstanceOf(RateLimitError)
+      await vi.advanceTimersByTimeAsync(120_000)
+      await result
+      expect(calls).toBe(3)
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })
 

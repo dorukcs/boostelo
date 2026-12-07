@@ -122,7 +122,9 @@ function Progress({ a, games, done }: { a: AnalysisSnapshot; games: Game[]; done
       : null
 
   let status: string
-  if (a.status === 'error') status = `The engine couldn't start: ${a.error}`
+  if (a.status === 'error')
+    status =
+      "The engine couldn't start, so only games analysed before are shown. Try again, or reload the page; the engine needs a recent Chrome, Firefox, Safari or Edge."
   else if (left === 0) status = `All ${total.toLocaleString()} games analysed.`
   else if (a.status === 'paused') status = 'Paused.'
   else if (a.status === 'running')
@@ -133,7 +135,15 @@ function Progress({ a, games, done }: { a: AnalysisSnapshot; games: Game[]; done
     <Card
       title="Engine analysis"
       aside={
-        left > 0 && a.status !== 'error' ? (
+        a.status === 'error' ? (
+          <button
+            type="button"
+            onClick={start}
+            className="rounded-lg bg-brand px-3.5 py-1.5 text-sm font-semibold text-zinc-950 transition hover:bg-brand-hover"
+          >
+            Try again
+          </button>
+        ) : left > 0 ? (
           <button
             type="button"
             onClick={a.status === 'running' ? pause : start}
