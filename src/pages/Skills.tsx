@@ -23,12 +23,12 @@ const VERDICT: Record<CategoryResult['verdict'], string> = {
 }
 
 function verdictLabel(c: CategoryResult): string {
-  if (c.verdict === 'weakness' && !c.clear) return 'Likely weakness'
+  if (c.verdict === 'weakness' && !c.clear) return 'Slightly worse'
   if (c.lean) return c.lean === 'better' ? 'Slightly better' : 'Slightly worse'
   return VERDICT[c.verdict]
 }
 
-/** Full colour for a clear verdict, faded for a likely weakness or a slight lean, grey otherwise. */
+/** Full colour for a clear verdict, faded for a weakness that isn't clear yet or a slight lean, grey otherwise. */
 function verdictColour(c: CategoryResult): string {
   if (c.verdict === 'weakness') return c.clear ? RESULT_COLOUR.loss : `${RESULT_COLOUR.loss}cc`
   if (c.verdict === 'strength') return RESULT_COLOUR.win
@@ -86,7 +86,7 @@ function caveat(c: CategoryResult, games: number): string | null {
 
 const FOCUS_HEADING: Record<FocusKind, string> = {
   weakness: 'Your biggest weakness',
-  likely: 'Your most likely weakness',
+  likely: 'Where you slip more than your opponents',
   lean: 'Where you slip slightly more than your opponents',
   relative: 'Your best training opportunity',
 }
@@ -362,12 +362,12 @@ export function Skills({ games, analysisHref, openingsHref, puzzlesHref }: {
             beyond what your opponents lose the same way.
           </li>
           <li>
-            "Slightly better" or "slightly worse" means a difference big enough to matter that more games may
-            confirm or wash out.
+            "Slightly better" or "slightly worse" means the gap points one way but isn't statistically clear (95%)
+            yet: more games may confirm it or wash it out.
           </li>
           <li>
-            "Likely" means the gap points one way but isn't statistically clear (95%) yet. These are associations
-            in your games, not proven causes: time trouble, for example, can be a symptom of a hard position.
+            These are associations in your games, not proven causes: time trouble, for example, can be a symptom
+            of a hard position.
           </li>
           <li>
             Hanging pieces are spotted with a simple rule (undefended, or attacked by a cheaper

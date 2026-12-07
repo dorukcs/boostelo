@@ -67,7 +67,7 @@ interface Finding {
 const scoreFinding = (g: ScoreGroup): Finding | null =>
   g.test && g.vsExpected
     ? {
-        text: `${capitalise(PHRASE[g.label] ?? g.label)} you score ${ptsAway(g.vsExpected.value)} (${gamesLabel(g.games)}).`,
+        text: `${capitalise(PHRASE[g.label] ?? g.label)}, you score ${ptsAway(g.vsExpected.value)} (${gamesLabel(g.games)}).`,
         test: g.test,
       }
     : null
@@ -100,10 +100,10 @@ function answer(findings: (Finding | null)[], fallback: string): Answer {
   }
 }
 
-/** The label shown before an answer, e.g. "Slightly worse". */
+/** The label shown before an answer: "Strength", "Weakness", "Slightly better" or "Slightly worse". */
 function levelLabel(level: Level, tone: Tone): string {
-  const dir = tone === 'good' ? 'better' : 'worse'
-  return level === 'clear' ? (tone === 'good' ? 'Strength' : 'Weakness') : level === 'likely' ? `Likely ${dir}` : `Slightly ${dir}`
+  if (level === 'clear') return tone === 'good' ? 'Strength' : 'Weakness'
+  return tone === 'good' ? 'Slightly better' : 'Slightly worse'
 }
 
 const enoughGroups = (groups: ScoreGroup[]) => groups.some((g) => g.vsExpected)
@@ -176,7 +176,7 @@ export function BehaviourPage({ games, analysisHref }: { games: Game[]; analysis
     {
       title: 'Do you play worse late in a session?',
       answer: enoughGroups(b.sessionNumber)
-        ? answer(b.sessionNumber.map(scoreFinding), 'No clear pattern: your results hold up through a session.')
+        ? answer(b.sessionNumber.map(scoreFinding), 'Your results hold up through a session.')
         : { text: 'Not enough games yet.', tone: 'neutral', level: null, more: [] },
       body: (
         <>
@@ -191,7 +191,7 @@ export function BehaviourPage({ games, analysisHref }: { games: Game[]; analysis
     {
       title: 'Does a result affect your next game?',
       answer: enoughGroups(b.afterResult)
-        ? answer(resultFindings(b), 'No clear pattern: your next game goes about the same whatever happened before.')
+        ? answer(resultFindings(b), 'Your next game goes about the same whatever happened before.')
         : { text: 'Not enough games played back to back yet.', tone: 'neutral', level: null, more: [] },
       body: (
         <>
@@ -212,7 +212,7 @@ export function BehaviourPage({ games, analysisHref }: { games: Game[]; analysis
       answer: b.time.games >= 10
         ? answer(
             clockFindings(b),
-            `No clear pattern: time trouble in ${pct(b.time.lowTime)} of your games, ${pct(b.time.opponentLowTime)} of your opponents'.`,
+            `Time trouble in ${pct(b.time.lowTime)} of your games, ${pct(b.time.opponentLowTime)} of your opponents'.`,
           )
         : { text: 'These games have no clock times.', tone: 'neutral', level: null, more: [] },
       body: <ClockBody b={b} engineNote={enough ? null : engineNote} />,
@@ -222,7 +222,7 @@ export function BehaviourPage({ games, analysisHref }: { games: Game[]; analysis
       answer: b.balance
         ? answer(
             b.balance.map((g) => errorFinding(g, BALANCE_WHERE[g.label])),
-            'No clear pattern: you make about as many mistakes as your opponents, whatever the position.',
+            'You make about as many mistakes as your opponents, whatever the position.',
           )
         : { text: engineNote, tone: 'neutral', level: null, more: [] },
       body: b.balance ? (
@@ -241,7 +241,7 @@ export function BehaviourPage({ games, analysisHref }: { games: Game[]; analysis
     {
       title: 'How do you do against stronger and weaker opponents?',
       answer: enoughGroups(b.ratingGap)
-        ? answer(b.ratingGap.map(scoreFinding), 'No clear pattern: you score about as the rating gap predicts at every gap.')
+        ? answer(b.ratingGap.map(scoreFinding), 'You score about as the rating gap predicts at every gap.')
         : { text: 'Not enough games yet.', tone: 'neutral', level: null, more: [] },
       body: (
         <>
@@ -278,9 +278,9 @@ export function BehaviourPage({ games, analysisHref }: { games: Game[]; analysis
             Slicing games many ways turns up some differences by chance, so each finding is graded.{' '}
             <span className="text-zinc-200">Strength</span> or <span className="text-zinc-200">weakness</span>: clear
             even after allowing for every comparison on this page.{' '}
-            <span className="text-zinc-200">Likely</span>: would pass on its own (95%), but not after that.{' '}
-            <span className="text-zinc-200">Slightly</span>: a difference big enough to matter that more games may
-            confirm or wash out. Faded marks in the charts are likely or slight; grey means no clear difference.
+            <span className="text-zinc-200">Slightly better</span> or{' '}
+            <span className="text-zinc-200">slightly worse</span>: points one way, but more games may confirm it or
+            wash it out. Faded marks in the charts are slight; grey means no clear pattern.
           </li>
           <li>
             These are associations, not causes. Scoring worse late in a session could be tiredness, or playing on to
@@ -306,17 +306,22 @@ function Question({ title, answer, children }: { title: string; answer: Answer; 
         <span aria-hidden className={`row-span-2 self-center text-zinc-500 transition ${open ? 'rotate-90' : ''}`}>
           ›
         </span>
-        <span className="text-sm text-zinc-300">
-          {answer.level && (
-            <span
-              className="mr-2 inline-block rounded px-1.5 py-0.5 text-xs font-medium"
-              style={{ color: TONE_COLOUR[answer.tone], background: `${TONE_COLOUR[answer.tone]}${answer.level === 'clear' ? '26' : '14'}` }}
-            >
-              {levelLabel(answer.level, answer.tone)}
-            </span>
-          )}
-          {answer.text}
-          {answer.more.length > 0 && <span className="text-zinc-500"> +{answer.more.length} more</span>}
+        <span className="flex flex-col items-start gap-1.5 text-sm text-zinc-300 sm:flex-row sm:items-baseline sm:gap-3">
+          {/* A fixed-width chip, so every answer's text starts in the same place and wraps under itself. */}
+          <span
+            className="shrink-0 rounded px-1.5 py-0.5 text-center text-xs font-medium sm:w-32"
+            style={
+              answer.level
+                ? { color: TONE_COLOUR[answer.tone], background: `${TONE_COLOUR[answer.tone]}${answer.level === 'clear' ? '26' : '14'}` }
+                : { color: '#a1a1aa', background: '#a1a1aa1a' }
+            }
+          >
+            {answer.level ? levelLabel(answer.level, answer.tone) : 'No clear pattern'}
+          </span>
+          <span className="min-w-0">
+            {answer.text}
+            {answer.more.length > 0 && <span className="text-zinc-500"> +{answer.more.length} more</span>}
+          </span>
         </span>
       </button>
       {open && (
@@ -348,7 +353,7 @@ function EngineNeeded({ note, analysisHref }: { note: string; analysisHref: stri
   )
 }
 
-/** A mark's colour: full for a clear difference, faded for likely or slight, grey for none. */
+/** A mark's colour: full for a clear difference, faded for a slight one, grey for none. */
 function markColour(t: Test | null): string {
   if (!t?.level) return GREY
   const c = TONE_COLOUR[t.effect >= 0 ? 'good' : 'bad']
