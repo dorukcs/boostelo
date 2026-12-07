@@ -49,6 +49,14 @@ export const MIN_OUTCOME_GAMES = 5
 export const MIN_FAMILY_GAMES = 10
 /** A weakness that isn't clear must cost at least this many win% points per game to be listed. */
 export const MIN_EXCESS = 1
+/**
+ * A category with no verdict can still lean one way: "slightly better" or "slightly worse".
+ * It needs p < 0.25 (|z| at least this) and a difference big enough to matter.
+ */
+export const LEAN_Z = 1.15
+/** Error rates at least 15% apart, or scores at least 5 points apart. */
+export const LEAN_RATIO = 0.15
+export const LEAN_POINTS = 0.05
 /** Clearly winning or clearly lost, in the mover's win%. */
 export const WINNING = 85
 export const LOSING = 15
@@ -118,6 +126,8 @@ export interface CategoryResult {
   verdict: Verdict
   /** The difference from the opponents is statistically clear (95%), not just suggested. */
   clear: boolean
+  /** For a neutral verdict: a slight lean either way, or null. */
+  lean: 'better' | 'worse' | null
   /** The player's errors of this kind, and the games they happened in. */
   errors: number
   gamesWithErrors: number
@@ -260,10 +270,18 @@ function scoreRule(rule: Rule, analysed: AnalysedGame[]): CategoryResult {
     verdict = 'not-enough-data'
   }
 
+  let lean: CategoryResult['lean'] = null
+  if (verdict === 'neutral' && expected && expected > 0 && enough) {
+    const z = (observed - expected) / Math.sqrt(expected)
+    const ratio = observed / expected - 1
+    if (Math.abs(z) >= LEAN_Z && Math.abs(ratio) >= LEAN_RATIO) lean = ratio > 0 ? 'worse' : 'better'
+  }
+
   return {
     id: rule.id,
     verdict,
     clear,
+    lean,
     errors: observed,
     gamesWithErrors: errorGames.size,
     situationMoves: rule.situation ? mine.length : null,
@@ -321,8 +339,10 @@ function scoreOutcome(id: 'converting' | 'defending', analysed: AnalysedGame[]):
   // Points per game given away beyond the opponents' rate.
   const excess = n ? (Math.max(0, p2 - p1) * games * 100) / n : 0
   if (z >= 1.96) return outcomeResult(id, 'strength', true, 0, outcome, shortfalls)
-  if (p1 < p2) return outcomeResult(id, 'weakness', z <= -1.96, excess, outcome, shortfalls)
-  return outcomeResult(id, 'neutral', false, 0, outcome, shortfalls)
+  // Below the opponents with p < 0.25: a weakness (clear at 95%). Smaller gaps can still lean.
+  if (z <= -LEAN_Z) return outcomeResult(id, 'weakness', z <= -1.96, excess, outcome, shortfalls)
+  const lean = z >= LEAN_Z && p1 - p2 >= LEAN_POINTS ? 'better' : null
+  return outcomeResult(id, 'neutral', false, 0, outcome, shortfalls, lean)
 }
 
 function outcomeResult(
@@ -332,11 +352,13 @@ function outcomeResult(
   excess: number,
   outcome: OutcomeSummary,
   shortfalls: { f: MoveFact; g: Game }[],
+  lean: CategoryResult['lean'] = null,
 ): CategoryResult {
   return {
     id,
     verdict,
     clear,
+    lean,
     errors: shortfalls.length,
     gamesWithErrors: shortfalls.length,
     situationMoves: null,
@@ -376,6 +398,7 @@ function scoreRepertoire(games: Game[]): CategoryResult {
     id: 'repertoire',
     verdict,
     clear: verdict !== 'neutral',
+    lean: null,
     errors: 0,
     gamesWithErrors: weak.reduce((a, f) => a + f.games, 0),
     situationMoves: null,

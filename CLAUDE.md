@@ -129,8 +129,9 @@ Cloudflare serves `dist/` as static files, and unknown paths fall back to `index
 6. ✅ Behaviour page: five questions, each with a one-line answer that opens to its chart
    (session game number, previous result and pace after a loss, the clock, ahead vs behind,
    rating gap). Results are score minus expected; mistakes are compared with the opponents at
-   the same win% band. Every test on the page is Holm-adjusted together; "clear" means adjusted
-   p < 0.05, "hint" means unadjusted p < 0.05. Sessions: next game starts within 30 minutes
+   the same win% band. Findings are graded: clear (Benjamini–Hochberg across the page, 10%
+   FDR), likely (p < 0.05 alone), slight (p < 0.25 and a big enough effect); the Skills tab
+   adds "slightly better/worse" leans the same way (|z| ≥ 1.15 and 15% apart). Sessions: next game starts within 30 minutes
    (start estimated from both clocks). Clock shares count from each side's first reading, since
    Lichess arena berserk halves the clock. Time by phase reads only the newest 300 games.
 7. **Puzzles (next):** from the player's own mistakes: only positions with one clear best move,
