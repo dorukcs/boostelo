@@ -118,7 +118,7 @@ export function FormCard({ o }: { o: Overview }) {
                 <td className="py-2 text-right">{pct(r.score)}</td>
                 <td className="py-2 text-right text-zinc-400">{pct(r.expected)}</td>
                 <td className="py-2 text-right">
-                  <span aria-hidden className={diff >= 0 ? 'text-emerald-400' : 'text-red-400'}>
+                  <span aria-hidden className={diff >= 0 ? 'text-brand' : 'text-red-400'}>
                     {diff >= 0 ? '▲' : '▼'}{' '}
                   </span>
                   {signedPts(diff)}

@@ -22,7 +22,7 @@ export function Home() {
       <h1 className="text-4xl font-bold tracking-tight sm:text-5xl">
         Understand your game.
         <br />
-        <span className="text-emerald-400">Improve your rating.</span>
+        <span className="text-brand">Improve your rating.</span>
       </h1>
       <p className="mt-4 text-zinc-400">Find your weaknesses from your own rapid and blitz games.</p>
 
@@ -45,12 +45,12 @@ export function Home() {
             autoComplete="off"
             autoCapitalize="off"
             spellCheck={false}
-            className="flex-1 rounded-lg border border-zinc-800 bg-zinc-900 px-4 py-3 outline-none focus:border-emerald-500"
+            className="flex-1 rounded-lg border border-zinc-800 bg-zinc-900 px-4 py-3 outline-none focus:border-brand"
           />
           <button
             type="submit"
             disabled={!username.trim()}
-            className="rounded-lg bg-emerald-500 px-5 py-3 font-semibold text-zinc-950 transition hover:bg-emerald-400 disabled:opacity-50"
+            className="rounded-lg bg-brand px-5 py-3 font-semibold text-zinc-950 transition hover:bg-brand-hover disabled:opacity-50"
           >
             Analyse my games →
           </button>

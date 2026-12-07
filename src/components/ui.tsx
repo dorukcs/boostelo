@@ -13,7 +13,7 @@ export function Logo({ onClick }: { onClick?: () => void }) {
     >
       <img src="/icon.svg?v=3" alt="" className="size-7" />
       <span>
-        Boost<span className="text-emerald-400">Elo</span>
+        Boost<span className="text-brand">Elo</span>
       </span>
     </a>
   )
@@ -68,7 +68,7 @@ export function Segmented<T extends string>({ options, value, onChange, label, s
           onClick={() => onChange(o.id)}
           className={`rounded-md font-medium transition disabled:cursor-not-allowed disabled:opacity-40 ${
             size === 'sm' ? 'px-2.5 py-1 text-xs' : 'px-4 py-1.5 text-sm'
-          } ${value === o.id ? 'bg-emerald-500 text-zinc-950' : 'text-zinc-400 hover:text-zinc-100'}`}
+          } ${value === o.id ? 'bg-brand text-zinc-950' : 'text-zinc-400 hover:text-zinc-100'}`}
         >
           {o.label}
         </button>

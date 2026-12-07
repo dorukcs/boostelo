@@ -10,5 +10,8 @@ export const shortDate = (t: number) =>
 
 export const PLATFORM_LABEL = { chesscom: 'Chess.com', lichess: 'Lichess' } as const
 
-/** Result colours, validated for the dark surface (zinc-900). Always shown with a text label too. */
-export const RESULT_COLOUR = { win: '#10b981', draw: '#6b8ac9', loss: '#e5484d' } as const
+/**
+ * Result colours, validated for the dark surface (zinc-900). Always shown with a text label too.
+ * Win is a deeper step of the brand green: the brand green itself is too light beside draw and loss.
+ */
+export const RESULT_COLOUR = { win: '#00b878', draw: '#6b8ac9', loss: '#e5484d' } as const
