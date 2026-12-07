@@ -1,10 +1,10 @@
-import { lazy, Suspense, useEffect, useMemo } from 'react'
+import { lazy, Suspense, useEffect, useMemo, useState, type FormEvent } from 'react'
 import type { FetchProgress } from '../api'
 import { overview } from '../analytics/overview'
 import { FormCard, ResultsCard } from '../components/Results'
 import { Card, Logo, Segmented, StatTile } from '../components/ui'
 import { pct, PLATFORM_LABEL, possessive, shortDate, signed, signedPts } from '../lib/format'
-import { dashboardPath, followLink, GAME_COUNTS, navigate, type GameCount, type View } from '../lib/router'
+import { comparePath, dashboardPath, followLink, GAME_COUNTS, navigate, type GameCount, type View } from '../lib/router'
 import { useGames, useProfile } from '../lib/useGames'
 import type { Game, Platform, Profile, TimeClass } from '../types/game'
 import { setGames } from '../engine/runner'
@@ -112,6 +112,8 @@ export default function Dashboard({ platform, username, view, mode, count }: {
                     <Overview
                       games={games.games}
                       profile={profile}
+                      platform={platform}
+                      count={count}
                       active={active}
                       href={(v) => path({ view: v })}
                     />
@@ -200,9 +202,11 @@ function DashboardNav({ view, href }: { view: View; href: (v: View) => string })
   )
 }
 
-function Overview({ games, profile, active, href }: {
+function Overview({ games, profile, platform, count, active, href }: {
   games: Game[]
   profile: Profile
+  platform: Platform
+  count: GameCount
   active: TimeClass
   href: (v: View) => string
 }) {
@@ -246,7 +250,57 @@ function Overview({ games, profile, active, href }: {
       </div>
 
       <SkillCard player={profile.username} games={games} skillsHref={href('skills')} analysisHref={href('analysis')} puzzlesHref={href('puzzles')} />
+
+      <CompareBox me={{ platform, username: profile.username }} active={active} count={count} />
     </div>
+  )
+}
+
+/** Opens the Compare page against another player, on either site. */
+function CompareBox({ me, active, count }: { me: { platform: Platform; username: string }; active: TimeClass; count: GameCount }) {
+  const [platform, setPlatform] = useState<Platform>(me.platform)
+  const [username, setUsername] = useState('')
+  function onSubmit(e: FormEvent) {
+    e.preventDefault()
+    const name = username.trim()
+    if (name) navigate(comparePath(me, { platform, username: name }, { mode: active, count }))
+  }
+  return (
+    <Card title="Compare with another player">
+      <p className="text-sm text-zinc-400">
+        A friend, a rival or a stronger player: see both skill profiles side by side, measured against each player's own
+        opponents, and what one could learn from the other.
+      </p>
+      <form onSubmit={onSubmit} className="mt-4 flex flex-col gap-2 sm:flex-row sm:items-center">
+        <Segmented
+          label="Their platform"
+          size="sm"
+          value={platform}
+          onChange={setPlatform}
+          options={[
+            { id: 'chesscom', label: 'Chess.com' },
+            { id: 'lichess', label: 'Lichess' },
+          ]}
+        />
+        <input
+          value={username}
+          onChange={(e) => setUsername(e.target.value)}
+          placeholder="Their username"
+          aria-label="Username to compare with"
+          autoComplete="off"
+          autoCapitalize="off"
+          spellCheck={false}
+          className="min-w-0 flex-1 rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2 text-sm outline-none focus:border-brand"
+        />
+        <button
+          type="submit"
+          disabled={!username.trim()}
+          className="rounded-lg bg-brand px-4 py-2 text-sm font-semibold text-zinc-950 transition hover:bg-brand-hover disabled:opacity-50"
+        >
+          Compare →
+        </button>
+      </form>
+    </Card>
   )
 }
 

@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { focusKind, type CategoryId, type CategoryResult, type Evidence, type FocusKind } from '../analytics/weaknesses'
 import { Card, ExpandIcon, HoverValue, VerdictChip } from '../components/ui'
-import { toneText, verdictColour, type Strength, type Tone } from '../lib/verdict'
+import { markColour, rateDiff, toneText, verdictLabel, verdictTone } from '../lib/verdict'
 import { start, useAnalysis } from '../engine/runner'
 import { pct, possessive, RESULT_COLOUR, shortDate } from '../lib/format'
 import { followLink } from '../lib/router'
@@ -15,32 +15,6 @@ import type { Game } from '../types/game'
 
 const MOVE_CATEGORIES: CategoryId[] = ['hanging', 'missed', 'opening', 'middlegame', 'endgame', 'timeTrouble', 'rushed']
 const OUTCOME_CATEGORIES: CategoryId[] = ['converting', 'defending']
-
-const VERDICT: Record<CategoryResult['verdict'], string> = {
-  weakness: 'Weakness',
-  strength: 'Strength',
-  neutral: 'No clear difference',
-  'not-enough-data': 'Not enough data',
-}
-
-function verdictLabel(c: CategoryResult): string {
-  if (c.verdict === 'weakness' && !c.clear) return 'Slightly worse'
-  if (c.lean) return c.lean === 'better' ? 'Slightly better' : 'Slightly worse'
-  return VERDICT[c.verdict]
-}
-
-/** The verdict as a tone and strength, for the site's shared chip and mark colours. */
-function verdictTone(c: CategoryResult): { tone: Tone; strength: Strength } {
-  if (c.verdict === 'weakness') return { tone: 'bad', strength: c.clear ? 'clear' : 'slight' }
-  if (c.verdict === 'strength') return { tone: 'good', strength: 'clear' }
-  if (c.lean) return { tone: c.lean === 'better' ? 'good' : 'bad', strength: 'slight' }
-  return { tone: 'neutral', strength: null }
-}
-
-function markColour(c: CategoryResult): string {
-  const t = verdictTone(c)
-  return verdictColour(t.tone, t.strength)
-}
 
 const gamesLabel = (n: number) => `${n.toLocaleString()} ${n === 1 ? 'game' : 'games'}`
 const ratePct = (x: number) => `${x.toFixed(1)}%`
@@ -480,14 +454,6 @@ function EvidenceList({ evidence }: { evidence: Evidence[] }) {
       ))}
     </ul>
   )
-}
-
-/** Your mistake rate minus your opponents', in percentage points of moves. */
-function rateDiff(c: CategoryResult): string {
-  if (!c.rate || c.baseline === null || c.verdict === 'not-enough-data') return '–'
-  const d = c.rate.value - c.baseline
-  if (Math.abs(d) < 0.05) return 'Same rate'
-  return `${Math.abs(d).toFixed(1)} pts ${d > 0 ? 'more' : 'fewer'}`
 }
 
 const rateTitle = (c: CategoryResult) =>
