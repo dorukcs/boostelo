@@ -7,8 +7,10 @@ export const GAME_COUNTS: GameCount[] = [50, 100, 250, 500, 1000, 'all']
 export const DEFAULT_COUNT: GameCount = 250
 
 /** The dashboard's pages. The overview has no path segment, so older links still open it. */
-export type View = 'overview' | 'openings' | 'weaknesses' | 'analysis'
-export const VIEWS: View[] = ['overview', 'openings', 'weaknesses', 'analysis']
+export type View = 'overview' | 'openings' | 'skills' | 'analysis'
+export const VIEWS: View[] = ['overview', 'openings', 'skills', 'analysis']
+/** Old page names that still open the page they became. */
+const VIEW_ALIASES = new Map<string, View>([['weaknesses', 'skills']])
 
 export type Route =
   | { page: 'home' }
@@ -38,7 +40,7 @@ export function parseRoute(pathname: string, search: string): Route {
       page: 'dashboard',
       platform: platform as Platform,
       username: decodeURIComponent(username),
-      view: VIEWS.includes(view as View) ? (view as View) : 'overview',
+      view: VIEWS.includes(view as View) ? (view as View) : (VIEW_ALIASES.get(view) ?? 'overview'),
       mode: mode === 'rapid' || mode === 'blitz' ? mode : null,
       count: parseCount(params.get('games')),
     }
