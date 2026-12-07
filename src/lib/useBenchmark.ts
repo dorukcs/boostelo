@@ -1,7 +1,6 @@
 import { useEffect, useState, useSyncExternalStore } from 'react'
 import {
   loadBenchmarks,
-  placeOnScale,
   pool,
   rates,
   engineErrorRatio,
@@ -9,9 +8,9 @@ import {
   type BenchmarkData,
   type Pooled,
 } from '../analytics/benchmarks'
-import type { AnalysedGame, SkillTarget } from '../analytics/weaknesses'
-import type { Game, TimeClass } from '../types/game'
-import { MIN_PROFILE_GAMES } from './useSkillProfile'
+import { chesscomToLichess } from '../analytics/ratingScale'
+import type { SkillTarget } from '../analytics/weaknesses'
+import type { Game, Platform, TimeClass } from '../types/game'
 
 /** What the Skills and Behaviour pages compare the player with. */
 export type CompareWith = 'opponents' | 'higher'
@@ -49,11 +48,13 @@ export function useCompareWith(): [CompareWith, (c: CompareWith) => void] {
 }
 
 export interface Benchmark {
-  /** The player's level and the stronger players', on Lichess's rating scale. */
+  /** The player's site, and their rating and the stronger players' on that site's scale. */
+  platform: Platform
+  rating: number
+  targetRating: number
+  /** The same on Lichess's scale (the comparison data's); converted for Chess.com players. */
   level: number
   target: number
-  /** From the player's Lichess rating, or placed from their opponents' mistakes (Chess.com). */
-  placed: 'rating' | 'scale'
   levelPool: Pooled
   targetPool: Pooled
   source: string
@@ -65,12 +66,11 @@ export type BenchmarkState =
   | { kind: 'ready'; bench: Benchmark }
 
 /**
- * The stronger players to compare with. Lichess players are placed by their rating; Chess.com
- * players (another scale) by how often their opponents make mistakes, which needs
- * MIN_PROFILE_GAMES engine-analysed games. Loaded whatever the page shows, since training
- * recommendations use it too.
+ * The players to compare with: at the player's rating and TARGET_GAP above it on their own site,
+ * converted to Lichess's scale for Chess.com players (ratingScale.ts). Loaded whatever the page
+ * shows, since training recommendations use it too.
  */
-export function useBenchmark(games: Game[], analysed: AnalysedGame[]): BenchmarkState {
+export function useBenchmark(games: Game[]): BenchmarkState {
   const timeClass: TimeClass | undefined = games[0]?.timeClass
   const [data, setData] = useState<{ timeClass: TimeClass; data: BenchmarkData | null } | null>(null)
   useEffect(() => {
@@ -85,32 +85,24 @@ export function useBenchmark(games: Game[], analysed: AnalysedGame[]): Benchmark
   if (!timeClass) return { kind: 'unavailable', reason: 'No games to compare.' }
   if (!data || data.timeClass !== timeClass) return { kind: 'loading' }
   if (!data.data) return { kind: 'unavailable', reason: "The comparison data couldn't be loaded." }
-  return benchmarkFor(games, analysed, data.data)
+  return benchmarkFor(games, data.data)
 }
 
-export function benchmarkFor(games: Game[], analysed: AnalysedGame[], data: BenchmarkData): BenchmarkState {
-  let level: number | null
-  let placed: Benchmark['placed']
-  if (games[0].platform === 'lichess') {
-    level = games[0].ratingAfter
-    placed = 'rating'
-  } else {
-    if (analysed.length < MIN_PROFILE_GAMES) {
-      return {
-        kind: 'unavailable',
-        reason: `Chess.com ratings are on a different scale from the comparison data (Lichess), so BoostElo places you on it from your games: that needs ${MIN_PROFILE_GAMES} games analysed by the engine (${analysed.length} so far).`,
-      }
-    }
-    level = placeOnScale(analysed, data)
-    placed = 'scale'
-  }
-  const target = level === null ? null : level + TARGET_GAP
-  const levelPool = level === null ? null : pool(data, level)
-  const targetPool = target === null ? null : pool(data, target)
-  if (level === null || target === null || !levelPool || !targetPool) {
+export function benchmarkFor(games: Game[], data: BenchmarkData): BenchmarkState {
+  const { platform, timeClass, ratingAfter: rating } = games[0]
+  const targetRating = rating + TARGET_GAP
+  const onLichess = (r: number) => (platform === 'lichess' ? r : chesscomToLichess(r, timeClass))
+  const level = onLichess(rating)
+  const target = onLichess(targetRating)
+  const levelPool = pool(data, level)
+  const targetPool = pool(data, target)
+  if (!levelPool || !targetPool) {
     return { kind: 'unavailable', reason: 'There are too few players at this level in the comparison data.' }
   }
-  return { kind: 'ready', bench: { level, target, placed, levelPool, targetPool, source: data.source } }
+  return {
+    kind: 'ready',
+    bench: { platform, rating, targetRating, level, target, levelPool, targetPool, source: data.source },
+  }
 }
 
 /** Skills against the stronger players (see weaknesses.ts). */
@@ -152,7 +144,7 @@ export const LEVEL: Who = { them: 'players at your rating', label: 'Your rating'
 
 export function higherWho(bench: BenchmarkState): Who | null {
   if (bench.kind !== 'ready') return null
-  const r = Math.round(bench.bench.target / 25) * 25
+  const r = Math.round(bench.bench.targetRating / 25) * 25
   return { them: `players rated about ${r}`, label: `Rated ${r}`, higher: true, database: true }
 }
 

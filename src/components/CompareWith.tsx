@@ -1,5 +1,5 @@
 import { TARGET_GAP } from '../analytics/benchmarks'
-import { about, useCompareWith, type BenchmarkState } from '../lib/useBenchmark'
+import { about, useCompareWith, type Benchmark, type BenchmarkState } from '../lib/useBenchmark'
 import { Segmented } from './ui'
 
 /**
@@ -27,18 +27,7 @@ export function CompareWithToggle({ bench, level = false }: { bench: BenchmarkSt
       {fromDatabase && (
         <p className="max-w-3xl text-xs text-zinc-500">
           {bench.kind === 'ready' ? (
-            <>
-              {choice === 'higher'
-                ? `Lichess players rated ${about(bench.bench.target)}, ${TARGET_GAP} above your level (`
-                : `Lichess players rated ${about(bench.bench.level)} (`}
-              {bench.bench.placed === 'rating'
-                ? `your Lichess rating, ${bench.bench.level}`
-                : choice === 'higher'
-                  ? `you play like Lichess players rated ${about(bench.bench.level)}, placed roughly, give or take about 200, from how often your opponents make mistakes`
-                  : 'placed roughly, give or take about 200, from how often your opponents make mistakes'}
-              ), in the same kinds of positions, from games in the Lichess open database.
-              {choice === 'higher' && ' A guide to the next step up, not a verdict.'}
-            </>
+            <DatabaseNote bench={bench.bench} higher={choice === 'higher'} />
           ) : bench.kind === 'loading' ? (
             'Loading the comparison…'
           ) : (
@@ -47,5 +36,25 @@ export function CompareWithToggle({ bench, level = false }: { bench: BenchmarkSt
         </p>
       )}
     </div>
+  )
+}
+
+function DatabaseNote({ bench, higher }: { bench: Benchmark; higher: boolean }) {
+  const rating = higher ? bench.targetRating : bench.rating
+  const lichess = higher ? bench.target : bench.level
+  const who = higher ? `Players rated ${about(rating)}, ${TARGET_GAP} above your ${bench.rating}` : `Players rated ${about(rating)}, like you`
+  return (
+    <>
+      {bench.platform === 'lichess' ? (
+        <>{who}, in the same kinds of positions, from games in the Lichess open database.</>
+      ) : (
+        <>
+          {who} on Chess.com. The comparison data comes from the Lichess open database, where that is
+          {` ${about(lichess)}`}: Chess.com ratings are converted with published comparisons of players
+          on both sites, so it's an estimate, give or take about 100.
+        </>
+      )}
+      {higher && ' A guide to the next step up, not a verdict.'}
+    </>
   )
 }

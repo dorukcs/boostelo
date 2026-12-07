@@ -71,7 +71,7 @@ export interface SkillProfileState {
 /** The skill profile of the selected games, updated as the engine finishes each one. */
 export function useSkillProfile(games: Game[]): SkillProfileState {
   const { analysed, total } = useAnalysedGames(games)
-  const bench = useBenchmark(games, analysed)
+  const bench = useBenchmark(games)
   const ready = bench.kind === 'ready' ? bench.bench : null
   const levelTarget = useMemo(() => ready && skillTarget(ready.levelPool), [ready])
   const base = useMemo(

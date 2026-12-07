@@ -4,7 +4,7 @@ import type { Platform, TimeClass } from '../types/game'
 /** How many recent games to analyse: a number, or the whole history. */
 export type GameCount = number | 'all'
 export const GAME_COUNTS: GameCount[] = [50, 100, 250, 500, 1000, 'all']
-export const DEFAULT_COUNT: GameCount = 100
+export const DEFAULT_COUNT: GameCount = 250
 
 /** The dashboard's pages. The overview has no path segment, so older links still open it. */
 export type View = 'overview' | 'skills' | 'behaviour' | 'puzzles' | 'openings' | 'analysis'

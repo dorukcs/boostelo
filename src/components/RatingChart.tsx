@@ -4,23 +4,34 @@ import type { RatingPoint } from '../analytics/overview'
 import { shortDate } from '../lib/format'
 import { Card, Segmented } from './ui'
 
-type Range = '30d' | '90d' | 'all'
+type Range = '7d' | '30d' | '90d' | '1y' | 'all'
 const DAY = 24 * 60 * 60 * 1000
-const RANGE_DAYS: Record<Range, number> = { '30d': 30, '90d': 90, all: Infinity }
+const RANGES: { id: Exclude<Range, 'all'>; label: string; days: number }[] = [
+  { id: '7d', label: '7D', days: 7 },
+  { id: '30d', label: '30D', days: 30 },
+  { id: '90d', label: '90D', days: 90 },
+  { id: '1y', label: '1Y', days: 365 },
+]
+const RANGE_DAYS: Record<Range, number> = { '7d': 7, '30d': 30, '90d': 90, '1y': 365, all: Infinity }
 /** The brand green; a single series, so it needn't match the results palette. */
 const LINE = '#00d58c'
 
 export function RatingChart({ series }: { series: RatingPoint[] }) {
-  const [range, setRange] = useState<Range>('all')
+  const [chosen, setRange] = useState<Range>('all')
   const latest = series.at(-1)?.t ?? 0
+  const span = latest - (series[0]?.t ?? 0)
+
+  // Only ranges clearly shorter than the selected games' span: a longer one would show the same
+  // chart as All. A range with fewer than two games has no line to draw.
+  const usable = (r: Range) =>
+    r === 'all' ||
+    (RANGE_DAYS[r] * DAY < 0.85 * span && series.filter((p) => p.t >= latest - RANGE_DAYS[r] * DAY).length >= 2)
+  const range = usable(chosen) ? chosen : 'all'
 
   const data = useMemo(() => {
     const from = latest - RANGE_DAYS[range] * DAY
     return series.filter((p) => p.t >= from)
   }, [series, range, latest])
-
-  // A range with fewer than two games has no line to draw.
-  const hasEnough = (r: Range) => series.filter((p) => p.t >= latest - RANGE_DAYS[r] * DAY).length >= 2
 
   return (
     <Card
@@ -32,9 +43,8 @@ export function RatingChart({ series }: { series: RatingPoint[] }) {
           value={range}
           onChange={setRange}
           options={[
-            { id: '30d', label: '30D', disabled: !hasEnough('30d') },
-            { id: '90d', label: '90D', disabled: !hasEnough('90d') },
-            { id: 'all', label: 'All' },
+            ...RANGES.filter((r) => usable(r.id)).map((r) => ({ id: r.id, label: r.label })),
+            { id: 'all', label: `All · ${Math.max(1, Math.round(span / DAY))}D` },
           ]}
         />
       }

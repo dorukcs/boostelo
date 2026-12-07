@@ -1,8 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { meanOf, placeOnScale, pool, rateFactor, rates, type BenchmarkData, type EngineBand, type ResultBand } from './benchmarks'
-import type { MoveFact } from './moves'
-import type { AnalysedGame } from './weaknesses'
-import type { Game } from '../types/game'
+import { meanOf, pool, rateFactor, rates, type BenchmarkData, type EngineBand, type ResultBand } from './benchmarks'
 
 const results = (games: number): ResultBand => ({
   games,
@@ -63,30 +60,6 @@ describe('rates and rateFactor', () => {
   it('gives how many times the stronger band errs', () => {
     expect(rateFactor(engine(0.12), engine(0.08), 'all', Array(7).fill(1))).toBeCloseTo(2 / 3)
     expect(rateFactor(engine(0.12), engine(0.08), 'missing', Array(7).fill(1))).toBeNull()
-  })
-})
-
-describe('placeOnScale', () => {
-  const fact = (loss: number): MoveFact =>
-    ({ before: 50, loss, ply: 20 }) as MoveFact
-  const analysed = (rate: number): AnalysedGame[] =>
-    Array.from({ length: 10 }, () => ({
-      game: {} as Game,
-      facts: [],
-      opponent: Array.from({ length: 100 }, (_, i) => fact(i < rate * 100 ? 20 : 0)),
-    }))
-  it('finds the rating whose players err as often as the opponents', () => {
-    expect(placeOnScale(analysed(0.12), data, () => 1)).toBe(1550)
-    // Halfway between the 1500s' 12% and the 1600s' 10%.
-    expect(placeOnScale(analysed(0.11), data, () => 1)).toBe(1600)
-  })
-  it("puts our engine on the database's footing", () => {
-    // Our engine finds 12% where the database would show 11% / 0.92: the 1500s' 12%.
-    expect(placeOnScale(analysed(0.11), data, () => 0.11 / 0.12)).toBe(1550)
-  })
-  it('stops at the ends of the data', () => {
-    expect(placeOnScale(analysed(0.3), data, () => 1)).toBe(1450)
-    expect(placeOnScale(analysed(0.01), data, () => 1)).toBe(1850)
   })
 })
 
