@@ -268,6 +268,8 @@ export interface OpeningStats {
   performance: number | null
   /** Newest first. */
   games: Game[]
+  /** The moves most of these games share from the start (at least half of them), up to 8 plies. */
+  line: string[]
 }
 
 export interface OpeningFamily extends OpeningStats {
@@ -291,7 +293,30 @@ function stats(name: string, games: Game[]): OpeningStats {
     interval: scoreInterval(r.score, r.games),
     performance: performanceRating(games),
     games,
+    line: commonLine(games),
   }
+}
+
+/**
+ * The moves most of the games share from the start: follows the most played move while at least
+ * half of all the games are still on it, up to `maxPlies`. Gives games the platform didn't name
+ * a line to show instead.
+ */
+export function commonLine(games: Pick<Game, 'moves'>[], maxPlies = 8): string[] {
+  const line: string[] = []
+  let following = games
+  for (let ply = 0; ply < maxPlies; ply++) {
+    const counts = new Map<string, Pick<Game, 'moves'>[]>()
+    for (const g of following) {
+      const m = g.moves[ply]
+      if (m) counts.set(m, [...(counts.get(m) ?? []), g])
+    }
+    const top = [...counts].sort((a, b) => b[1].length - a[1].length)[0]
+    if (!top || top[1].length * 2 < games.length) break
+    line.push(top[0])
+    following = top[1]
+  }
+  return line
 }
 
 const byGames = (a: OpeningStats, b: OpeningStats) =>

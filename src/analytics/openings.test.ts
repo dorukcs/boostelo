@@ -3,6 +3,7 @@ import type { Game, Outcome } from '../types/game'
 import {
   formatLine,
   openingLean,
+  commonLine,
   NO_VARIATION,
   nextMovePrefix,
   openingFamily,
@@ -234,5 +235,18 @@ describe('openingLean', () => {
     expect(openingLean(rec(0, 0, 0.5))).toBe('few')
     expect(openingLean(rec(300, 159, 0.5))).toBe('level')
     expect(openingLean(rec(10, 6, 0.5))).toBe('level')
+  })
+})
+
+describe('commonLine', () => {
+  const g = (line: string) => ({ moves: line.split(' ') })
+  it('follows the moves at least half the games share', () => {
+    expect(commonLine([g('d4 Nf6 Bf4 e6'), g('d4 Nf6 Bf4 d5'), g('d4 Nf6 c4 e6'), g('d4 d5 Bf4 Nf6')])).toEqual(['d4', 'Nf6', 'Bf4'])
+  })
+  it('stops when no move keeps half the games', () => {
+    expect(commonLine([g('e4 e5'), g('d4 d5'), g('c4 e5')])).toEqual([])
+  })
+  it('stops at the ply limit', () => {
+    expect(commonLine([g('e4 e5 Nf3 Nc6 Bb5 a6')], 4)).toEqual(['e4', 'e5', 'Nf3', 'Nc6'])
   })
 })
