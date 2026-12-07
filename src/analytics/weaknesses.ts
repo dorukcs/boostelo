@@ -187,9 +187,9 @@ function evidenceFor(errors: { f: MoveFact; g: Game }[], limit = 5): Evidence[] 
   }))
 }
 
-/** Win% bands for matching positions of similar balance. */
-const BANDS = [10, 25, 40, 60, 75, 90]
-function band(before: number): number {
+/** Win% bands for matching positions of similar balance (also used by the behaviour page). */
+export const BANDS = [10, 25, 40, 60, 75, 90]
+export function band(before: number): number {
   const i = BANDS.findIndex((b) => before < b)
   return i === -1 ? BANDS.length : i
 }
