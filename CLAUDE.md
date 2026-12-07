@@ -27,10 +27,13 @@ Cloudflare serves `dist/` as static files, and unknown paths fall back to `index
   `lichess.ts` streams NDJSON (about 20 games/s for anonymous requests). Both are normalised
   into the one `Game` type in `src/types/game.ts`. Profile fetchers give each game type's
   totals and rating.
-- `src/analytics/`: pure statistics functions with tests (`overview.ts` so far).
-- `src/lib/`: a tiny router (`/:platform/:username?mode=rapid|blitz&games=N|all`), the
+- `src/analytics/`: pure statistics functions with tests (`overview.ts`, `openings.ts`).
+- `src/lib/`: a tiny router (`/:platform/:username[/openings]?mode=rapid|blitz&games=N|all`;
+  the overview has no page segment, so old links still work), the
   `useProfile`/`useGames` hooks (session cache by platform/user/mode/count) and formatting.
-- `src/components/`, `src/pages/`: React with Tailwind v4 and Recharts.
+- `src/components/`, `src/pages/`: React with Tailwind v4 and Recharts. The dashboard is
+  lazy-loaded (it brings the fetchers and chess.js), and Recharts loads only with the overview's
+  rating chart, so the home page's main bundle is about 71 KB gzipped.
 - Both chess APIs allow browser requests (CORS), so no proxy is needed. The shell on the
   owner's machine can't reach them (Chess.com shows a Cloudflare challenge, and Lichess's game
   export returns 404), so test fetching in the browser instead.
@@ -48,6 +51,10 @@ Cloudflare serves `dist/` as static files, and unknown paths fall back to `index
 - **Lichess evals:** come with games that were already analysed (`evals=true`). Use them before
   running Stockfish.
 - **Chess.com opponent ratings** are after-game too, a few points off. Acceptable.
+- **Opening names:** Lichess gives "Family: Variation, Subvariation"; Chess.com only an ECOUrl
+  slug that drops hyphens and apostrophes and ends in moves ("-3...Bf5", "...5.Nf3"). A list of
+  known families in `analytics/openings.ts` restores the spelling and folds lines Chess.com
+  names on their own (e.g. "Alapin Sicilian Defense") into their family.
 
 ## Product rules
 
@@ -87,11 +94,10 @@ Cloudflare serves `dist/` as static files, and unknown paths fall back to `index
 1. ✅ Fetching, normalising, rapid/blitz split, deployed
 2. ✅ Overview dashboard: rating, peak, 30-day change, results, white vs black, average
    opponent, recent form, score against expected over the last 10/30/100 games
-3. **Opening analytics (next):** repertoire by opening for each colour: games, score with
-   uncertainty, performance rating, common opponent replies, links to games. Add a dashboard
-   navigation bar (Overview · Openings · …) and load the chart code only when the dashboard
-   opens (the main bundle is about 200 KB gzipped, mostly Recharts).
-4. Engine analysis: Stockfish WASM in a Web Worker, progressive analysis (20 games, then 100,
+3. ✅ Opening analytics: repertoire by family and variation for each colour, with games,
+   W/D/L, score with a 95% Wilson interval, score against expected, performance rating,
+   opponent replies and example games; dashboard navigation (Overview · Openings)
+4. **Engine analysis (next):** Stockfish WASM in a Web Worker, progressive analysis (20 games, then 100,
    then all), IndexedDB cache, pause/resume, Lichess evals where they exist
 5. Weakness detection: 10 categories, priority scores, evidence games; fills the skill
    profile card

@@ -60,9 +60,9 @@ export function openingNameFromUrl(url: string | null): string | null {
   if (!url) return null
   const slug = url.split('/openings/')[1]
   if (!slug) return null
-  // Drop the move-sequence tail (e.g. "-3...Bf5" or "-4.Nf3") and turn dashes into spaces.
-  const name = slug.replace(/-\d+\.{1,3}.*$/, '').replace(/-/g, ' ').trim()
-  return name || null
+  // Drop the move-sequence tail (e.g. "-3...Bf5", "-4.Nf3", "...5.Nf3" or "...Qc7") and turn dashes into spaces.
+  const name = slug.replace(/(?:-\d+\.{1,3}|\.{3}).*$/, '').replace(/-/g, ' ').trim()
+  return name && name !== 'Undefined' ? name : null
 }
 
 export function parsePgn(pgn: string): { moves: string[]; clocks: number[] | null } {

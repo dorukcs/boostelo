@@ -1,19 +1,23 @@
-import { useMemo } from 'react'
+import { lazy, Suspense, useMemo, type MouseEvent } from 'react'
 import type { FetchProgress } from '../api'
 import { overview } from '../analytics/overview'
-import { RatingChart } from '../components/RatingChart'
 import { FormCard, ResultsCard } from '../components/Results'
 import { Card, Logo, Segmented, StatTile } from '../components/ui'
 import { pct, PLATFORM_LABEL, shortDate, signed, signedPts } from '../lib/format'
-import { dashboardPath, GAME_COUNTS, navigate, type GameCount } from '../lib/router'
+import { dashboardPath, GAME_COUNTS, navigate, type GameCount, type View } from '../lib/router'
 import { useGames, useProfile } from '../lib/useGames'
 import type { Game, Platform, Profile, TimeClass } from '../types/game'
+import { Openings } from './Openings'
+
+// Recharts is most of the dashboard's code; the overview's chart loads it on its own.
+const RatingChart = lazy(() => import('../components/RatingChart').then((m) => ({ default: m.RatingChart })))
 
 const countLabel = (c: GameCount) => (c === 'all' ? 'All' : String(c))
 
-export function Dashboard({ platform, username, mode, count }: {
+export default function Dashboard({ platform, username, view, mode, count }: {
   platform: Platform
   username: string
+  view: View
   mode: TimeClass | null
   count: GameCount
 }) {
@@ -24,10 +28,13 @@ export function Dashboard({ platform, username, mode, count }: {
     mode ?? (profile ? (profile.modes.blitz.games > profile.modes.rapid.games ? 'blitz' : 'rapid') : null)
   const games = useGames(platform, username, active, count)
 
-  const go = (next: { mode?: TimeClass; count?: GameCount }) =>
-    navigate(dashboardPath(platform, username, { mode: next.mode ?? active, count: next.count ?? count }), {
-      replace: true,
+  const path = (next: { view?: View; mode?: TimeClass; count?: GameCount }) =>
+    dashboardPath(platform, username, {
+      view: next.view ?? view,
+      mode: next.mode ?? active,
+      count: next.count ?? count,
     })
+  const go = (next: { mode?: TimeClass; count?: GameCount }) => navigate(path(next), { replace: true })
 
   return (
     <div className="min-h-screen">
@@ -52,11 +59,28 @@ export function Dashboard({ platform, username, mode, count }: {
               onMode={(m) => go({ mode: m })}
               onCount={(c) => go({ count: c })}
             />
+            <DashboardNav view={view} href={(v) => path({ view: v })} />
             {games.kind === 'loading' && <Loading progress={games.progress} platform={platform} count={count} />}
             {games.kind === 'error' && <ErrorState message={games.message} />}
-            {games.kind === 'ready' && (
-              <Overview games={games.games} complete={games.complete} profile={profile} active={active} />
-            )}
+            {games.kind === 'ready' &&
+              (games.games.length === 0 ? (
+                <Card>
+                  <p className="py-12 text-center text-zinc-400">No {active} games found. Try the other game type.</p>
+                </Card>
+              ) : (
+                <>
+                  <p className="mb-4 text-sm text-zinc-400">
+                    {games.complete
+                      ? `Analysing all ${games.games.length.toLocaleString()} of your ${active} games.`
+                      : `Analysing your last ${games.games.length.toLocaleString()} ${active} games.`}
+                  </p>
+                  {view === 'openings' ? (
+                    <Openings games={games.games} />
+                  ) : (
+                    <Overview games={games.games} profile={profile} active={active} />
+                  )}
+                </>
+              ))}
           </>
         )}
       </main>
@@ -73,9 +97,8 @@ function PlayerHeader({ profile, platform, active, count, onMode, onCount }: {
   onCount: (c: GameCount) => void
 }) {
   return (
-    <div className="mb-6 flex flex-wrap items-end justify-between gap-x-6 gap-y-4">
+    <div className="mb-5 flex flex-wrap items-end justify-between gap-x-6 gap-y-4">
       <div>
-        <p className="text-sm text-zinc-500">Player overview</p>
         <h1 className="mt-1 text-3xl font-bold tracking-tight">{profile.username}</h1>
         <p className="mt-1 text-sm text-zinc-400">{PLATFORM_LABEL[platform]}</p>
       </div>
@@ -104,9 +127,42 @@ function PlayerHeader({ profile, platform, active, count, onMode, onCount }: {
   )
 }
 
-function Overview({ games, complete, profile, active }: {
+const VIEW_LABEL: Record<View, string> = { overview: 'Overview', openings: 'Openings' }
+
+/** The dashboard's pages, as links so each can be opened in a new tab or shared. */
+function DashboardNav({ view, href }: { view: View; href: (v: View) => string }) {
+  const onClick = (e: MouseEvent<HTMLAnchorElement>, v: View) => {
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return
+    e.preventDefault()
+    navigate(href(v))
+    window.scrollTo(0, 0)
+  }
+  return (
+    <nav aria-label="Dashboard" className="mb-6 border-b border-zinc-800">
+      <ul className="-mb-px flex gap-6">
+        {(Object.keys(VIEW_LABEL) as View[]).map((v) => (
+          <li key={v}>
+            <a
+              href={href(v)}
+              onClick={(e) => onClick(e, v)}
+              aria-current={v === view ? 'page' : undefined}
+              className={`block border-b-2 pb-3 text-sm font-medium transition ${
+                v === view
+                  ? 'border-brand text-zinc-100'
+                  : 'border-transparent text-zinc-400 hover:border-zinc-600 hover:text-zinc-100'
+              }`}
+            >
+              {VIEW_LABEL[v]}
+            </a>
+          </li>
+        ))}
+      </ul>
+    </nav>
+  )
+}
+
+function Overview({ games, profile, active }: {
   games: Game[]
-  complete: boolean
   profile: Profile
   active: TimeClass
 }) {
@@ -116,22 +172,8 @@ function Overview({ games, complete, profile, active }: {
   // Chess.com gives an all-time best; otherwise the best is from the games loaded.
   const peak = stats.best !== null ? Math.max(stats.best, o.peakRating ?? 0) : o.peakRating
 
-  if (games.length === 0) {
-    return (
-      <Card>
-        <p className="py-12 text-center text-zinc-400">No {active} games found. Try the other game type.</p>
-      </Card>
-    )
-  }
-
   return (
     <div className="space-y-4">
-      <p className="text-sm text-zinc-400">
-        {complete
-          ? `Analysing all ${games.length.toLocaleString()} of your ${active} games.`
-          : `Analysing your last ${games.length.toLocaleString()} ${active} games.`}
-      </p>
-
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-5">
         <StatTile
           label="Rating"
@@ -154,7 +196,9 @@ function Overview({ games, complete, profile, active }: {
         <StatTile label="Avg opponent" value={o.averageOpponent ?? '–'} sub="Rating at the time" />
       </div>
 
-      <RatingChart series={o.ratingSeries} />
+      <Suspense fallback={<Card title="Rating progression"><div className="h-64" /></Card>}>
+        <RatingChart series={o.ratingSeries} />
+      </Suspense>
 
       <div className="grid gap-4 lg:grid-cols-2">
         <ResultsCard o={o} />
