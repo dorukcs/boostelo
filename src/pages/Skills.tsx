@@ -2,7 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { focusKind, type CategoryId, type CategoryResult, type Evidence, type FocusKind } from '../analytics/weaknesses'
 import { Card } from '../components/ui'
 import { start, useAnalysis } from '../engine/runner'
-import { pct, RESULT_COLOUR, shortDate } from '../lib/format'
+import { pct, possessive, RESULT_COLOUR, shortDate } from '../lib/format'
 import { followLink } from '../lib/router'
 import { SKILL, trainHref } from '../lib/skills'
 import { MIN_PROFILE_GAMES, useSkillProfile, type SkillProfileState } from '../lib/useSkillProfile'
@@ -92,7 +92,8 @@ const FOCUS_HEADING: Record<FocusKind, string> = {
 }
 
 /** The overview's skill profile: what to train first in plain words, then the rest in brief. */
-export function SkillCard({ games, skillsHref, analysisHref, puzzlesHref }: {
+export function SkillCard({ player, games, skillsHref, analysisHref, puzzlesHref }: {
+  player: string
   games: Game[]
   skillsHref: string
   analysisHref: string
@@ -100,14 +101,15 @@ export function SkillCard({ games, skillsHref, analysisHref, puzzlesHref }: {
 }) {
   const state = useSkillProfile(games)
   const { profile } = state
-  if (!profile) return <NotReady state={state} analysisHref={analysisHref} title="Skill profile" />
+  const title = `${possessive(player)} skill profile`
+  if (!profile) return <NotReady state={state} analysisHref={analysisHref} title={title} />
 
   const [top, ...rest] = profile.focus
   const kind = top && focusKind(top)
   const left = state.total - state.analysed
   return (
     <Card
-      title="Skill profile"
+      title={title}
       aside={
         <span className="text-xs text-zinc-500">
           {state.analysed.toLocaleString()} of {gamesLabel(state.total)} analysed by Stockfish
