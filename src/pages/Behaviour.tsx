@@ -186,7 +186,7 @@ export function BehaviourPage({ games, analysisHref }: { games: Game[]; analysis
   const ready = bench.kind === 'ready' ? bench.bench : null
   const own = useMemo(() => behaviour(games, phasesOf, enough ? analysed : null), [games, analysed, enough])
   const b = useMemo(
-    () => (who.higher && ready ? againstStronger(own, ready.levelPool, ready.targetPool) : own),
+    () => (who.higher && ready?.targetPool ? againstStronger(own, ready.levelPool, ready.targetPool) : own),
     [own, who.higher, ready],
   )
   const engineNote = `Needs ${MIN_PROFILE_GAMES} analysed games; ${analysed.length} of ${total} so far.`

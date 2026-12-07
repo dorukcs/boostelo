@@ -9,6 +9,9 @@ import { Segmented } from './ui'
 export function CompareWithToggle({ bench, level = false }: { bench: BenchmarkState; level?: boolean }) {
   const [choice, setChoice] = useCompareWith()
   const fromDatabase = choice === 'higher' || level
+  // At the very top there's no one 200 higher in the data; below the data's floor, no one at all.
+  const noHigher = bench.kind === 'unavailable' || (bench.kind === 'ready' && !bench.bench.targetPool)
+  const atLevel = level && bench.kind !== 'unavailable'
   return (
     <div className="space-y-2">
       <div className="flex flex-wrap items-center gap-2">
@@ -16,22 +19,28 @@ export function CompareWithToggle({ bench, level = false }: { bench: BenchmarkSt
         <Segmented
           label="Compare with"
           size="sm"
-          value={choice}
+          value={noHigher ? 'opponents' : choice}
           onChange={setChoice}
           options={[
-            { id: 'opponents', label: level ? 'Players at your rating' : 'Your opponents' },
-            { id: 'higher', label: `Players rated ${TARGET_GAP} higher` },
+            { id: 'opponents', label: atLevel ? 'Players at your rating' : 'Your opponents' },
+            { id: 'higher', label: `Players rated ${TARGET_GAP} higher`, disabled: noHigher },
           ]}
         />
       </div>
       {fromDatabase && (
         <p className="max-w-3xl text-xs text-zinc-500">
           {bench.kind === 'ready' ? (
-            <DatabaseNote bench={bench.bench} higher={choice === 'higher'} />
+            choice === 'higher' && !bench.bench.targetPool ? (
+              `The Lichess database BoostElo compares with has too few games from players rated ${TARGET_GAP} above you, so ${
+                level ? 'you\'re compared with players at your rating' : 'you\'re compared with your opponents'
+              } instead.`
+            ) : (
+              <DatabaseNote bench={bench.bench} higher={choice === 'higher' && !!bench.bench.targetPool} />
+            )
           ) : bench.kind === 'loading' ? (
             'Loading the comparison…'
           ) : (
-            <>{bench.reason} Until then, the page compares you with your opponents in the same games.</>
+            bench.reason
           )}
         </p>
       )}
