@@ -1,0 +1,234 @@
+import { points } from './overview'
+import {
+  band,
+  BANDS,
+  ERROR_LOSS,
+  LOSING,
+  RULES,
+  targetErrors,
+  WINNING,
+  type AnalysedGame,
+  type CategoryId,
+  type SkillTarget,
+} from './weaknesses'
+
+/**
+ * The road to a target rating: how many rating points each skill is worth on the way there.
+ *
+ * The exchange rate between mistakes and rating comes from the Lichess database itself. In the
+ * player's own positions (the same moves, at the same win% bands), players at the player's level
+ * would make E_level mistakes a game and players at the target E_target. Those `gap` rating points
+ * are worth E_level − E_target mistakes a game, so one mistake a game is worth
+ * gap / (E_level − E_target) rating points at this level.
+ *
+ * A skill's share of the road is then the player's mistakes in it beyond the target players' (in
+ * the same positions), times that rate. The three phases split every move, so they add up to the
+ * total; hanging pieces, missed chances and the clock cut across the phases, so they overlap.
+ * Converting and defending are results, not mistakes, and go through the rating formula: a score
+ * difference of 0.01 a game is about 7 rating points near an even score. They overlap the mistakes
+ * that cause them, so they're shown apart and never added to the total.
+ */
+
+export type RoadId = CategoryId | 'all'
+
+export interface RoadPart {
+  id: RoadId
+  /** Rating points this part is worth on the way to the target; negative means already ahead. */
+  points: number
+  /** 90% range from the uncertainty in the player's own count. */
+  low: number
+  high: number
+  /** Per game: the player's mistakes (or points) and the target players' in the same positions. */
+  mine: number
+  theirs: number
+}
+
+export interface Road {
+  games: number
+  /** Rating points to the target, on the player's own site. */
+  gap: number
+  /** Rating points one mistake a game is worth at this level. */
+  perMistake: number
+  /** Mistakes a game: the player's, and players' at their level and at the target, in the same positions. */
+  mistakes: { mine: number; level: number; target: number }
+  /** Every move. */
+  total: RoadPart
+  /** Opening, middlegame, endgame: they add up to the total. */
+  phases: RoadPart[]
+  /** Kinds of mistake across the phases: these overlap. */
+  kinds: RoadPart[]
+  /** Converting and defending, in rating points from results. */
+  decisive: RoadPart[]
+}
+
+const Z = 1.645
+/** Rating points per point of score a game, near an even score (the Elo curve's slope at 50%). */
+export const RATING_PER_SCORE = 400 / Math.LN10 / 0.25
+/** Below this many mistakes a game between the two levels, the exchange rate is too unsteady. */
+const MIN_STEP = 0.05
+
+interface Count {
+  observed: number
+  mine: { ours: number[]; lichess: number[] }
+}
+
+function count(analysed: AnalysedGame[], id: RoadId): Count {
+  const rule = id === 'all' ? null : RULES.find((r) => r.id === id)!
+  const zeros = () => Array<number>(BANDS.length + 1).fill(0)
+  const mine = { ours: zeros(), lichess: zeros() }
+  let observed = 0
+  for (const { game, facts } of analysed) {
+    for (const f of facts) {
+      if (rule?.situation && !rule.situation(f, game)) continue
+      mine[game.evals ? 'lichess' : 'ours'][band(f.before)]++
+      if (f.loss >= ERROR_LOSS && (!rule?.error || rule.error(f))) observed++
+    }
+  }
+  return { observed, mine }
+}
+
+function movePart(id: RoadId, c: Count, target: SkillTarget, n: number, perMistake: number): RoadPart | null {
+  const theirs = targetErrors(target, id, c.mine)
+  if (theirs === null) return null
+  const spread = Z * Math.sqrt(Math.max(c.observed, 1))
+  const value = (k: number) => ((k - theirs) / n) * perMistake
+  return {
+    id,
+    points: value(c.observed),
+    low: value(c.observed - spread),
+    high: value(c.observed + spread),
+    mine: c.observed / n,
+    theirs: theirs / n,
+  }
+}
+
+function decisivePart(id: 'converting' | 'defending', analysed: AnalysedGame[], target: SkillTarget): RoadPart | null {
+  const theirs = target.outcome(id)
+  if (!theirs) return null
+  const reached = (before: number) => (id === 'converting' ? before >= WINNING : before <= LOSING)
+  let games = 0
+  let scored = 0
+  for (const { game, facts } of analysed) {
+    if (facts.some((f) => reached(f.before))) {
+      games++
+      scored += points(game.outcome)
+    }
+  }
+  if (games < 5) return null
+  const n = analysed.length
+  const share = scored / games
+  const se = Math.sqrt(Math.max(share * (1 - share), 0.01) / games)
+  // Points a game the player would gain scoring like the target players from these positions.
+  const value = (s: number) => ((theirs.share - s) * games * RATING_PER_SCORE) / n
+  return {
+    id,
+    points: value(share),
+    low: value(share + Z * se),
+    high: value(share - Z * se),
+    mine: scored / n,
+    theirs: (theirs.share * games) / n,
+  }
+}
+
+/**
+ * The road from the player's level to `gap` points higher. `level` and `target` are the database's
+ * players at the two ratings (useBenchmark's pools). Null when the two levels are too close in the
+ * data to price a mistake, or the data is missing.
+ */
+export function road(analysed: AnalysedGame[], level: SkillTarget, target: SkillTarget, gap: number): Road | null {
+  const n = analysed.length
+  if (!n || gap <= 0) return null
+  // Every move falls in one phase, so the phases' sums are the whole game: the database's rates for
+  // "all moves" aren't quite the sum of its per-phase rates, so the phases are used throughout.
+  const phaseIds = ['opening', 'middlegame', 'endgame'] as const
+  const counts = phaseIds.map((id) => count(analysed, id))
+  let atLevel = 0
+  let atTarget = 0
+  for (const [i, id] of phaseIds.entries()) {
+    const l = targetErrors(level, id, counts[i].mine)
+    const t = targetErrors(target, id, counts[i].mine)
+    if (l === null || t === null) return null
+    atLevel += l
+    atTarget += t
+  }
+  const step = (atLevel - atTarget) / n
+  if (step < MIN_STEP) return null
+  const perMistake = gap / step
+
+  const keep = (xs: (RoadPart | null)[]) => xs.filter((x): x is RoadPart => x !== null)
+  const phases = keep(phaseIds.map((id, i) => movePart(id, counts[i], target, n, perMistake)))
+  if (phases.length < phaseIds.length) return null
+  const observed = counts.reduce((a, c) => a + c.observed, 0)
+  const points = phases.reduce((a, p) => a + p.points, 0)
+  const spread = ((Z * Math.sqrt(Math.max(observed, 1))) / n) * perMistake
+  const total: RoadPart = {
+    id: 'all',
+    points,
+    low: points - spread,
+    high: points + spread,
+    mine: observed / n,
+    theirs: atTarget / n,
+  }
+  return {
+    games: n,
+    gap,
+    perMistake,
+    mistakes: { mine: observed / n, level: atLevel / n, target: atTarget / n },
+    total,
+    phases,
+    kinds: keep((['hanging', 'missed', 'timeTrouble', 'rushed'] as const).map((id) => movePart(id, count(analysed, id), target, n, perMistake))),
+    decisive: keep([decisivePart('converting', analysed, target), decisivePart('defending', analysed, target)]),
+  }
+}
+
+/* ------------------------------------------------------------------------------------------------
+ * Progress: mistakes over time against both levels
+ * ---------------------------------------------------------------------------------------------- */
+
+export interface ProgressBlock {
+  /** First and last game's end time. */
+  from: number
+  to: number
+  games: number
+  /** Mistakes per 100 moves: the player's, and players' at their level and at the target, in the same positions. */
+  mine: number
+  level: number
+  target: number
+}
+
+/**
+ * The analysed games, oldest first, in blocks of `size` (the newest block takes any remainder of
+ * at least half a block; a smaller remainder joins the block before). Each block's benchmarks are
+ * matched on that block's own positions, so a run of easier games doesn't look like progress.
+ */
+export function progress(analysed: AnalysedGame[], level: SkillTarget, target: SkillTarget, size = 20): ProgressBlock[] {
+  const sorted = [...analysed].sort((a, b) => a.game.endedAt - b.game.endedAt)
+  const chunks: AnalysedGame[][] = []
+  for (let i = 0; i < sorted.length; i += size) chunks.push(sorted.slice(i, i + size))
+  if (chunks.length > 1 && chunks.at(-1)!.length < size / 2) chunks.splice(-2, 2, [...chunks.at(-2)!, ...chunks.at(-1)!])
+  const out: ProgressBlock[] = []
+  for (const chunk of chunks) {
+    const moves = chunk.reduce((a, g) => a + g.facts.length, 0)
+    let observed = 0
+    let atLevel: number | null = 0
+    let atTarget: number | null = 0
+    for (const id of ['opening', 'middlegame', 'endgame'] as const) {
+      const c = count(chunk, id)
+      observed += c.observed
+      const l = targetErrors(level, id, c.mine)
+      const t = targetErrors(target, id, c.mine)
+      atLevel = l === null || atLevel === null ? null : atLevel + l
+      atTarget = t === null || atTarget === null ? null : atTarget + t
+    }
+    if (!moves || atLevel === null || atTarget === null) continue
+    out.push({
+      from: chunk[0].game.endedAt,
+      to: chunk.at(-1)!.game.endedAt,
+      games: chunk.length,
+      mine: (observed / moves) * 100,
+      level: (atLevel / moves) * 100,
+      target: (atTarget / moves) * 100,
+    })
+  }
+  return out
+}

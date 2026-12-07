@@ -449,13 +449,13 @@ function scoreRepertoire(games: Game[]): CategoryResult {
  */
 export interface SkillTarget {
   /** Errors expected at their rates, given the player's moves in each win% band. */
-  expectedErrors: (id: CategoryId, weights: number[]) => number | null
+  expectedErrors: (id: CategoryId | 'all', weights: number[]) => number | null
   outcome: (id: 'converting' | 'defending') => { share: number; games: number } | null
   engineRatio: number
 }
 
 /** Expected errors at the target's rates, on our engine's footing for the games it analysed. */
-function targetErrors(target: SkillTarget, id: CategoryId, mine: { ours: number[]; lichess: number[] }): number | null {
+export function targetErrors(target: SkillTarget, id: CategoryId | 'all', mine: { ours: number[]; lichess: number[] }): number | null {
   const ours = mine.ours.some((w) => w > 0) ? target.expectedErrors(id, mine.ours) : 0
   const lichess = mine.lichess.some((w) => w > 0) ? target.expectedErrors(id, mine.lichess) : 0
   return ours === null || lichess === null ? null : ours * target.engineRatio + lichess
