@@ -351,8 +351,9 @@ export function Skills({ games, analysisHref, openingsHref, puzzlesHref }: {
             beyond what your opponents lose the same way.
           </li>
           <li>
-            "Slightly better" or "slightly worse" means the gap points one way but isn't statistically clear (90%)
-            yet: more games may confirm it or wash it out.
+            "Slightly better" or "slightly worse" means a gap of at least 1.5 mistakes per 100 moves (4 points for
+            converting and defending) that isn't statistically clear (90%) yet: more games may confirm it or wash
+            it out.
           </li>
           <li>
             These are associations in your games, not proven causes: time trouble, for example, can be a symptom

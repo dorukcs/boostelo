@@ -138,7 +138,8 @@ Cloudflare serves `dist/` as static files, and unknown paths fall back to `index
    rating gap). Results are score minus expected; mistakes are compared with the opponents at
    the same win% band. Findings are graded: clear (Benjamini–Hochberg across the page, 20%
    FDR), likely (p < 0.1 alone), slight (p < 0.32 and a big enough effect); the Skills tab
-   adds "slightly better/worse" leans the same way (|z| ≥ 1 and 10% apart). Sessions: next game starts within 30 minutes
+   grades "slightly better/worse" by the gap alone, the same in both directions (≥ 1.5 mistakes per
+   100 moves, ≥ 4 points for converting/defending; `SLIGHT_RATE_GAP`, `SLIGHT_GAP`). Sessions: next game starts within 30 minutes
    (start estimated from both clocks). Clock shares count from each side's first reading, since
    Lichess arena berserk halves the clock. Time by phase reads only the newest 300 games.
 7. ✅ Puzzles tab (opens on "From your games"; training buttons add `source=picked`): "Picked for you" (Lichess puzzle database, CC0, built into public/puzzles by
