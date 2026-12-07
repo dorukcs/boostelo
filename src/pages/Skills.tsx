@@ -276,7 +276,7 @@ export function Skills({ games, analysisHref, openingsHref, puzzlesHref }: {
             ). This page updates as more games finish
           </>
         )}
-        . Every skill is compared with Lichess players at your rating in the same kinds of positions, or with
+        . Every skill is compared with players at your rating in the same kinds of positions, or with
         players rated 200 higher, to see where the next step up is.
       </p>
       <CompareWithToggle bench={state.bench} level />
@@ -359,6 +359,9 @@ export function Skills({ games, analysisHref, openingsHref, puzzlesHref }: {
             yours rather than what's normal at your level. Lichess analysed those games with a deeper search
             that finds more mistakes than ours (about as many at 1000, about 20% more at 2000), so their rates
             are scaled to ours.{' '}
+            {state.bench.kind === 'ready' && state.bench.bench.platform === 'chesscom'
+              ? 'Chess.com ratings are converted to Lichess\'s scale with published comparisons of players on both sites, give or take about 100. '
+              : ''}
             {state.base.database ? '' : 'Until the comparison data is available, the benchmark is your opponents in the same games.'}
           </li>
           <li>
