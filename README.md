@@ -43,6 +43,11 @@ The puzzle files in `public/puzzles` are built from the Lichess puzzle database:
 `lichess_db_puzzle.csv.zst` from [database.lichess.org](https://database.lichess.org/#puzzles)
 into `data/raw/` and run `node scripts/build-puzzles.mjs` (needs `zstd`).
 
+The "players rated 200 higher" comparisons use `public/benchmarks/{rapid,blitz}.json`, built from the
+Lichess open game database by `npm run benchmarks` (needs `curl` and `zstd`). It streams the first 3 GB of one
+month's file, runs the site's own analytics on every rapid and blitz game (and the engine-dependent ones on
+games Lichess had analysed), and keeps sums per 100-point rating band.
+
 ## Layout
 
 ```
@@ -62,5 +67,5 @@ scripts/      Copying the engine, building the puzzle files, the licence notices
 GPL-3.0-or-later (see `LICENSE`). BoostElo ships [Stockfish](https://stockfishchess.org) through
 [stockfish.js](https://github.com/nmrugg/stockfish.js) and
 [chessground](https://github.com/lichess-org/chessground), all GPL-3.0; the pieces by Colin M.L.
-Burnett (GPLv2+), which ship with chessground; and puzzles from the Lichess puzzle database (CC0). Every bundled
+Burnett (GPLv2+), which ship with chessground; and puzzles and rating-band benchmarks from the Lichess open database (CC0). Every bundled
 library's licence is collected into `/licences.txt` at build time.

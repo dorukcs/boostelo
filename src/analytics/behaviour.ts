@@ -4,6 +4,7 @@ import type { MoveFact } from './moves'
 import { expectedScore, points } from './overview'
 import type { Phase } from './positions'
 import { band, BANDS, ERROR_LOSS, type AnalysedGame } from './weaknesses'
+import { meanOf, rateFactor, type Moments, type Pooled } from './benchmarks'
 
 /**
  * Behaviour: how results and mistakes change with the circumstances of a game (the rating gap,
@@ -124,8 +125,10 @@ export interface ScoreGroup {
   expected: number
   /** Score minus expected, percentage points, 95% interval; null below the minimum. */
   vsExpected: Estimate | null
-  /** Against the rest of the games in the comparison. */
+  /** Against the rest of the games in the comparison (or, against stronger players, their score). */
   test: Test | null
+  /** Against stronger players: their score minus expected in the same situation; null without data. */
+  reference?: number | null
 }
 
 function scoreGroup(label: string, games: Game[], rest: Game[]): ScoreGroup {
@@ -181,7 +184,7 @@ function timeUsed(g: Game, side: 0 | 1): { used: number; moves: number } | null 
   return { used: Math.max(0, start + g.timeControl.increment * own.length - own[own.length - 1]), moves: own.length }
 }
 
-const playerSide = (g: Game): 0 | 1 => (g.colour === 'white' ? 0 : 1)
+export const playerSide = (g: Game): 0 | 1 => (g.colour === 'white' ? 0 : 1)
 const opponentSide = (g: Game): 0 | 1 => (g.colour === 'white' ? 1 : 0)
 
 /** About how long the game lasted, in milliseconds: both clocks' use, or a guess without clocks. */
@@ -202,6 +205,23 @@ export interface SessionGame {
   /** Losses in a row just before this game, within the session. */
   lossStreak: number
 }
+
+type SessionPlace = Pick<SessionGame, 'number' | 'lossStreak'> & { previous: Pick<Game, 'outcome'> | null }
+
+/** The place in a session, and the result before (later games of a session only). */
+export const SESSION_GROUPS: { label: string; test: (s: SessionPlace) => boolean }[] = [
+  { label: '1st game', test: (s) => s.number === 1 },
+  { label: '2nd game', test: (s) => s.number === 2 },
+  { label: '3rd game', test: (s) => s.number === 3 },
+  { label: '4th–5th game', test: (s) => s.number === 4 || s.number === 5 },
+  { label: '6th game on', test: (s) => s.number >= 6 },
+]
+export const AFTER_GROUPS: { label: string; test: (s: SessionPlace) => boolean }[] = [
+  { label: 'After a win', test: (s) => s.previous?.outcome === 'win' },
+  { label: 'After a draw', test: (s) => s.previous?.outcome === 'draw' },
+  { label: 'After a loss', test: (s) => s.previous?.outcome === 'loss' },
+  { label: 'After 2+ losses in a row', test: (s) => s.lossStreak >= 2 },
+]
 
 /**
  * Groups games into sessions: a game starting within 30 minutes of the previous one's end
@@ -226,7 +246,7 @@ export function sessions(games: Game[]): SessionGame[] {
 }
 
 /** The player's time per move as a share of a 40-move budget, so time controls can be mixed. */
-function paceOf(g: Game): number | null {
+export function paceOf(g: Game): number | null {
   const t = timeUsed(g, playerSide(g))
   if (!t || t.moves < 10) return null
   const budget = g.timeControl.initial / 40 + g.timeControl.increment
@@ -234,7 +254,7 @@ function paceOf(g: Game): number | null {
 }
 
 /** The lowest the side's clock got, as a share of its starting time. */
-function lowestClock(g: Game, side: 0 | 1): number | null {
+export function lowestClock(g: Game, side: 0 | 1): number | null {
   const start = startClock(g, side)
   if (!g.clocks || start === null) return null
   let low = Infinity
@@ -355,7 +375,7 @@ export interface Behaviour {
   sessionNumber: ScoreGroup[]
   afterResult: ScoreGroup[]
   /** Time per move after a loss against after a win or draw, as a ratio (1 = the same). */
-  paceAfterLoss: { ratio: number; test: Test | null; games: number } | null
+  paceAfterLoss: { ratio: number; test: Test | null; games: number; reference?: number | null } | null
   time: TimeUse
   /** Null until enough games are analysed. */
   clock: ErrorGroup[] | null
@@ -430,22 +450,11 @@ export function behaviour(
   const numberOf = new Map(s.map((x) => [x.game.id, x]))
   const at = (g: Game) => numberOf.get(g.id)!
 
-  const sessionNumber = scoreGroups(games, [
-    { label: '1st game', test: (g) => at(g).number === 1 },
-    { label: '2nd game', test: (g) => at(g).number === 2 },
-    { label: '3rd game', test: (g) => at(g).number === 3 },
-    { label: '4th–5th game', test: (g) => at(g).number === 4 || at(g).number === 5 },
-    { label: '6th game on', test: (g) => at(g).number >= 6 },
-  ])
+  const sessionNumber = scoreGroups(games, SESSION_GROUPS.map(({ label, test }) => ({ label, test: (g: Game) => test(at(g)) })))
 
   // After a result: only later games of a session, compared with the session's other later games.
   const later = games.filter((g) => at(g).previous)
-  const afterResult = scoreGroups(later, [
-    { label: 'After a win', test: (g) => at(g).previous!.outcome === 'win' },
-    { label: 'After a draw', test: (g) => at(g).previous!.outcome === 'draw' },
-    { label: 'After a loss', test: (g) => at(g).previous!.outcome === 'loss' },
-    { label: 'After 2+ losses in a row', test: (g) => at(g).lossStreak >= 2 },
-  ])
+  const afterResult = scoreGroups(later, AFTER_GROUPS.map(({ label, test }) => ({ label, test: (g: Game) => test(at(g)) })))
 
   const paces = later.map((g) => ({ g, pace: paceOf(g) })).filter((x) => x.pace !== null)
   const afterLoss = paces.filter((x) => at(x.g).previous!.outcome === 'loss').map((x) => x.pace!)
@@ -470,6 +479,86 @@ export function behaviour(
     time: timeUse(games, phasesOf),
     clock,
     balance,
+  }
+  adjust(result)
+  return result
+}
+
+/**
+ * The same page against players rated higher (benchmarks.ts): each result group against their
+ * score in the same situation, time trouble and time by phase against theirs, and mistakes against
+ * the opponents' rate scaled down to the stronger band's. Regraded across the page.
+ */
+export function againstStronger(b: Behaviour, level: Pooled, target: Pooled): Behaviour {
+  const t = target.results
+  const vsTheirs = (g: ScoreGroup, m: Moments | undefined): ScoreGroup => {
+    const theirs = meanOf(m)
+    if (!theirs) return { ...g, reference: null, test: null }
+    if (!g.vsExpected || g.games < MIN_GROUP_GAMES) return { ...g, reference: theirs.mean, test: null }
+    const diff = g.vsExpected.value - theirs.mean
+    const se = Math.hypot((g.vsExpected.high - g.vsExpected.value) / 1.96, theirs.se)
+    return { ...g, reference: theirs.mean, test: se > 0 ? test(pValue(diff / se), diff, SMALL_SCORE) : null }
+  }
+  const groups = (gs: ScoreGroup[], rec: Record<string, Moments>) => gs.map((g) => vsTheirs(g, rec[g.label]))
+
+  const le = level.engine
+  const te = target.engine
+  const scaled = (g: ErrorGroup, kind: 'clock' | 'balance'): ErrorGroup => {
+    const moves = kind === 'clock' ? 'clockMoves' : 'balanceMoves'
+    const errors = kind === 'clock' ? 'clockErrors' : 'balanceErrors'
+    const weights = le?.[moves][g.label]
+    const factor =
+      le && te && weights
+        ? rateFactor({ moves: le[moves], errors: le[errors] }, { moves: te[moves], errors: te[errors] }, g.label, weights)
+        : null
+    if (factor === null || g.baseline === null) return { ...g, baseline: null, test: null }
+    const baseline = g.baseline * factor
+    const expected = (baseline / 100) * g.moves
+    const z = expected > 0 ? (g.errors - expected) / Math.sqrt(expected) : 0
+    return { ...g, baseline, test: expected > 0 ? test(pValue(z), ((expected - g.errors) / g.moves) * 100, SMALL_ERRORS) : null }
+  }
+
+  // Time trouble: the player's share of games against theirs.
+  const time = b.time
+  const [n2, k2] = t.lowTime
+  const p2 = n2 ? k2 / n2 : 0
+  const lowTimeTest =
+    time.games >= MIN_GROUP_GAMES && n2 >= 100
+      ? (() => {
+          const se = Math.sqrt((time.lowTime * (1 - time.lowTime)) / time.games + (p2 * (1 - p2)) / n2)
+          return se > 0 ? test(pValue((p2 - time.lowTime) / se), p2 - time.lowTime, SMALL_SHARE) : null
+        })()
+      : null
+  const ps = te?.phaseShare
+  const phaseShare =
+    time.phaseShare && ps && ps[0] >= 100
+      ? {
+          opening: { mine: time.phaseShare.opening.mine, theirs: ps[1] / ps[0] },
+          middlegame: { mine: time.phaseShare.middlegame.mine, theirs: ps[2] / ps[0] },
+          endgame: { mine: time.phaseShare.endgame.mine, theirs: ps[3] / ps[0] },
+        }
+      : null
+
+  // Pace after a loss: their ratio, for the text; not tested against theirs.
+  const pl = meanOf(t.paceAfterLoss)
+  const po = meanOf(t.paceOtherwise)
+  const result: Behaviour = {
+    ...b,
+    ratingGap: groups(b.ratingGap, t.ratingGap),
+    sessionNumber: groups(b.sessionNumber, t.session),
+    afterResult: groups(b.afterResult, t.after),
+    paceAfterLoss: b.paceAfterLoss && { ...b.paceAfterLoss, test: null, reference: pl && po ? pl.mean / po.mean : null },
+    time: {
+      ...time,
+      opponentLowTime: p2,
+      lowTimeTest,
+      withTrouble: vsTheirs(time.withTrouble, t.withTrouble),
+      withoutTrouble: vsTheirs(time.withoutTrouble, t.withoutTrouble),
+      phaseShare,
+      openingTest: null,
+    },
+    clock: b.clock && b.clock.map((g) => scaled(g, 'clock')),
+    balance: b.balance && b.balance.map((g) => scaled(g, 'balance')),
   }
   adjust(result)
   return result

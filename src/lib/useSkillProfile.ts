@@ -1,6 +1,7 @@
 import { useMemo } from 'react'
 import { replay, type Phase } from '../analytics/positions'
-import { analyseGame, skillProfile, type AnalysedGame, type SkillProfile } from '../analytics/weaknesses'
+import { analyseGame, skillProfile, withHigherFocus, type AnalysedGame, type SkillProfile } from '../analytics/weaknesses'
+import { skillTarget, useBenchmark, type BenchmarkState } from './useBenchmark'
 import { useAnalysis } from '../engine/runner'
 import type { Game } from '../types/game'
 
@@ -51,7 +52,11 @@ export function useAnalysedGames(games: Game[]): AnalysedGames {
 }
 
 export interface SkillProfileState {
+  /** Against the opponents; its training focus also counts the gaps to stronger players. */
   profile: SkillProfile | null
+  /** The same skills against players rated about 200 higher, when that comparison is available. */
+  higher: SkillProfile | null
+  bench: BenchmarkState
   analysed: number
   total: number
 }
@@ -59,9 +64,16 @@ export interface SkillProfileState {
 /** The skill profile of the selected games, updated as the engine finishes each one. */
 export function useSkillProfile(games: Game[]): SkillProfileState {
   const { analysed, total } = useAnalysedGames(games)
-  const profile = useMemo(
+  const bench = useBenchmark(games, analysed)
+  const ready = bench.kind === 'ready' ? bench.bench : null
+  const base = useMemo(
     () => (analysed.length < MIN_PROFILE_GAMES ? null : skillProfile(analysed, games)),
     [analysed, games],
   )
-  return { profile, analysed: analysed.length, total }
+  const higher = useMemo(() => {
+    const target = ready && skillTarget(ready)
+    return base && target ? skillProfile(analysed, games, target) : null
+  }, [base, ready, analysed, games])
+  const profile = useMemo(() => (base && higher ? withHigherFocus(base, higher) : base), [base, higher])
+  return { profile, higher, bench, analysed: analysed.length, total }
 }
