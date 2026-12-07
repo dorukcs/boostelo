@@ -24,7 +24,7 @@ export function Home() {
         <br />
         <span className="text-brand">Improve your rating.</span>
       </h1>
-      <p className="mt-4 text-zinc-400">Find your weaknesses from your own rapid and blitz games.</p>
+      <p className="mt-4 text-zinc-400">Free chess coaching from your own Chess.com and Lichess games: find your weaknesses in rapid and blitz.</p>
 
       <form onSubmit={onSubmit} className="mt-10 space-y-3">
         <Segmented
