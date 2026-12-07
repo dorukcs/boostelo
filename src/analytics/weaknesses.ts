@@ -123,6 +123,8 @@ export interface CategoryResult {
   clear: boolean
   /** For a neutral verdict: a slight lean either way, or null. */
   lean: 'better' | 'worse' | null
+  /** Set when this result compares with players rated higher instead of the opponents. */
+  against?: 'higher'
   /** The player's errors of this kind, and the games they happened in. */
   errors: number
   gamesWithErrors: number
@@ -159,9 +161,10 @@ export interface SkillProfile {
   focus: CategoryResult[]
 }
 
-/** How a training focus stands against the opponents. */
-export type FocusKind = 'weakness' | 'likely' | 'lean' | 'relative'
+/** How a training focus stands: against the opponents, or behind players rated higher. */
+export type FocusKind = 'weakness' | 'likely' | 'lean' | 'higher' | 'relative'
 export function focusKind(c: CategoryResult): FocusKind {
+  if (c.against === 'higher') return 'higher'
   if (c.verdict === 'weakness') return c.clear ? 'weakness' : 'likely'
   if (c.lean === 'worse') return 'lean'
   return 'relative'
@@ -218,7 +221,7 @@ export function band(before: number): number {
   return i === -1 ? BANDS.length : i
 }
 
-function scoreRule(rule: Rule, analysed: AnalysedGame[]): CategoryResult {
+function scoreRule(rule: Rule, analysed: AnalysedGame[], target?: SkillTarget): CategoryResult {
   const n = analysed.length
   const inSituation = (f: MoveFact, g: Game) => (rule.situation ? rule.situation(f, g) : true)
   const isRuleError = (f: MoveFact) => isError(f) && (rule.error ? rule.error(f) : true)
@@ -250,11 +253,19 @@ function scoreRule(rule: Rule, analysed: AnalysedGame[]): CategoryResult {
   const oppTotal = oppMoves.reduce((a, b) => a + b, 0)
   const oppRate = oppTotal ? oppErrors.reduce((a, b) => a + b, 0) / oppTotal : null
   const observed = errors.length
+  // Against stronger players: the opponents' rate scaled by how much less often they err.
+  let factor: number | null = 1
+  if (target) {
+    const weights = Array<number>(BANDS.length + 1).fill(0)
+    for (const f of mine) weights[band(f.before)]++
+    factor = target.rateFactor(rule.id, weights)
+  }
   // Errors the player would have made erring as often as the opponents at the same balance.
   const expected =
-    oppRate === null
+    oppRate === null || factor === null
       ? null
-      : mine.reduce((sum, f) => {
+      : factor *
+        mine.reduce((sum, f) => {
           const b = band(f.before)
           return sum + (oppMoves[b] ? oppErrors[b] / oppMoves[b] : oppRate)
         }, 0)
@@ -316,7 +327,7 @@ const pointsFor = (outcome: Game['outcome']) => (outcome === 'win' ? 1 : outcome
  * the player's average score against the opponents' in the same situation, with a two-sample
  * z-test (draws make the variance slightly smaller, so the test is a little conservative).
  */
-function scoreOutcome(id: 'converting' | 'defending', analysed: AnalysedGame[]): CategoryResult {
+function scoreOutcome(id: 'converting' | 'defending', analysed: AnalysedGame[], target?: SkillTarget): CategoryResult {
   const reached = (f: MoveFact) => (id === 'converting' ? f.before >= WINNING : f.before <= LOSING)
   const n = analysed.length
   let games = 0
@@ -341,8 +352,13 @@ function scoreOutcome(id: 'converting' | 'defending', analysed: AnalysedGame[]):
     }
   }
 
+  // Against stronger players: the opponents' share moved by the gap between the rating bands.
+  const shift = target ? target.pointsShift(id) : 0
+  if (shift !== null && shift !== 0 && oppGames) {
+    oppPoints = Math.min(oppGames, Math.max(0, oppPoints + shift * oppGames))
+  }
   const outcome = { games, points, opponentGames: oppGames, opponentPoints: oppPoints }
-  if (games < MIN_OUTCOME_GAMES || oppGames < MIN_OUTCOME_GAMES) {
+  if (games < MIN_OUTCOME_GAMES || oppGames < MIN_OUTCOME_GAMES || shift === null) {
     return outcomeResult(id, 'not-enough-data', false, 0, outcome, shortfalls)
   }
   const p1 = points / games
@@ -427,12 +443,25 @@ function scoreRepertoire(games: Game[]): CategoryResult {
   }
 }
 
-/** The player's skill profile from their analysed games; `all` is the whole selection. */
-export function skillProfile(analysed: AnalysedGame[], all: Game[]): SkillProfile {
+/**
+ * Compare with stronger players instead of the opponents (benchmarks.ts): how many times their
+ * mistake rate is the opponents' level's, given the player's moves by win% band, and how much
+ * their share of points from won or lost positions differs. Null where the data is too thin.
+ */
+export interface SkillTarget {
+  rateFactor: (id: CategoryId, weights: number[]) => number | null
+  pointsShift: (id: 'converting' | 'defending') => number | null
+}
+
+/**
+ * The player's skill profile from their analysed games; `all` is the whole selection. With a
+ * target, each skill is compared with players rated higher rather than with the opponents.
+ */
+export function skillProfile(analysed: AnalysedGame[], all: Game[], target?: SkillTarget): SkillProfile {
   const categories = [
-    ...RULES.map((r) => scoreRule(r, analysed)),
-    scoreOutcome('converting', analysed),
-    scoreOutcome('defending', analysed),
+    ...RULES.map((r) => scoreRule(r, analysed, target)),
+    scoreOutcome('converting', analysed, target),
+    scoreOutcome('defending', analysed, target),
     scoreRepertoire(all),
   ]
   const weaknesses = categories
@@ -464,6 +493,28 @@ function trainingFocus(categories: CategoryResult[], weaknesses: CategoryResult[
     .filter((c) => !weaknesses.includes(c) && !leaning.includes(c) && relativeRate(c) !== null && c.verdict !== 'not-enough-data')
     .sort(byRelative)
   return [...weaknesses, ...leaning, ...relative].slice(0, FOCUS_SIZE)
+}
+
+/**
+ * The training focus once stronger players are known: clear weaknesses against the opponents,
+ * then the skill where the player falls furthest behind players rated about 200 higher (the next
+ * step up), then slight leans against the opponents, other gaps to stronger players, and the
+ * thinnest margins over the opponents.
+ */
+export function withHigherFocus(base: SkillProfile, higher: SkillProfile): SkillProfile {
+  const own = base.focus.filter((c) => focusKind(c) !== 'relative')
+  const taken = new Set(own.map((c) => c.id))
+  const behind = higher.categories
+    .filter((c) => !taken.has(c.id) && c.id !== 'repertoire' && (c.verdict === 'weakness' || c.lean === 'worse'))
+    .sort((a, b) => b.excessPerGame - a.excessPerGame || (relativeRate(b) ?? 0) - (relativeRate(a) ?? 0))
+    .map((c): CategoryResult => ({ ...c, against: 'higher' }))
+  behind.forEach((c) => taken.add(c.id))
+  const rest = base.focus.filter((c) => !taken.has(c.id))
+  // Clear weaknesses first; then the biggest gap to stronger players keeps a place ahead of the
+  // slight leans, so the next step up always shapes training unless three weaknesses fill it.
+  const clear = own.filter((c) => focusKind(c) === 'weakness')
+  const leans = own.filter((c) => focusKind(c) !== 'weakness')
+  return { ...base, focus: [...clear, ...behind.slice(0, 1), ...leans, ...behind.slice(1), ...rest].slice(0, FOCUS_SIZE) }
 }
 
 /** How far better than the benchmark, as a share of it. */

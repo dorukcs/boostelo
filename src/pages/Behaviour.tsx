@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import type { Estimate } from '../analytics/accuracy'
 import {
+  againstStronger,
   behaviour,
   LOW_TIME,
   SESSION_GAP,
@@ -11,7 +12,9 @@ import {
   type Test,
 } from '../analytics/behaviour'
 import type { Phase } from '../analytics/positions'
+import { CompareWithToggle } from '../components/CompareWith'
 import { Card, ExpandIcon, VerdictChip } from '../components/ui'
+import { OPPONENTS, useBenchmark, useWho, type Who } from '../lib/useBenchmark'
 import { start, useAnalysis } from '../engine/runner'
 import { pct, RESULT_COLOUR } from '../lib/format'
 import { followLink } from '../lib/router'
@@ -35,7 +38,10 @@ const GREY = '#71717a'
 
 const gamesLabel = (n: number) => `${n.toLocaleString()} ${n === 1 ? 'game' : 'games'}`
 const capitalise = (s: string) => s[0].toUpperCase() + s.slice(1)
-const ptsAway = (v: number) => `${Math.abs(v).toFixed(0)} points ${v < 0 ? 'below' : 'above'} expectation`
+const ptsAway = (v: number) => {
+  const n = Math.round(Math.abs(v))
+  return n === 0 ? 'right at expectation' : `${n} point${n === 1 ? '' : 's'} ${v < 0 ? 'below' : 'above'} expectation`
+}
 
 /* ------------------------------------------------------------------------------------------------
  * Answers
@@ -64,18 +70,21 @@ interface Finding {
   test: Test
 }
 
-const scoreFinding = (g: ScoreGroup): Finding | null =>
+const scoreFinding = (g: ScoreGroup, who: Who = OPPONENTS): Finding | null =>
   g.test && g.vsExpected
     ? {
-        text: `${capitalise(PHRASE[g.label] ?? g.label)}, you score ${ptsAway(g.vsExpected.value)} (${gamesLabel(g.games)}).`,
+        text:
+          who.higher && g.reference != null
+            ? `${capitalise(PHRASE[g.label] ?? g.label)}, you score ${ptsAway(g.vsExpected.value)}; ${who.them}, ${ptsAway(g.reference)} (${gamesLabel(g.games)}).`
+            : `${capitalise(PHRASE[g.label] ?? g.label)}, you score ${ptsAway(g.vsExpected.value)} (${gamesLabel(g.games)}).`,
         test: g.test,
       }
     : null
 
-const errorFinding = (g: ErrorGroup, where: string): Finding | null =>
+const errorFinding = (g: ErrorGroup, where: string, who: Who = OPPONENTS): Finding | null =>
   g.test && g.rate !== null && g.baseline !== null
     ? {
-        text: `${g.test.effect < 0 ? 'More' : 'Fewer'} mistakes than your opponents ${where}: ${g.rate.toFixed(1)}% of moves against ${g.baseline.toFixed(1)}%.`,
+        text: `${g.test.effect < 0 ? 'More' : 'Fewer'} mistakes than ${who.them} ${where}: ${g.rate.toFixed(1)}% of moves against ${g.baseline.toFixed(1)}%.`,
         test: g.test,
       }
     : null
@@ -123,30 +132,33 @@ const BALANCE_WHERE: Record<string, string> = {
   Winning: 'in winning positions',
 }
 
-function clockFindings(b: BehaviourData): (Finding | null)[] {
+function clockFindings(b: BehaviourData, who: Who): (Finding | null)[] {
   const t = b.time
   const findings: (Finding | null)[] = []
   if (t.lowTimeTest)
     findings.push({
-      text: `You get into time trouble ${t.lowTimeTest.effect > 0 ? 'less' : 'more'} often than your opponents: in ${pct(t.lowTime)} of games against ${pct(t.opponentLowTime)}.`,
+      text: `You get into time trouble ${t.lowTimeTest.effect > 0 ? 'less' : 'more'} often than ${who.them}: in ${pct(t.lowTime)} of games against ${pct(t.opponentLowTime)}.`,
       test: t.lowTimeTest,
     })
   if (t.withTrouble.test && t.withTrouble.vsExpected)
     findings.push({
-      text: `In games where you get into time trouble you score ${ptsAway(t.withTrouble.vsExpected.value)} (${gamesLabel(t.withTrouble.games)}).`,
+      text:
+        who.higher && t.withTrouble.reference != null
+          ? `In games where you get into time trouble you score ${ptsAway(t.withTrouble.vsExpected.value)}; ${who.them}, ${ptsAway(t.withTrouble.reference)} (${gamesLabel(t.withTrouble.games)}).`
+          : `In games where you get into time trouble you score ${ptsAway(t.withTrouble.vsExpected.value)} (${gamesLabel(t.withTrouble.games)}).`,
       test: t.withTrouble.test,
     })
   if (t.openingTest && t.phaseShare)
     findings.push({
-      text: `You spend ${pct(t.phaseShare.opening.mine)} of your time in the opening; your opponents, ${pct(t.phaseShare.opening.theirs)}.`,
+      text: `You spend ${pct(t.phaseShare.opening.mine)} of your time in the opening; ${who.them}, ${pct(t.phaseShare.opening.theirs)}.`,
       test: t.openingTest,
     })
-  for (const g of b.clock ?? []) findings.push(errorFinding(g, CLOCK_WHERE[g.label]))
+  for (const g of b.clock ?? []) findings.push(errorFinding(g, CLOCK_WHERE[g.label], who))
   return findings
 }
 
-function resultFindings(b: BehaviourData): (Finding | null)[] {
-  const findings = b.afterResult.map(scoreFinding)
+function resultFindings(b: BehaviourData, who: Who): (Finding | null)[] {
+  const findings = b.afterResult.map((g) => scoreFinding(g, who))
   const p = b.paceAfterLoss
   // Playing faster after a loss is the usual sign of tilt; playing slower isn't a problem.
   if (p?.test && p.ratio < 1)
@@ -169,18 +181,25 @@ export function BehaviourPage({ games, analysisHref }: { games: Game[]; analysis
   }, [a.status])
   const { analysed, total } = useAnalysedGames(games)
   const enough = analysed.length >= MIN_PROFILE_GAMES
-  const b = useMemo(() => behaviour(games, phasesOf, enough ? analysed : null), [games, analysed, enough])
+  const bench = useBenchmark(games, analysed)
+  const who = useWho(bench)
+  const ready = bench.kind === 'ready' ? bench.bench : null
+  const own = useMemo(() => behaviour(games, phasesOf, enough ? analysed : null), [games, analysed, enough])
+  const b = useMemo(
+    () => (who.higher && ready ? againstStronger(own, ready.levelPool, ready.targetPool) : own),
+    [own, who.higher, ready],
+  )
   const engineNote = `Needs ${MIN_PROFILE_GAMES} analysed games; ${analysed.length} of ${total} so far.`
 
   const questions: { title: string; answer: Answer; body: ReactNode }[] = [
     {
       title: 'Do you play worse late in a session?',
       answer: enoughGroups(b.sessionNumber)
-        ? answer(b.sessionNumber.map(scoreFinding), 'Your results hold up through a session.')
+        ? answer(b.sessionNumber.map((g) => scoreFinding(g, who)), 'Your results hold up through a session.')
         : { text: 'Not enough games yet.', tone: 'neutral', level: null, more: [] },
       body: (
         <>
-          <ScoreRows groups={b.sessionNumber} />
+          <ScoreRows groups={b.sessionNumber} who={who} />
           <Note>
             A session is a run of games, each starting within {SESSION_GAP / 60000} minutes of the previous one ending.
             Only {games[0]?.timeClass ?? 'these'} games are counted, so games of other types in between aren't seen.
@@ -191,15 +210,18 @@ export function BehaviourPage({ games, analysisHref }: { games: Game[]; analysis
     {
       title: 'Does a result affect your next game?',
       answer: enoughGroups(b.afterResult)
-        ? answer(resultFindings(b), 'Your next game goes about the same whatever happened before.')
+        ? answer(resultFindings(b, who), 'Your next game goes about the same whatever happened before.')
         : { text: 'Not enough games played back to back yet.', tone: 'neutral', level: null, more: [] },
       body: (
         <>
-          <ScoreRows groups={b.afterResult} />
+          <ScoreRows groups={b.afterResult} who={who} />
           {b.paceAfterLoss && (
             <p className="mt-3 text-sm text-zinc-300">
               Your time per move after a loss is {Math.abs((b.paceAfterLoss.ratio - 1) * 100).toFixed(0)}%{' '}
-              {b.paceAfterLoss.ratio < 1 ? 'less' : 'more'} than after a win or draw.{' '}
+              {b.paceAfterLoss.ratio < 1 ? 'less' : 'more'} than after a win or draw
+              {who.higher && b.paceAfterLoss.reference != null
+                ? `; for ${who.them}, ${Math.abs((b.paceAfterLoss.reference - 1) * 100).toFixed(0)}% ${b.paceAfterLoss.reference < 1 ? 'less' : 'more'}.`
+                : '.'}{' '}
               <span className="text-zinc-500">Playing faster after a loss is a common sign of tilt.</span>
             </p>
           )}
@@ -211,23 +233,23 @@ export function BehaviourPage({ games, analysisHref }: { games: Game[]; analysis
       title: 'How do you handle the clock?',
       answer: b.time.games >= 10
         ? answer(
-            clockFindings(b),
-            `Time trouble in ${pct(b.time.lowTime)} of your games, ${pct(b.time.opponentLowTime)} of your opponents'.`,
+            clockFindings(b, who),
+            `Time trouble in ${pct(b.time.lowTime)} of your games, ${pct(b.time.opponentLowTime)} of ${who.higher ? `the games of ${who.them}` : "your opponents'"}.`,
           )
         : { text: 'These games have no clock times.', tone: 'neutral', level: null, more: [] },
-      body: <ClockBody b={b} engineNote={enough ? null : engineNote} />,
+      body: <ClockBody b={b} who={who} engineNote={enough ? null : engineNote} />,
     },
     {
       title: 'How do you play when ahead or behind?',
       answer: b.balance
         ? answer(
-            b.balance.map((g) => errorFinding(g, BALANCE_WHERE[g.label])),
-            'You make about as many mistakes as your opponents, whatever the position.',
+            b.balance.map((g) => errorFinding(g, BALANCE_WHERE[g.label], who)),
+            `You make about as many mistakes as ${who.them}, whatever the position.`,
           )
         : { text: engineNote, tone: 'neutral', level: null, more: [] },
       body: b.balance ? (
         <>
-          <ErrorRows groups={b.balance} />
+          <ErrorRows groups={b.balance} who={who} />
           <Note>
             Positions by your winning chances before the move: lost under 15%, worse 15–40%, equal 40–60%, better
             60–85%, winning over 85%. In lost and won positions few moves change the result much, so mistakes there
@@ -241,11 +263,11 @@ export function BehaviourPage({ games, analysisHref }: { games: Game[]; analysis
     {
       title: 'How do you do against stronger and weaker opponents?',
       answer: enoughGroups(b.ratingGap)
-        ? answer(b.ratingGap.map(scoreFinding), 'You score about as the rating gap predicts at every gap.')
+        ? answer(b.ratingGap.map((g) => scoreFinding(g, who)), 'You score about as the rating gap predicts at every gap.')
         : { text: 'Not enough games yet.', tone: 'neutral', level: null, more: [] },
       body: (
         <>
-          <ScoreRows groups={b.ratingGap} />
+          <ScoreRows groups={b.ratingGap} who={who} />
           <Note>
             Expected scores come from the rating gap with each opponent, so beating weaker players is already
             allowed for.
@@ -257,6 +279,7 @@ export function BehaviourPage({ games, analysisHref }: { games: Game[]; analysis
 
   return (
     <div className="space-y-4">
+      <CompareWithToggle bench={bench} />
       <Card>
         <ul className="divide-y divide-zinc-800/70">
           {questions.map((q) => (
@@ -281,6 +304,11 @@ export function BehaviourPage({ games, analysisHref }: { games: Game[]; analysis
             <span className="text-zinc-200">Slightly better</span> or{' '}
             <span className="text-zinc-200">slightly worse</span>: points one way, but more games may confirm it or
             wash it out. Faded marks in the charts are slight; grey means no clear difference.
+          </li>
+          <li>
+            With <span className="text-zinc-200">players rated 200 higher</span>, each result is set against how
+            stronger players score in the same situation (their score minus expected, from the Lichess open
+            database), and mistakes against your opponents' rate scaled to how much less often stronger players err.
           </li>
           <li>
             These are associations, not causes. Scoring worse late in a session could be tiredness, or playing on to
@@ -358,7 +386,7 @@ function markColour(t: Test | null): string {
  * ---------------------------------------------------------------------------------------------- */
 
 /** Score against expectation for each group: a dot with its 95% range, centred on zero. */
-function ScoreRows({ groups }: { groups: ScoreGroup[] }) {
+function ScoreRows({ groups, who }: { groups: ScoreGroup[]; who: Who }) {
   return (
     <div className="max-w-2xl">
       <div className="mb-1 flex justify-between text-xs text-zinc-500 sm:hidden">
@@ -383,26 +411,38 @@ function ScoreRows({ groups }: { groups: ScoreGroup[] }) {
           </span>
           <span className="order-last col-span-2 sm:order-none sm:col-span-1">
             {g.vsExpected ? (
-              <DiffPlot est={g.vsExpected} range={40} colour={markColour(g.test)} />
+              <DiffPlot est={g.vsExpected} range={40} colour={markColour(g.test)} reference={who.higher ? g.reference : null} />
             ) : (
               <span className="text-xs text-zinc-500">Too few games</span>
             )}
           </span>
           <span className="text-right text-xs tabular-nums text-zinc-400">
             {g.vsExpected ? `${g.vsExpected.value >= 0 ? '+' : '−'}${Math.abs(g.vsExpected.value).toFixed(1)} pts` : '–'}
+            {who.higher && g.reference != null && (
+              <span className="block text-[11px] text-zinc-500">
+                {who.label}: {g.reference >= 0 ? '+' : '−'}
+                {Math.abs(g.reference).toFixed(1)}
+              </span>
+            )}
           </span>
         </div>
       ))}
+      {who.higher && (
+        <Note>The light tick on each line marks {who.them}: their score against expectation in the same situation.</Note>
+      )}
     </div>
   )
 }
 
-function DiffPlot({ est, range, colour }: { est: Estimate; range: number; colour: string }) {
+function DiffPlot({ est, range, colour, reference }: { est: Estimate; range: number; colour: string; reference?: number | null }) {
   const x = (v: number) => `${((Math.max(-range, Math.min(range, v)) + range) / (2 * range)) * 100}%`
   return (
     <div className="relative h-4" aria-hidden>
       <div className="absolute inset-x-0 top-1/2 h-px bg-zinc-800" />
       <div className="absolute inset-y-0 left-1/2 w-px bg-zinc-600" />
+      {reference != null && (
+        <div className="absolute -inset-y-0.5 w-0.5 -translate-x-1/2 rounded-full bg-zinc-300" style={{ left: x(reference) }} />
+      )}
       <div
         className="absolute top-1/2 h-0.5 -translate-y-1/2 rounded-full"
         style={{ left: x(est.low), right: `calc(100% - ${x(est.high)})`, background: colour, opacity: 0.7 }}
@@ -416,7 +456,7 @@ function DiffPlot({ est, range, colour }: { est: Estimate; range: number; colour
 }
 
 /** The player's mistake rate against the opponents' at the same balance, as two bars per group. */
-function ErrorRows({ groups }: { groups: ErrorGroup[] }) {
+function ErrorRows({ groups, who }: { groups: ErrorGroup[]; who: Who }) {
   const max = Math.max(5, ...groups.flatMap((g) => [g.rate ?? 0, g.baseline ?? 0]))
   return (
     <div className="max-w-2xl space-y-3">
@@ -430,7 +470,7 @@ function ErrorRows({ groups }: { groups: ErrorGroup[] }) {
           ) : (
             <div className="space-y-1">
               <Bar label="You" value={g.rate} max={max} colour={markColour(g.test)} />
-              <Bar label="Opponents" value={g.baseline} max={max} colour="#3f3f46" />
+              <Bar label={who.label} value={g.baseline} max={max} colour="#3f3f46" />
             </div>
           )}
         </div>
@@ -456,7 +496,7 @@ const PHASES: Phase[] = ['opening', 'middlegame', 'endgame']
 const PHASE_LABEL: Record<Phase, string> = { opening: 'Opening', middlegame: 'Middlegame', endgame: 'Endgame' }
 const PHASE_COLOUR: Record<Phase, string> = { opening: '#6b8ac9', middlegame: '#52525b', endgame: '#a1a1aa' }
 
-function ClockBody({ b, engineNote }: { b: BehaviourData; engineNote: string | null }) {
+function ClockBody({ b, who: w, engineNote }: { b: BehaviourData; who: Who; engineNote: string | null }) {
   const t = b.time
   if (t.games < 10) return <p className="text-sm text-zinc-400">These games have no clock times.</p>
   return (
@@ -467,7 +507,7 @@ function ClockBody({ b, engineNote }: { b: BehaviourData; engineNote: string | n
         </h3>
         <div className="max-w-md space-y-1">
           <Bar label="You" value={t.lowTime * 100} max={100} colour={markColour(t.lowTimeTest)} text={pct(t.lowTime)} />
-          <Bar label="Opponents" value={t.opponentLowTime * 100} max={100} colour="#3f3f46" text={pct(t.opponentLowTime)} />
+          <Bar label={w.label} value={t.opponentLowTime * 100} max={100} colour="#3f3f46" text={pct(t.opponentLowTime)} />
         </div>
         <p className="mt-2 text-sm text-zinc-300">
           {t.withTrouble.vsExpected
@@ -483,7 +523,7 @@ function ClockBody({ b, engineNote }: { b: BehaviourData; engineNote: string | n
           <div className="max-w-md space-y-1.5">
             {(['mine', 'theirs'] as const).map((who) => (
               <div key={who} className="flex items-center gap-2 text-xs">
-                <span className="w-16 shrink-0 text-zinc-500">{who === 'mine' ? 'You' : 'Opponents'}</span>
+                <span className="w-16 shrink-0 text-zinc-500">{who === 'mine' ? 'You' : w.label}</span>
                 <div className="flex h-2.5 flex-1 gap-0.5 overflow-hidden rounded-full">
                   {PHASES.map((p) => (
                     <div
@@ -513,7 +553,7 @@ function ClockBody({ b, engineNote }: { b: BehaviourData; engineNote: string | n
 
       <section>
         <h3 className="mb-2 text-xs font-medium uppercase tracking-wide text-zinc-500">Mistakes by time left</h3>
-        {b.clock ? <ErrorRows groups={b.clock} /> : <p className="text-sm text-zinc-400">{engineNote}</p>}
+        {b.clock ? <ErrorRows groups={b.clock} who={w} /> : <p className="text-sm text-zinc-400">{engineNote}</p>}
       </section>
     </div>
   )

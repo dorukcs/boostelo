@@ -12,7 +12,8 @@
     "lint": "oxlint",
     "preview": "vite preview",
     "test": "vitest run",
-    "deploy": "npm run build && wrangler deploy"
+    "deploy": "npm run build && wrangler deploy",
+    "benchmarks": "esbuild scripts/build-benchmarks.ts --bundle --platform=node --format=esm --outfile=node_modules/.cache/boostelo/build-benchmarks.mjs --log-level=warning && node --max-old-space-size=6144 node_modules/.cache/boostelo/build-benchmarks.mjs"
   },
   "dependencies": {
     "@lichess-org/chessground": "^10.5.0",

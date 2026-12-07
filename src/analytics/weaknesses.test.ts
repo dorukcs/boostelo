@@ -2,7 +2,7 @@ import { Chess } from 'chess.js'
 import { describe, expect, it } from 'vitest'
 import type { Eval, Game } from '../types/game'
 import { hasPieceEnPrise, moveFacts, moveLabel, moveUrl, uciToSan, type MoveFact } from './moves'
-import { focusKind, skillProfile, type AnalysedGame } from './weaknesses'
+import { focusKind, skillProfile, withHigherFocus, type AnalysedGame } from './weaknesses'
 
 let n = 0
 function game(opts: Partial<Game> = {}): Game {
@@ -117,6 +117,34 @@ describe('skillProfile', () => {
     }))
   }
   const category = (p: ReturnType<typeof skillProfile>, id: string) => p.categories.find((c) => c.id === id)!
+
+  it('compares with stronger players by scaling the opponents\' rate', () => {
+    // The same errors as the opponents: level with them, but behind players who err half as often.
+    const g = games((i) => (i < 6 ? [error({ phase: 'endgame', ply: 30 + i })] : []), (i) => (i < 6 ? [error({ phase: 'endgame' })] : []))
+    const same = category(skillProfile(g, []), 'middlegame')
+    const target = { rateFactor: () => 0.5, pointsShift: () => 0.1 }
+    const higher = skillProfile(g, [], target)
+    expect(category(higher, 'middlegame').baseline).toBeCloseTo(same.baseline! / 2)
+    expect(category(higher, 'middlegame').verdict).not.toBe('strength')
+    // No data for the stronger band: not enough data rather than a guess.
+    const none = skillProfile(g, [], { rateFactor: () => null, pointsShift: () => null })
+    expect(category(none, 'middlegame').verdict).toBe('not-enough-data')
+    expect(category(none, 'converting').verdict).toBe('not-enough-data')
+  })
+
+  it('adds the gaps to stronger players to the training focus, after weaknesses', () => {
+    // Hanging pieces: a weakness against the opponents. Middlegame: level with them, behind stronger players.
+    const g = games(
+      (i) => (i < 6 ? [error({ leavesPieceEnPrise: true, phase: 'endgame', ply: 30 + i }), error({ ply: 40 + i })] : []),
+      (i) => (i < 6 ? [error({ ply: 41 + i }), ...(i === 0 ? [error({ leavesPieceEnPrise: true, phase: 'endgame' })] : [])] : []),
+    )
+    const base = skillProfile(g, [])
+    const higher = skillProfile(g, [], { rateFactor: () => 0.2, pointsShift: () => 0 })
+    const focus = withHigherFocus(base, higher).focus
+    expect(focus[0].id).toBe('hanging')
+    expect(focusKind(focus[0])).toBe('weakness')
+    expect(focus.find((c) => focusKind(c) === 'higher')?.id).toBe('middlegame')
+  })
 
   it('ranks hanging pieces as a weakness when the player hangs more than their opponents', () => {
     const p = skillProfile(

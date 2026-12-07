@@ -7,6 +7,8 @@ import { pct, possessive, RESULT_COLOUR, shortDate } from '../lib/format'
 import { followLink } from '../lib/router'
 import { pickedHref, SKILL, trainHref } from '../lib/skills'
 import { MIN_PROFILE_GAMES, useSkillProfile, type SkillProfileState } from '../lib/useSkillProfile'
+import { higherWho, OPPONENTS, useWho, type Who } from '../lib/useBenchmark'
+import { CompareWithToggle } from '../components/CompareWith'
 import type { Game } from '../types/game'
 
 /* ------------------------------------------------------------------------------------------------
@@ -19,15 +21,15 @@ const OUTCOME_CATEGORIES: CategoryId[] = ['converting', 'defending']
 const gamesLabel = (n: number) => `${n.toLocaleString()} ${n === 1 ? 'game' : 'games'}`
 const ratePct = (x: number) => `${x.toFixed(1)}%`
 
-/** One or two sentences comparing the player with their opponents. */
-function summary(c: CategoryResult): string {
+/** One or two sentences comparing the player with their opponents (or stronger players). */
+function summary(c: CategoryResult, who: Who = OPPONENTS): string {
   const copy = SKILL[c.id]
   if (c.rate && c.baseline !== null) {
     const what =
       c.id === 'hanging'
         ? `${ratePct(c.rate.value)} of your moves were mistakes that left a piece hanging`
         : `You made a mistake or blunder on ${ratePct(c.rate.value)} of your ${copy.moves}`
-    const base = `${what}; your opponents, in equally balanced positions, on ${ratePct(c.baseline)}.`
+    const base = `${what}; ${who.them}, in equally balanced positions, on ${ratePct(c.baseline)}.`
     return c.excessPerGame > 0
       ? `${base} Compared with them, that costs you about ${c.excessPerGame.toFixed(1)} percentage points of winning chances a game.`
       : base
@@ -37,7 +39,9 @@ function summary(c: CategoryResult): string {
     const from = c.id === 'converting' ? 'clearly winning' : 'clearly lost'
     const mine = o.games ? pct(o.points / o.games) : '–'
     const theirs = o.opponentGames ? pct(o.opponentPoints / o.opponentGames) : '–'
-    const base = `From ${from} positions you scored ${mine} of the points (${gamesLabel(o.games)}); your opponents, from the same, ${theirs} (${gamesLabel(o.opponentGames)}).`
+    const base = who.higher
+      ? `From ${from} positions you scored ${mine} of the points (${gamesLabel(o.games)}); ${who.them}, from the same, about ${theirs}.`
+      : `From ${from} positions you scored ${mine} of the points (${gamesLabel(o.games)}); your opponents, from the same, ${theirs} (${gamesLabel(o.opponentGames)}).`
     return c.excessPerGame > 0
       ? `${base} Compared with them, that's about ${Math.round(c.excessPerGame)} points lost per 100 games.`
       : base
@@ -68,6 +72,7 @@ const FOCUS_HEADING: Record<FocusKind, string> = {
   weakness: 'Your biggest weakness',
   likely: 'Where you slip more than your opponents',
   lean: 'Where you slip slightly more than your opponents',
+  higher: 'Where players rated 200 higher pull ahead',
   relative: 'Your best training opportunity',
 }
 
@@ -106,7 +111,9 @@ export function SkillCard({ player, games, skillsHref, analysisHref, puzzlesHref
               margin over them is thinnest, so it's the best place to gain more.
             </p>
           )}
-          <p className="mt-2 max-w-3xl text-sm text-zinc-300">{summary(top)}</p>
+          <p className="mt-2 max-w-3xl text-sm text-zinc-300">
+            {summary(top, (top.against === 'higher' && higherWho(state.bench)) || OPPONENTS)}
+          </p>
           {caveat(top, profile.games) && kind !== 'relative' && (
             <p className="mt-1 text-xs text-zinc-500">{caveat(top, profile.games)}</p>
           )}
@@ -245,10 +252,14 @@ export function Skills({ games, analysisHref, openingsHref, puzzlesHref }: {
     if (a.status === 'idle') start()
   }, [a.status])
   const state = useSkillProfile(games)
+  const who = useWho(state.bench)
+  const higher = higherWho(state.bench)
   const { profile } = state
   if (!profile) return <NotReady state={state} analysisHref={analysisHref} title="Skills" />
 
-  const byId = new Map(profile.categories.map((c) => [c.id, c]))
+  // The rows follow the toggle; Train first always weighs both comparisons.
+  const shown = who.higher && state.higher ? state.higher : profile
+  const byId = new Map(shown.categories.map((c) => [c.id, c]))
   const left = state.total - state.analysed
   return (
     <div className="space-y-4">
@@ -265,8 +276,9 @@ export function Skills({ games, analysisHref, openingsHref, puzzlesHref }: {
           </>
         )}
         . Every skill is compared with your opponents in the same games: players at your level, in the same
-        kinds of positions.
+        kinds of positions, or with players rated 200 higher, to see where the next step up is.
       </p>
+      <CompareWithToggle bench={state.bench} />
 
       {profile.focus.length > 0 && (
         <Card>
@@ -282,7 +294,7 @@ export function Skills({ games, analysisHref, openingsHref, puzzlesHref }: {
                     <VerdictChip {...verdictTone(c)} className="w-32">
                       {verdictLabel(c)}
                     </VerdictChip>
-                    <span className="text-zinc-400">{focusReason(c, i, profile.focus)}</span>
+                    <span className="text-zinc-400">{focusReason(c, i, profile.focus, c.against === 'higher' && higher ? higher : OPPONENTS)}</span>
                   </li>
                 ))}
               </ol>
@@ -296,13 +308,13 @@ export function Skills({ games, analysisHref, openingsHref, puzzlesHref }: {
             </a>
           </div>
           <p className="mt-3 text-xs text-zinc-500">
-            Weaknesses come first, then skills where you're slightly worse than your opponents, then the ones where
-            your edge over them is smallest.
+            Clear weaknesses come first, then the skill where players rated 200 higher pull furthest ahead of you,
+            then skills where you're slightly worse than your opponents, then where your edge over them is smallest.
           </p>
         </Card>
       )}
 
-      <Card title="Mistakes compared with your opponents">
+      <Card title={`Mistakes compared with ${who.them}`}>
         <div className="mb-1 hidden grid-cols-[10rem_minmax(0,1fr)_9rem_8rem] gap-4 text-xs text-zinc-500 md:grid">
           <span />
           <div className="flex justify-between">
@@ -315,21 +327,21 @@ export function Skills({ games, analysisHref, openingsHref, puzzlesHref }: {
         </div>
         <ul className="divide-y divide-zinc-800/70">
           {MOVE_CATEGORIES.map((id) => (
-            <SkillRow key={id} c={byId.get(id)!} games={profile.games} plot={<RatePlot c={byId.get(id)!} />} puzzlesHref={puzzlesHref}>
+            <SkillRow key={id} c={byId.get(id)!} who={who} games={profile.games} plot={<RatePlot c={byId.get(id)!} />} puzzlesHref={puzzlesHref}>
               {rateDiff(byId.get(id)!)}
             </SkillRow>
           ))}
         </ul>
         <p className="mt-3 text-xs text-zinc-500">
           Share of moves in each situation that were mistakes or blunders (10 or more points of winning chances
-          lost). Left of the centre line means more mistakes than your opponents, right means fewer; the dot is your rate and the line its 90% range. The difference is in percentage points of moves: "1.8 pts more" means mistakes on 1.8 more moves in every 100. The chart runs from three times your opponents' rate to a third of it; an arrow at the edge means further still.
+          lost). Left of the centre line means more mistakes than {who.them}, right means fewer; the dot is your rate and the line its 90% range. The difference is in percentage points of moves: "1.8 pts more" means mistakes on 1.8 more moves in every 100. The chart runs from three times their rate to a third of it; an arrow at the edge means further still.
         </p>
       </Card>
 
       <Card title="Results from decisive positions">
         <ul className="divide-y divide-zinc-800/70">
           {OUTCOME_CATEGORIES.map((id) => (
-            <SkillRow key={id} c={byId.get(id)!} games={profile.games} plot={<OutcomeBars c={byId.get(id)!} />} puzzlesHref={puzzlesHref} />
+            <SkillRow key={id} c={byId.get(id)!} who={who} games={profile.games} plot={<OutcomeBars c={byId.get(id)!} who={who} />} puzzlesHref={puzzlesHref} />
           ))}
         </ul>
       </Card>
@@ -369,8 +381,9 @@ export function Skills({ games, analysisHref, openingsHref, puzzlesHref }: {
   )
 }
 
-function SkillRow({ c, games, plot, puzzlesHref, children }: {
+function SkillRow({ c, who, games, plot, puzzlesHref, children }: {
   c: CategoryResult
+  who: Who
   games: number
   plot: ReactNode
   puzzlesHref: string
@@ -395,18 +408,18 @@ function SkillRow({ c, games, plot, puzzlesHref, children }: {
           <ExpandIcon open={open} />
         </span>
       </button>
-      {open && <SkillDetail c={c} games={games} puzzlesHref={puzzlesHref} />}
+      {open && <SkillDetail c={c} who={who} games={games} puzzlesHref={puzzlesHref} />}
     </li>
   )
 }
 
-function SkillDetail({ c, games, puzzlesHref }: { c: CategoryResult; games: number; puzzlesHref: string }) {
+function SkillDetail({ c, who, games, puzzlesHref }: { c: CategoryResult; who: Who; games: number; puzzlesHref: string }) {
   const train = trainHref(puzzlesHref, c.id)
   const copy = SKILL[c.id]
   return (
     <div className="space-y-2 pb-4 text-sm">
       <p className="text-zinc-400">{copy.about}</p>
-      <p className="text-zinc-300">{summary(c)}</p>
+      <p className="text-zinc-300">{summary(c, who)}</p>
       {caveat(c, games) && <p className="text-xs text-zinc-500">{caveat(c, games)}</p>}
       {c.evidence.length > 0 && (
         <div>
@@ -459,15 +472,15 @@ function EvidenceList({ evidence }: { evidence: Evidence[] }) {
 
 const rateTitle = (c: CategoryResult) =>
   c.rate && c.baseline !== null
-    ? `Mistakes on ${ratePct(c.rate.value)} of your moves, ${ratePct(c.baseline)} of your opponents'`
+    ? `Mistakes on ${ratePct(c.rate.value)} of your moves, against ${ratePct(c.baseline)} for the comparison`
     : undefined
 
 /** Why a skill is on the Train first list, in a few words. */
-function focusReason(c: CategoryResult, i: number, focus: CategoryResult[]): string {
+function focusReason(c: CategoryResult, i: number, focus: CategoryResult[], who: Who): string {
   const kind = focusKind(c)
   if (c.rate && c.baseline !== null) {
     const d = c.rate.value - c.baseline
-    const gap = Math.abs(d) < 0.05 ? 'The same mistake rate as your opponents' : `${rateDiff(c)} mistakes than your opponents`
+    const gap = Math.abs(d) < 0.05 ? `The same mistake rate as ${who.them}` : `${rateDiff(c)} mistakes than ${who.them}`
     // Among skills you're level on or better at, the first one listed is the smallest edge.
     const firstRelative = kind === 'relative' && focus.findIndex((f) => focusKind(f) === 'relative') === i
     return firstRelative && d <= 0 ? `${gap}: your smallest edge` : gap
@@ -476,7 +489,7 @@ function focusReason(c: CategoryResult, i: number, focus: CategoryResult[]): str
     const o = c.outcome
     const mine = o.games ? pct(o.points / o.games) : '–'
     const theirs = o.opponentGames ? pct(o.opponentPoints / o.opponentGames) : '–'
-    return `You scored ${mine} from these positions, your opponents ${theirs}`
+    return `You scored ${mine} from these positions, ${who.them} ${theirs}`
   }
   return kind === 'weakness' ? 'Costs you points against expectation' : ''
 }
@@ -534,12 +547,12 @@ function RatePlot({ c }: { c: CategoryResult }) {
 }
 
 /** The player's and opponents' average score from the situation, as two bars. */
-function OutcomeBars({ c }: { c: CategoryResult }) {
+function OutcomeBars({ c, who }: { c: CategoryResult; who: Who }) {
   const o = c.outcome
   if (!o) return null
   const rows = [
     { label: 'You', points: o.points, games: o.games, colour: markColour(c) },
-    { label: 'Opponents', points: o.opponentPoints, games: o.opponentGames, colour: '#71717a' },
+    { label: who.label, points: o.opponentPoints, games: o.opponentGames, colour: '#71717a' },
   ]
   return (
     <div className="space-y-1">
@@ -552,7 +565,8 @@ function OutcomeBars({ c }: { c: CategoryResult }) {
             )}
           </div>
           <span className="w-28 shrink-0 text-right tabular-nums text-zinc-400">
-            {r.games ? pct(r.points / r.games) : '–'} of {gamesLabel(r.games)}
+            {r.games ? pct(r.points / r.games) : '–'}
+            {r.label === who.label && who.higher ? ' (estimate)' : ` of ${gamesLabel(r.games)}`}
           </span>
         </div>
       ))}

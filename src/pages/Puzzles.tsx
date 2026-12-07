@@ -91,6 +91,8 @@ function verdictWords(c: CategoryResult | undefined, profile: SkillProfile | nul
       return 'slightly worse than your opponents'
     case 'lean':
       return 'slightly worse than your opponents'
+    case 'higher':
+      return 'where players rated 200 higher pull ahead'
     case 'relative':
       // Only the profile's first focus is "the thinnest margin"; a skill trained by choice may be a strength.
       if (profile?.focus[0]?.id === c.id) return c.verdict === 'strength' ? 'your thinnest margin' : 'level with your opponents'
@@ -100,7 +102,9 @@ function verdictWords(c: CategoryResult | undefined, profile: SkillProfile | nul
 
 function reasonFor(focus: Focus, profile: SkillProfile | null): string {
   if (!focus.skill) return 'General tactics'
-  const words = verdictWords(profile?.categories.find((c) => c.id === focus.skill), profile)
+  // A focus from the comparison with stronger players carries that comparison.
+  const c = profile?.focus.find((x) => x.id === focus.skill) ?? profile?.categories.find((x) => x.id === focus.skill)
+  const words = verdictWords(c, profile)
   return `${SKILL[focus.skill].name}${words ? `: ${words}` : ''}`
 }
 

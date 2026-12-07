@@ -107,9 +107,9 @@ export function Footer() {
         <a href="https://github.com/nmrugg/stockfish.js" className="underline hover:text-zinc-400">
           stockfish.js
         </a>{' '}
-        · Puzzles from the{' '}
-        <a href="https://database.lichess.org/#puzzles" className="underline hover:text-zinc-400">
-          Lichess puzzle database
+        · Puzzles and rating comparisons from the{' '}
+        <a href="https://database.lichess.org/" className="underline hover:text-zinc-400">
+          Lichess open database
         </a>{' '}
         (CC0) · Board by{' '}
         <a href="https://github.com/lichess-org/chessground" className="underline hover:text-zinc-400">
