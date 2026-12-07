@@ -72,7 +72,9 @@ export function Openings({ games }: { games: Game[] }) {
             the rating gap with each opponent. The dot is the difference and the line its 95% range. Full green
             or red means the whole range is above or below zero. Faded means slightly: a gap of at least 5
             points over {LEAN_MIN_GAMES} or more games that a narrower 75% range still keeps on one side, so
-            worth watching but not settled. Grey means the games can't tell yet.
+            worth watching but not settled. Grey means the games can't tell yet: "Too few games" under{' '}
+            {LEAN_MIN_GAMES} games, "No clear gap" when the range still reaches across zero. A dot well off the
+            middle line can still be grey when its range is wide.
           </li>
           <li>
             <span className="text-zinc-200">Performance</span> is the rating at which your results would be
@@ -163,7 +165,7 @@ function StatsRow({ stats, name }: { stats: OpeningStats; name: ReactNode }) {
         </span>
       </div>
       <span className="hidden text-right text-sm tabular-nums md:block">{r.games}</span>
-      <div className="mt-2 md:mt-0" title={`${r.wins} wins, ${r.draws} draws, ${r.losses} losses`}>
+      <div className="mt-2 md:mt-0" title={`${count(r.wins, 'win')}, ${count(r.draws, 'draw')}, ${count(r.losses, 'loss', 'losses')}`}>
         <ResultBar r={r} height="h-2" />
         <p className="mt-1 text-[11px] tabular-nums text-zinc-500">
           {r.wins}W · {r.draws}D · {r.losses}L
@@ -190,12 +192,15 @@ function StatsRow({ stats, name }: { stats: OpeningStats; name: ReactNode }) {
 /** The scale of the vs-expected plot, in score points either side of zero. */
 const PLOT_RANGE = 0.5
 
+const count = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`
+
 const LEAN: Record<OpeningLean, { label: string; colour: string; opacity: number }> = {
   above: { label: 'Above expected', colour: RESULT_COLOUR.win, opacity: 1 },
   'slightly-above': { label: 'Slightly above', colour: RESULT_COLOUR.win, opacity: 0.55 },
   level: { label: 'No clear gap', colour: '#a1a1aa', opacity: 1 },
   'slightly-below': { label: 'Slightly below', colour: RESULT_COLOUR.loss, opacity: 0.55 },
   below: { label: 'Below expected', colour: RESULT_COLOUR.loss, opacity: 1 },
+  few: { label: 'Too few games', colour: '#a1a1aa', opacity: 1 },
 }
 
 /** A dot for score minus expected and a line for its 95% range, on a shared scale. */
@@ -212,7 +217,7 @@ function VsExpected({ stats }: { stats: OpeningStats }) {
       title={`${signedPts(diff)} vs expected (95% range ${signedPts(low)} to ${signedPts(high)}): ${lean.label.toLowerCase()}`}
     >
       <div className="relative h-4 min-w-16 flex-1" aria-hidden style={{ opacity: lean.opacity }}>
-        <div className="absolute inset-y-0 left-1/2 w-px bg-zinc-700" />
+        <div className="absolute -inset-y-0.5 left-1/2 w-0.5 -translate-x-1/2 rounded-full bg-zinc-400" />
         <div
           className="absolute top-1/2 h-0.5 -translate-y-1/2 rounded-full"
           style={{ left: x(low), right: `calc(100% - ${x(high)})`, background: lean.colour, opacity: 0.7 }}
