@@ -279,8 +279,6 @@ export function Skills({ games, analysisHref, openingsHref, puzzlesHref }: {
         . Every skill is compared with players at your rating in the same kinds of positions, or with
         players rated 200 higher, to see where the next step up is.
       </p>
-      <CompareWithToggle bench={state.bench} level />
-
       {profile.focus.length > 0 && (
         <Card>
           <div className="flex flex-wrap items-start justify-between gap-3">
@@ -314,6 +312,8 @@ export function Skills({ games, analysisHref, openingsHref, puzzlesHref }: {
           </p>
         </Card>
       )}
+
+      <CompareWithToggle bench={state.bench} level />
 
       <Card title={`Mistakes compared with ${who.them}`}>
         <div className="mb-1 hidden grid-cols-[10rem_minmax(0,1fr)_9rem_8rem] gap-4 text-xs text-zinc-500 md:grid">
