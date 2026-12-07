@@ -296,16 +296,23 @@ export function Skills({ games, analysisHref, openingsHref, puzzlesHref }: {
 
       {profile.focus.length > 0 && (
         <Card>
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <p className="text-sm text-zinc-300">
-              <span className="mr-2 text-xs font-medium uppercase tracking-wide text-zinc-500">Train first</span>
-              {profile.focus.map((c, i) => (
-                <span key={c.id}>
-                  {i > 0 && <span className="text-zinc-600"> · </span>}
-                  <span className="text-zinc-100">{i + 1}. {SKILL[c.id].name}</span>
-                </span>
-              ))}
-            </p>
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="min-w-0">
+              <p className="text-xs font-medium uppercase tracking-wide text-zinc-500">Train first</p>
+              <ol className="mt-2 space-y-2">
+                {profile.focus.map((c, i) => (
+                  <li key={c.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+                    <span className="w-40 font-medium text-zinc-100">
+                      {i + 1}. {SKILL[c.id].name}
+                    </span>
+                    <VerdictChip {...verdictTone(c)} className="w-32">
+                      {verdictLabel(c)}
+                    </VerdictChip>
+                    <span className="text-zinc-400">{focusReason(c, i, profile.focus)}</span>
+                  </li>
+                ))}
+              </ol>
+            </div>
             <a
               href={puzzlesHref}
               onClick={(e) => followLink(e, puzzlesHref)}
@@ -314,9 +321,9 @@ export function Skills({ games, analysisHref, openingsHref, puzzlesHref }: {
               Start personalised training
             </a>
           </div>
-          <p className="mt-2 text-xs text-zinc-500">
-            Ranked by winning chances lost beyond your opponents; when nothing costs you more than them, by where
-            your margin over them is thinnest.
+          <p className="mt-3 text-xs text-zinc-500">
+            Weaknesses come first, then skills where you're slightly worse than your opponents, then the ones where
+            your edge over them is smallest.
           </p>
         </Card>
       )}
@@ -487,6 +494,25 @@ const rateTitle = (c: CategoryResult) =>
   c.rate && c.baseline !== null
     ? `Mistakes on ${ratePct(c.rate.value)} of your moves, ${ratePct(c.baseline)} of your opponents'`
     : undefined
+
+/** Why a skill is on the Train first list, in a few words. */
+function focusReason(c: CategoryResult, i: number, focus: CategoryResult[]): string {
+  const kind = focusKind(c)
+  if (c.rate && c.baseline !== null) {
+    const d = c.rate.value - c.baseline
+    const gap = Math.abs(d) < 0.05 ? 'The same mistake rate as your opponents' : `${rateDiff(c)} mistakes than your opponents`
+    // Among skills you're level on or better at, the first one listed is the smallest edge.
+    const firstRelative = kind === 'relative' && focus.findIndex((f) => focusKind(f) === 'relative') === i
+    return firstRelative && d <= 0 ? `${gap}: your smallest edge` : gap
+  }
+  if (c.outcome) {
+    const o = c.outcome
+    const mine = o.games ? pct(o.points / o.games) : '–'
+    const theirs = o.opponentGames ? pct(o.opponentPoints / o.opponentGames) : '–'
+    return `You scored ${mine} from these positions, your opponents ${theirs}`
+  }
+  return kind === 'weakness' ? 'Costs you points against expectation' : ''
+}
 
 /** log(ratio) is clipped to this: a third of the opponents' rate to three times it; beyond, an arrow at the edge. */
 const LOG_RANGE = Math.log(3)
