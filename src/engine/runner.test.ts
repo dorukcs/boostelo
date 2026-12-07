@@ -13,7 +13,9 @@ describe('enginesForSpeed', () => {
     expect(enginesForSpeed('fast', { cores: 8, handheld: true })).toBe(5)
     expect(enginesForSpeed('balanced', { cores: 2, handheld: true })).toBe(1)
   })
-  it('always runs one engine on Gentle', () => {
-    expect(enginesForSpeed('gentle', { cores: 16, handheld: false })).toBe(1)
+  it('uses about half the cores on Gentle', () => {
+    expect(enginesForSpeed('gentle', { cores: 10, handheld: false })).toBe(5)
+    expect(enginesForSpeed('gentle', { cores: 2, handheld: false })).toBe(1)
+    expect(enginesForSpeed('gentle', { cores: 8, handheld: true })).toBe(2)
   })
 })
