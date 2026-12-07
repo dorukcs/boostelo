@@ -11,8 +11,8 @@ function game(overrides: Partial<LichessGame> = {}): LichessGame {
     lastMoveAt: 1_700_000_000_000,
     status: 'mate',
     players: {
-      white: { user: { name: 'Alice', id: 'alice' }, rating: 1500 },
-      black: { user: { name: 'Bob', id: 'bob' }, rating: 1550 },
+      white: { user: { name: 'Alice', id: 'alice' }, rating: 1500, ratingDiff: -6 },
+      black: { user: { name: 'Bob', id: 'bob' }, rating: 1550, ratingDiff: 6 },
     },
     winner: 'black',
     opening: { eco: 'C00', name: 'French Defense' },
@@ -37,6 +37,7 @@ describe('normaliseLichessGame', () => {
       outcome: 'loss',
       termination: 'mate',
       playerRating: 1500,
+      ratingAfter: 1494,
       opponentRating: 1550,
       opponentName: 'Bob',
       timeControl: { initial: 300, increment: 3 },
@@ -77,7 +78,7 @@ describe('fetchLichessGames', () => {
   it('asks for ndjson with clocks, evals and openings, and parses each line', async () => {
     const body = [game(), game({ id: 'two' })].map((g) => JSON.stringify(g)).join('\n') + '\n'
     const fetchFn = vi.fn(async () => new Response(body))
-    const games = await fetchLichessGames('Alice', { max: 50, fetchFn: fetchFn as unknown as typeof fetch })
+    const { games, complete } = await fetchLichessGames('Alice', { max: 50, fetchFn: fetchFn as unknown as typeof fetch })
 
     const [url, init] = fetchFn.mock.calls[0] as unknown as [string, RequestInit]
     const params = new URL(url).searchParams
@@ -88,6 +89,14 @@ describe('fetchLichessGames', () => {
     expect(params.get('max')).toBe('50')
     expect(init.headers).toEqual({ Accept: 'application/x-ndjson' })
     expect(games.map((g) => g.id)).toEqual(['lichess:iet0Heir', 'lichess:two'])
+    expect(complete).toBe(true)
+  })
+
+  it('is incomplete when Lichess sent as many games as asked, even if some were filtered out', async () => {
+    const body = [game(), game({ id: 'b', variant: 'chess960' })].map((g) => JSON.stringify(g)).join('\n')
+    const res = await fetchLichessGames('alice', { max: 2, fetchFn: async () => new Response(body) })
+    expect(res.games).toHaveLength(1)
+    expect(res.complete).toBe(false)
   })
 
   it('reports rate limiting', async () => {

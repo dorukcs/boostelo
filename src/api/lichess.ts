@@ -1,4 +1,4 @@
-import type { Colour, Eval, Game, Outcome } from '../types/game'
+import type { Colour, Eval, FetchedGames, Game, Outcome } from '../types/game'
 import { checkResponse, type FetchFn } from './errors'
 
 const BASE = 'https://lichess.org/api/games/user'
@@ -6,6 +6,7 @@ const BASE = 'https://lichess.org/api/games/user'
 interface LichessPlayer {
   user?: { name: string; id: string }
   rating?: number
+  ratingDiff?: number
 }
 
 export interface LichessGame {
@@ -77,6 +78,7 @@ export function normaliseLichessGame(raw: LichessGame, username: string): Game |
     outcome: toOutcome(raw.winner, colour),
     termination: raw.status,
     playerRating: me.rating ?? 0,
+    ratingAfter: (me.rating ?? 0) + (me.ratingDiff ?? 0),
     opponentRating: opponent.rating ?? 0,
     // Anonymous opponents have no user object.
     opponentName: opponent.user?.name ?? 'Anonymous',
@@ -93,10 +95,12 @@ export interface FetchOptions {
   max?: number
   signal?: AbortSignal
   fetchFn?: FetchFn
+  /** Called as games arrive, with the number received so far. */
+  onProgress?: (received: number) => void
 }
 
 /** Fetches a player's rapid and blitz games, newest first, with clocks, evals and openings. */
-export async function fetchLichessGames(username: string, opts: FetchOptions = {}): Promise<Game[]> {
+export async function fetchLichessGames(username: string, opts: FetchOptions = {}): Promise<FetchedGames> {
   const fetchFn = opts.fetchFn ?? fetch
   const params = new URLSearchParams({
     perfType: 'rapid,blitz',
@@ -109,13 +113,33 @@ export async function fetchLichessGames(username: string, opts: FetchOptions = {
 
   const res = await fetchFn(url, { headers: { Accept: 'application/x-ndjson' }, signal: opts.signal })
   checkResponse(res, url, username)
-  const text = await res.text()
 
   const games: Game[] = []
-  for (const line of text.split('\n')) {
-    if (!line.trim()) continue
+  let received = 0
+  const onLine = (line: string) => {
+    if (!line.trim()) return
+    received++
     const game = normaliseLichessGame(JSON.parse(line) as LichessGame, username.trim())
     if (game) games.push(game)
   }
-  return games
+
+  // Lichess streams about 20 games a second, so read lines as they arrive and report progress.
+  if (res.body) {
+    const reader = res.body.pipeThrough(new TextDecoderStream()).getReader()
+    let buffer = ''
+    for (;;) {
+      const { done, value } = await reader.read()
+      if (done) break
+      buffer += value
+      const lines = buffer.split('\n')
+      buffer = lines.pop() ?? ''
+      lines.forEach(onLine)
+      opts.onProgress?.(received)
+    }
+    onLine(buffer)
+  } else {
+    (await res.text()).split('\n').forEach(onLine)
+  }
+  // `max` counts every game Lichess sends, including ones filtered out above.
+  return { games: games.sort((a, b) => b.endedAt - a.endedAt), complete: opts.max === undefined || received < opts.max }
 }
