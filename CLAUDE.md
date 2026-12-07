@@ -29,7 +29,7 @@ Cloudflare serves `dist/` as static files, and unknown paths fall back to `index
   totals and rating.
 - `src/analytics/`: pure statistics functions with tests (`overview.ts`, `openings.ts`,
   `accuracy.ts` for Lichess's win%/accuracy/judgement formulas, `positions.ts` for replays and
-  game phases).
+  game phases, `moves.ts` for per-move facts, `weaknesses.ts` for the skill profile).
 - `src/engine/`: Stockfish 19 lite single-threaded (no cross-origin isolation needed), copied
   from `node_modules/stockfish` into `public/engine` by `scripts/copy-engine.mjs` before dev and
   build. `runner.ts` runs several engines in parallel, newest game first, with pause/resume;
@@ -40,9 +40,10 @@ Cloudflare serves `dist/` as static files, and unknown paths fall back to `index
   the time). On 21 analysed Lichess games Quick's accuracy was within about 1 point of
   Thorough, and per-game blunder counts matched Lichess in 28 of 42 sides against 30. `cache.ts` keeps results in IndexedDB keyed by game
   id and `ANALYSIS_VERSION` (bump it when search settings change).
-- `src/lib/`: a tiny router (`/:platform/:username[/openings]?mode=rapid|blitz&games=N|all`;
+- `src/lib/`: a tiny router (`/:platform/:username[/openings|/weaknesses|/analysis]?mode=rapid|blitz&games=N|all`;
   the overview has no page segment, so old links still work), the
-  `useProfile`/`useGames` hooks (session cache by platform/user/mode/count) and formatting.
+  `useProfile`/`useGames` hooks (session cache by platform/user/mode/count), `useSkillProfile`
+  (needs 20 analysed games) and formatting.
 - `src/components/`, `src/pages/`: React with Tailwind v4 and Recharts. The dashboard is
   lazy-loaded (it brings the fetchers and chess.js), and Recharts loads only with the overview's
   rating chart, so the home page's main bundle is about 71 KB gzipped.
@@ -116,9 +117,14 @@ Cloudflare serves `dist/` as static files, and unknown paths fall back to `index
    opponent replies and example games; dashboard navigation (Overview · Openings)
 4. ✅ Engine analysis: Analysis page with progress, pause/resume, accuracy, blunders/mistakes/
    inaccuracies per game and by phase, analysed games list
-5. **Weakness detection (next):** 10 categories, priority scores, evidence games; fills the skill
-   profile card
-6. Behaviour page: time pressure, streaks/tilt, game number in a session, ahead vs behind,
+5. ✅ Weakness detection: 10 categories (hanging pieces, missed chances, opening, middlegame,
+   endgame, time trouble, rushed moves, converting, defending, repertoire). The benchmark is the
+   opponents in the same games (rating-matched by matchmaking), compared at the same win% band;
+   converting/defending compare points from ≥85/≤15 win% with a z-test; ranked by win% lost per
+   game beyond the opponents. An earlier own-moves baseline handed every club player the same
+   strengths (opening, defending), so don't go back to it. Overview card shows the top weakness
+   with evidence moves; Weaknesses page shows all ten
+6. **Behaviour page (next):** time pressure, streaks/tilt, game number in a session, ahead vs behind,
    stronger vs weaker opponents
 7. Puzzles from the player's own mistakes: only positions with one clear best move,
    engine-checked answers, hints

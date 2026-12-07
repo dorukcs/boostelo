@@ -7,8 +7,8 @@ export const GAME_COUNTS: GameCount[] = [50, 100, 250, 500, 1000, 'all']
 export const DEFAULT_COUNT: GameCount = 250
 
 /** The dashboard's pages. The overview has no path segment, so older links still open it. */
-export type View = 'overview' | 'openings' | 'analysis'
-export const VIEWS: View[] = ['overview', 'openings', 'analysis']
+export type View = 'overview' | 'openings' | 'weaknesses' | 'analysis'
+export const VIEWS: View[] = ['overview', 'openings', 'weaknesses', 'analysis']
 
 export type Route =
   | { page: 'home' }
@@ -57,6 +57,14 @@ export function dashboardPath(
   const query = params.toString()
   const page = view && view !== 'overview' ? `/${view}` : ''
   return `/${platform}/${encodeURIComponent(username)}${page}${query ? `?${query}` : ''}`
+}
+
+/** A plain left click on an in-app link: navigate without reloading. Other clicks (new tab) pass through. */
+export function followLink(e: { metaKey: boolean; ctrlKey: boolean; shiftKey: boolean; altKey: boolean; button: number; preventDefault: () => void }, href: string): void {
+  if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return
+  e.preventDefault()
+  navigate(href)
+  window.scrollTo(0, 0)
 }
 
 /** Changes the URL without reloading. `replace` keeps the back button from collecting every toggle. */

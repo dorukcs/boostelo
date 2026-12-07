@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
 import { reportGame, summarise, type Estimate, type GameReport } from '../analytics/accuracy'
-import { replay, type Phase } from '../analytics/positions'
 import { Card, Segmented, StatTile } from '../components/ui'
 import {
   changeSettings,
@@ -14,18 +13,9 @@ import {
   type Speed,
 } from '../engine/runner'
 import { RESULT_COLOUR, shortDate } from '../lib/format'
+import type { Phase } from '../analytics/positions'
+import { phasesOf } from '../lib/useSkillProfile'
 import type { Game } from '../types/game'
-
-/** Replays are pure and games don't change, so keep each game's phases for the visit. */
-const phaseCache = new Map<string, Phase[]>()
-function phasesOf(game: Game): Phase[] {
-  let phases = phaseCache.get(game.id)
-  if (!phases) {
-    phases = replay(game).phases
-    phaseCache.set(game.id, phases)
-  }
-  return phases
-}
 
 export function Analysis({ games }: { games: Game[] }) {
   const a = useAnalysis()

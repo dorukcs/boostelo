@@ -54,4 +54,9 @@ export interface Game {
   clocks: number[] | null
   /** One eval per ply when the platform already analysed the game (Lichess only), else null. */
   evals: Eval[] | null
+  /**
+   * With `evals`: Lichess's best move (UCI) in the position before each ply, given only where the
+   * move played was an inaccuracy or worse.
+   */
+  bestMoves?: (string | null)[] | null
 }

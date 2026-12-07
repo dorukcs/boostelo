@@ -45,6 +45,7 @@ describe('normaliseLichessGame', () => {
       moves: ['e4', 'e6', 'd4', 'd5'],
       clocks: [300, 300, 298.5, 297],
       evals: [{ cp: 20 }, { cp: 25 }, { cp: 30 }, { mate: -3 }],
+      bestMoves: [null, null, null, null],
     })
   })
 
@@ -55,6 +56,14 @@ describe('normaliseLichessGame', () => {
 
   it('treats a game with no winner as a draw', () => {
     expect(normaliseLichessGame(game({ winner: undefined, status: 'draw' }), 'bob')!.outcome).toBe('draw')
+  })
+
+  it('keeps Lichess\'s best moves alongside the evals', () => {
+    const g = normaliseLichessGame(
+      game({ analysis: [{ eval: 20 }, { eval: 25 }, { eval: 300, best: 'e7e5' }, { mate: -3 }] }),
+      'alice',
+    )!
+    expect(g.bestMoves).toEqual([null, null, 'e7e5', null])
   })
 
   it('leaves evals null when the game was not analysed', () => {
