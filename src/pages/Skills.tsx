@@ -356,8 +356,9 @@ export function Skills({ games, analysisHref, openingsHref, puzzlesHref }: {
           <li>
             The benchmark is Lichess players at your rating, from games in the Lichess open database. Some
             situations are easier for everyone (the opening, for example), so comparing with them shows what's
-            yours rather than what's normal at your level. Lichess analysed those games with a deeper engine
-            that finds about 10% more mistakes than ours, so their rates are scaled to ours.{' '}
+            yours rather than what's normal at your level. Lichess analysed those games with a deeper search
+            that finds more mistakes than ours (about as many at 1000, about 20% more at 2000), so their rates
+            are scaled to ours.{' '}
             {state.base.database ? '' : 'Until the comparison data is available, the benchmark is your opponents in the same games.'}
           </li>
           <li>

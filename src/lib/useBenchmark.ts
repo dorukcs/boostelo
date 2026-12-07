@@ -4,7 +4,7 @@ import {
   placeOnScale,
   pool,
   rates,
-  ENGINE_ERROR_RATIO,
+  engineErrorRatio,
   TARGET_GAP,
   type BenchmarkData,
   type Pooled,
@@ -127,7 +127,7 @@ export function skillTarget(p: Pooled): SkillTarget | undefined {
       const [games, points] = e[id]
       return games >= 100 ? { share: points / games, games } : null
     },
-    engineRatio: ENGINE_ERROR_RATIO,
+    engineRatio: engineErrorRatio(p.rating),
   }
 }
 
