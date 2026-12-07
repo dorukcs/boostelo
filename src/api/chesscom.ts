@@ -141,11 +141,16 @@ export interface FetchOptions {
   maxGames?: number
   /** Only this game type. Default: rapid and blitz. */
   timeClass?: TimeClass
+  /** Only games against this player: reads only the months both played in. */
+  vs?: string
   signal?: AbortSignal
   fetchFn?: FetchFn
   /** Called after each monthly archive with months fetched, total months and games collected so far. */
   onProgress?: (done: number, total: number, games: number) => void
 }
+
+/** "2024/03" from a monthly archive URL. */
+const monthOf = (url: string) => url.split('/').slice(-2).join('/')
 
 /**
  * Fetches a player's rapid and blitz games, newest month first.
@@ -160,16 +165,27 @@ export async function fetchChessComGames(username: string, opts: FetchOptions = 
   checkResponse(res, archivesUrl, username)
   const { archives } = (await res.json()) as { archives: string[] }
 
-  const months = archives.slice().reverse().slice(0, opts.maxMonths ?? archives.length)
+  let months = archives.slice().reverse().slice(0, opts.maxMonths ?? archives.length)
+  const vs = opts.vs?.trim().toLowerCase()
+  if (vs) {
+    // Chess.com has no head-to-head search, so only the months both players have games in are read.
+    const theirUrl = `${BASE}/${encodeURIComponent(vs)}/games/archives`
+    const theirRes = await fetchPolitely(fetchFn, theirUrl, { signal: opts.signal }, { site: 'Chess.com', waitMs: 10_000 })
+    checkResponse(theirRes, theirUrl, opts.vs!)
+    const theirs = new Set(((await theirRes.json()) as { archives: string[] }).archives.map(monthOf))
+    months = months.filter((m) => theirs.has(monthOf(m)))
+  }
   const games: Game[] = []
-  let complete = months.length === archives.length
+  let complete = vs ? true : months.length === archives.length
   for (const [i, monthUrl] of months.entries()) {
     const monthRes = await fetchPolitely(fetchFn, monthUrl, { signal: opts.signal }, { site: 'Chess.com', waitMs: 10_000 })
     checkResponse(monthRes, monthUrl, username)
     const data = (await monthRes.json()) as { games: ChessComGame[] }
     for (const raw of data.games) {
       const game = normaliseChessComGame(raw, username)
-      if (game && (!opts.timeClass || game.timeClass === opts.timeClass)) games.push(game)
+      if (game && (!opts.timeClass || game.timeClass === opts.timeClass) && (!vs || game.opponentName.toLowerCase() === vs)) {
+        games.push(game)
+      }
     }
     opts.onProgress?.(i + 1, months.length, games.length)
     if (opts.maxGames !== undefined && games.length >= opts.maxGames) {

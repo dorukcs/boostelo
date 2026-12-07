@@ -1,4 +1,4 @@
-import { CLEAR_Z, LEAN_Z } from './thresholds'
+import { CLEAR_Z, LEAN_Z, SLIGHT_GAP } from './thresholds'
 import type { Colour, Game } from '../types/game'
 import { rateEstimate, type Estimate, type GameAnalysis } from './accuracy'
 import { moveFacts, moveLabel, moveUrl, uciToSan, type MoveFact } from './moves'
@@ -57,7 +57,6 @@ export const MIN_EXCESS = 1
 export { LEAN_Z }
 /** Error rates at least 10% apart, or scores at least 5 points apart. */
 export const LEAN_RATIO = 0.1
-export const LEAN_POINTS = 0.05
 /** Clearly winning or clearly lost, in the mover's win%. */
 export const WINNING = 85
 export const LOSING = 15
@@ -361,7 +360,8 @@ function scoreOutcome(id: 'converting' | 'defending', analysed: AnalysedGame[]):
   if (z >= CLEAR_Z) return outcomeResult(id, 'strength', true, 0, outcome, shortfalls)
   // Below the opponents with |z| ≥ LEAN_Z: a weakness (clear at 90%). Smaller gaps can still lean.
   if (z <= -LEAN_Z) return outcomeResult(id, 'weakness', z <= -CLEAR_Z, excess, outcome, shortfalls)
-  const lean = z >= LEAN_Z && p1 - p2 >= LEAN_POINTS ? 'better' : null
+  // Any gap of SLIGHT_GAP or more leans, even when the test can't settle it.
+  const lean = p1 - p2 >= SLIGHT_GAP ? 'better' : p2 - p1 >= SLIGHT_GAP ? 'worse' : null
   return outcomeResult(id, 'neutral', false, 0, outcome, shortfalls, lean)
 }
 

@@ -103,7 +103,8 @@ Cloudflare serves `dist/` as static files, and unknown paths fall back to `index
   Slightly worse, Weakness), `ExpandIcon` on every row that opens, `HoverValue` over plot dots
   (`components/ui.tsx`, colours in `lib/verdict.ts`). Openings' "slightly" uses the same |z| ≥ 1. All thresholds live in `analytics/thresholds.ts`:
   clear = 90% (|z| ≥ 1.645), slight = |z| ≥ 1; the owner lowered them from 95%/1.15 so fewer findings read
-  "No clear difference".
+  "No clear difference". Score gaps (converting/defending, openings) of 4 points or more read "slightly" whenever
+  there's enough data, whatever the test says (`SLIGHT_GAP`): the owner's rule.
 - Results palette (validated for the dark surface with the dataviz skill's validator): win
   `#00b878` (a deeper step of the brand green, since the brand green is too light beside the
   others), draw `#6b8ac9`, loss `#e5484d`. Always paired with text labels.
@@ -121,7 +122,7 @@ Cloudflare serves `dist/` as static files, and unknown paths fall back to `index
 2. ✅ Overview dashboard: rating, peak, 30-day change, results, white vs black, average
    opponent, recent form, score against expected over the last 10/30/100 games
 3. ✅ Opening analytics: repertoire by family and variation for each colour, with games,
-   W/D/L, score with a 90% Wilson interval, score against expected (clear when the 90% interval leaves out the expected score, "slightly" when a z-test on points per game gives |z| ≥ 1 with a gap ≥ 5 points over ≥ 5 games), performance rating,
+   W/D/L, score with a 90% Wilson interval, score against expected (clear when the 90% interval leaves out the expected score, "slightly" for any gap ≥ 4 points over ≥ 5 games), performance rating,
    opponent replies and example games; dashboard navigation (Overview · Openings)
 4. ✅ Engine analysis: Analysis page with progress, pause/resume, accuracy, blunders/mistakes/
    inaccuracies per game and by phase, analysed games list
@@ -165,7 +166,9 @@ Cloudflare serves `dist/` as static files, and unknown paths fall back to `index
    rating, score vs expected, accuracy, blunders; once each player has 50 engine-analysed games, a skill
    radar (`analytics/compare.ts` `standing`: log of the ratio to their own opponents, ±1 = 3× better/worse),
    skill-by-skill verdicts, "What stands out" insights (each player's biggest edge, shared openings where one
-   scores much better, with their games) and head-to-head on the same site. The engine interleaves both
+   scores much better, with their games) and head-to-head on the same site: every game between them in the game
+   type, fetched apart from the selection (Lichess `vs=`; Chess.com reads only the months both played). The
+   first player's dashboard tabs stay on the page (`components/DashboardNav.tsx`). The engine interleaves both
    players' games. Players are blue #338ced and orange #e76624 (validated on the dark cards)
 
 Later (V1.1/V2): adaptive weekly plans, progress tracking, tactical themes, rating-band

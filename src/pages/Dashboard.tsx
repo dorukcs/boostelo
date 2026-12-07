@@ -2,9 +2,10 @@ import { lazy, Suspense, useEffect, useMemo, useState, type FormEvent } from 're
 import type { FetchProgress } from '../api'
 import { overview } from '../analytics/overview'
 import { FormCard, ResultsCard } from '../components/Results'
+import { DashboardNav } from '../components/DashboardNav'
 import { Card, Logo, Segmented, StatTile } from '../components/ui'
 import { pct, PLATFORM_LABEL, possessive, shortDate, signed, signedPts } from '../lib/format'
-import { comparePath, dashboardPath, followLink, GAME_COUNTS, navigate, type GameCount, type View } from '../lib/router'
+import { comparePath, dashboardPath, GAME_COUNTS, navigate, type GameCount, type View } from '../lib/router'
 import { useGames, useProfile } from '../lib/useGames'
 import type { Game, Platform, Profile, TimeClass } from '../types/game'
 import { setGames } from '../engine/runner'
@@ -166,41 +167,6 @@ function PlayerHeader({ profile, platform, active, count, onMode, onCount }: {
   )
 }
 
-/** Tab order: the summary, then the coaching pages, then the detail behind them. */
-const VIEW_LABEL: Record<View, string> = {
-  overview: 'Overview',
-  analysis: 'Analysis',
-  openings: 'Openings',
-  behaviour: 'Behaviour',
-  skills: 'Skills',
-  puzzles: 'Puzzles',
-}
-
-/** The dashboard's pages, as links so each can be opened in a new tab or shared. */
-function DashboardNav({ view, href }: { view: View; href: (v: View) => string }) {
-  return (
-    <nav aria-label="Dashboard" className="mb-6 border-b border-zinc-800">
-      <ul className="-mb-px flex justify-between gap-2 overflow-x-auto sm:justify-start sm:gap-6">
-        {(Object.keys(VIEW_LABEL) as View[]).map((v) => (
-          <li key={v}>
-            <a
-              href={href(v)}
-              onClick={(e) => followLink(e, href(v))}
-              aria-current={v === view ? 'page' : undefined}
-              className={`block whitespace-nowrap border-b-2 pb-3 text-xs font-medium transition min-[400px]:text-[13px] sm:text-sm ${
-                v === view
-                  ? 'border-brand text-zinc-100'
-                  : 'border-transparent text-zinc-400 hover:border-zinc-600 hover:text-zinc-100'
-              }`}
-            >
-              {VIEW_LABEL[v]}
-            </a>
-          </li>
-        ))}
-      </ul>
-    </nav>
-  )
-}
 
 function Overview({ games, profile, platform, count, active, href }: {
   games: Game[]

@@ -40,6 +40,31 @@ export function fetchGames(
       })
 }
 
+/** Every game of one game type between two players on the same site, newest first. */
+export function fetchHeadToHead(
+  platform: Platform,
+  username: string,
+  opponent: string,
+  timeClass: TimeClass,
+  opts: { signal?: AbortSignal; onProgress?: (progress: FetchProgress) => void } = {},
+): Promise<Game[]> {
+  const result =
+    platform === 'chesscom'
+      ? fetchChessComGames(username, {
+          vs: opponent,
+          timeClass,
+          signal: opts.signal,
+          onProgress: (done, total, games) => opts.onProgress?.({ kind: 'months', done, total, games }),
+        })
+      : fetchLichessGames(username, {
+          vs: opponent,
+          timeClass,
+          signal: opts.signal,
+          onProgress: (received) => opts.onProgress?.({ kind: 'games', received }),
+        })
+  return result.then((r) => r.games)
+}
+
 export function fetchProfile(platform: Platform, username: string, signal?: AbortSignal): Promise<Profile> {
   return platform === 'chesscom'
     ? fetchChessComProfile(username, { signal })

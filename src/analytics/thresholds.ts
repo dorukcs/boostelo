@@ -9,3 +9,10 @@
 export const CLEAR_Z = 1.645
 export const CLEAR_LEVEL = '90%'
 export const LEAN_Z = 1
+
+/**
+ * Score gaps (points per game, 0…1) of at least this size read "slightly better/worse" whenever
+ * there's enough data, whatever the z-test says: the owner found 6-point gaps marked "No clear
+ * difference" unconvincing. Used for converting/defending and openings.
+ */
+export const SLIGHT_GAP = 0.04

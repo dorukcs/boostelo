@@ -230,11 +230,13 @@ describe('openingLean', () => {
   it('counts draws as half a point with less spread', () => {
     expect(openingLean(rec(10, 4, 0.5, 5))).toBe('slightly-above')
   })
-  it('says too few games under 5, level for small or uncertain gaps', () => {
+  it('says too few games under 5, level for gaps under 4 points', () => {
     expect(openingLean(rec(4, 3, 0.5))).toBe('few')
     expect(openingLean(rec(0, 0, 0.5))).toBe('few')
     expect(openingLean(rec(300, 159, 0.5))).toBe('level')
-    expect(openingLean(rec(10, 6, 0.5))).toBe('level')
+    expect(openingLean(rec(100, 53, 0.5))).toBe('level')
+    // Any gap of 4 points or more leans once there are 5 games, settled or not.
+    expect(openingLean(rec(10, 6, 0.5))).toBe('slightly-above')
   })
 })
 
