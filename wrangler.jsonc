@@ -1,0 +1,15 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "boostelo",
+  "compatibility_date": "2026-12-07",
+  // Static site only: no Worker script, Cloudflare serves the built files.
+  "assets": {
+    "directory": "./dist",
+    // Unknown paths fall back to index.html, so client-side routes work.
+    "not_found_handling": "single-page-application"
+  },
+  "routes": [
+    { "pattern": "boostelo.app", "custom_domain": true },
+    { "pattern": "www.boostelo.app", "custom_domain": true }
+  ]
+}
