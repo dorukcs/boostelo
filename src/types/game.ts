@@ -1,5 +1,12 @@
 export type Platform = 'chesscom' | 'lichess'
 
+export interface FetchedGames {
+  /** Newest first. */
+  games: Game[]
+  /** False when a limit cut the history short. */
+  complete: boolean
+}
+
 /** BoostElo only analyses rapid and blitz, and never mixes them. */
 export type TimeClass = 'rapid' | 'blitz'
 
@@ -24,7 +31,11 @@ export interface Game {
   outcome: Outcome
   /** How the game ended, as the platform reports it (e.g. "resigned", "outoftime"). */
   termination: string
+  /** The player's rating going into the game (the one expected scores use). */
   playerRating: number
+  /** The player's rating once the game was over. */
+  ratingAfter: number
+  /** The opponent's rating; on Chess.com this is their rating after the game, a few points off. */
   opponentRating: number
   opponentName: string
   /** Seconds. */

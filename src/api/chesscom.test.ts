@@ -1,6 +1,8 @@
 import { describe, expect, it, vi } from 'vitest'
+import type { Game } from '../types/game'
 import {
   fetchChessComGames,
+  fillPreGameRatings,
   normaliseChessComGame,
   openingNameFromUrl,
   parseTimeControl,
@@ -68,6 +70,7 @@ describe('normaliseChessComGame', () => {
       outcome: 'loss',
       termination: 'resigned',
       playerRating: 1400,
+      ratingAfter: 1400,
       opponentRating: 1450,
       opponentName: 'Bob',
       endedAt: 1_700_000_000_000,
@@ -113,17 +116,58 @@ describe('fetchChessComGames', () => {
       }
       return Response.json({ games: [game({ uuid: url, end_time: url.endsWith('03') ? 3 : 2 })] })
     })
-    const games = await fetchChessComGames('Alice', { maxMonths: 2, fetchFn: fetchFn as typeof fetch })
+    const { games, complete } = await fetchChessComGames('Alice', { maxMonths: 2, fetchFn: fetchFn as typeof fetch })
     expect(fetchFn.mock.calls.map((c) => c[0])).toEqual([
       'https://api.chess.com/pub/player/alice/games/archives',
       'm/2024/03',
       'm/2024/02',
     ])
     expect(games.map((g) => g.id)).toEqual(['chesscom:m/2024/03', 'chesscom:m/2024/02'])
+    expect(complete).toBe(false)
+  })
+
+  it('stops once maxGames are collected and says the history is incomplete', async () => {
+    const fetchFn = vi.fn(async (url: string) =>
+      url.endsWith('/archives')
+        ? Response.json({ archives: ['m/1', 'm/2', 'm/3'] })
+        : Response.json({ games: [game({ uuid: `${url}a` }), game({ uuid: `${url}b` })] }),
+    )
+    const res = await fetchChessComGames('alice', { maxGames: 3, fetchFn: fetchFn as typeof fetch })
+    expect(fetchFn).toHaveBeenCalledTimes(3) // archives + two months
+    expect(res.games).toHaveLength(3)
+    expect(res.complete).toBe(false)
+  })
+
+  it('is complete when every month was fetched', async () => {
+    const fetchFn = async (url: string) =>
+      url.endsWith('/archives') ? Response.json({ archives: ['m/1'] }) : Response.json({ games: [game()] })
+    const res = await fetchChessComGames('alice', { maxGames: 5, fetchFn: fetchFn as typeof fetch })
+    expect(res.complete).toBe(true)
   })
 
   it('reports unknown players', async () => {
     const fetchFn = async () => new Response('{}', { status: 404 })
     await expect(fetchChessComGames('nobody', { fetchFn })).rejects.toBeInstanceOf(PlayerNotFoundError)
+  })
+})
+
+describe('fillPreGameRatings', () => {
+  const g = (id: string, timeClass: Game['timeClass'], ratingAfter: number) =>
+    ({ id, timeClass, playerRating: ratingAfter, ratingAfter }) as Game
+
+  it('starts each game from the previous same-class game’s rating', () => {
+    // Newest first.
+    const out = fillPreGameRatings([
+      g('r3', 'rapid', 1420),
+      g('b1', 'blitz', 1300),
+      g('r2', 'rapid', 1410),
+      g('r1', 'rapid', 1400),
+    ])
+    expect(out.map((x) => [x.id, x.playerRating, x.ratingAfter])).toEqual([
+      ['r3', 1410, 1420],
+      ['b1', 1300, 1300],
+      ['r2', 1400, 1410],
+      ['r1', 1400, 1400],
+    ])
   })
 })

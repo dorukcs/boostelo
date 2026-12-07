@@ -1,5 +1,5 @@
 import { Chess } from 'chess.js'
-import type { Colour, Game, Outcome } from '../types/game'
+import type { Colour, FetchedGames, Game, Outcome } from '../types/game'
 import { checkResponse, type FetchFn } from './errors'
 
 const BASE = 'https://api.chess.com/pub/player'
@@ -103,7 +103,9 @@ export function normaliseChessComGame(raw: ChessComGame, username: string): Game
     outcome,
     // A win's cause ("resigned", "timeout") is recorded on the loser's side.
     termination: outcome === 'win' ? opponent.result : me.result,
+    // Chess.com only reports ratings after the game; fillPreGameRatings sets playerRating properly.
     playerRating: me.rating,
+    ratingAfter: me.rating,
     opponentRating: opponent.rating,
     opponentName: opponent.username,
     timeControl,
@@ -117,20 +119,37 @@ export function normaliseChessComGame(raw: ChessComGame, username: string): Game
   }
 }
 
+/**
+ * Chess.com gives each game's rating after it finished. A game's starting rating is the
+ * rating after the player's previous game in the same time class. Games must be newest first;
+ * the oldest game of each class keeps its after-rating, as there is nothing earlier to use.
+ */
+export function fillPreGameRatings(games: Game[]): Game[] {
+  const lastAfter = new Map<string, number>()
+  const filled = games.slice().reverse().map((g) => {
+    const before = lastAfter.get(g.timeClass)
+    lastAfter.set(g.timeClass, g.ratingAfter)
+    return before === undefined ? g : { ...g, playerRating: before }
+  })
+  return filled.reverse()
+}
+
 export interface FetchOptions {
   /** Only the newest N monthly archives. Default: all of them. */
   maxMonths?: number
+  /** Stop once at least this many games are collected, and keep only the newest this many. */
+  maxGames?: number
   signal?: AbortSignal
   fetchFn?: FetchFn
-  /** Called after each monthly archive, so the UI can show progress. */
-  onProgress?: (done: number, total: number) => void
+  /** Called after each monthly archive with months fetched, total months and games collected so far. */
+  onProgress?: (done: number, total: number, games: number) => void
 }
 
 /**
  * Fetches a player's rapid and blitz games, newest month first.
  * Requests run one at a time, as Chess.com asks of API clients.
  */
-export async function fetchChessComGames(username: string, opts: FetchOptions = {}): Promise<Game[]> {
+export async function fetchChessComGames(username: string, opts: FetchOptions = {}): Promise<FetchedGames> {
   const fetchFn = opts.fetchFn ?? fetch
   const user = encodeURIComponent(username.trim().toLowerCase())
   const archivesUrl = `${BASE}/${user}/games/archives`
@@ -141,6 +160,7 @@ export async function fetchChessComGames(username: string, opts: FetchOptions = 
 
   const months = archives.slice().reverse().slice(0, opts.maxMonths ?? archives.length)
   const games: Game[] = []
+  let complete = months.length === archives.length
   for (const [i, monthUrl] of months.entries()) {
     const monthRes = await fetchFn(monthUrl, { signal: opts.signal })
     checkResponse(monthRes, monthUrl, username)
@@ -149,7 +169,15 @@ export async function fetchChessComGames(username: string, opts: FetchOptions = 
       const game = normaliseChessComGame(raw, username)
       if (game) games.push(game)
     }
-    opts.onProgress?.(i + 1, months.length)
+    opts.onProgress?.(i + 1, months.length, games.length)
+    if (opts.maxGames !== undefined && games.length >= opts.maxGames) {
+      complete = i === months.length - 1 && complete && games.length === opts.maxGames
+      break
+    }
   }
-  return games.sort((a, b) => b.endedAt - a.endedAt)
+  const newest = games.sort((a, b) => b.endedAt - a.endedAt)
+  return {
+    games: fillPreGameRatings(opts.maxGames === undefined ? newest : newest.slice(0, opts.maxGames)),
+    complete,
+  }
 }
