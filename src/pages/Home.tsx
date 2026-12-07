@@ -19,10 +19,11 @@ export function Home() {
       <div className="mb-10">
         <Logo size="lg" />
       </div>
-      <h1 className="text-[clamp(1.625rem,8.2vw,2.25rem)] font-bold tracking-tight sm:text-5xl">
-        Understand your game.
+      {/* Sized to the screen so each line stays whole on phones; Safari draws the system font wider than Chrome. */}
+      <h1 className="text-[clamp(1.5rem,7.2vw,2.25rem)] font-bold tracking-tight sm:text-5xl">
+        <span className="whitespace-nowrap">Understand your game.</span>
         <br />
-        <span className="text-brand">Improve your rating.</span>
+        <span className="whitespace-nowrap text-brand">Improve your rating.</span>
       </h1>
       <p className="mt-4 text-zinc-400">Free chess coaching from your own Chess.com and Lichess games: find your weaknesses in rapid and blitz.</p>
 
