@@ -114,11 +114,7 @@ export function Footer() {
         <a href="https://github.com/lichess-org/chessground" className="underline hover:text-zinc-400">
           chessground
         </a>{' '}
-        (GPL-3.0) · Pieces: chessnut by Alexis Luengas (
-        <a href="/pieces/chessnut/LICENSE.txt" className="underline hover:text-zinc-400">
-          Apache 2.0
-        </a>
-        ) ·{' '}
+        (GPL-3.0) · Pieces by Colin M.L. Burnett (GPLv2+) ·{' '}
         <a href="/licences.txt" className="underline hover:text-zinc-400">
           All licences
         </a>

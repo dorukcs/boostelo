@@ -61,6 +61,6 @@ scripts/      Copying the engine, building the puzzle files, the licence notices
 
 GPL-3.0-or-later (see `LICENSE`). BoostElo ships [Stockfish](https://stockfishchess.org) through
 [stockfish.js](https://github.com/nmrugg/stockfish.js) and
-[chessground](https://github.com/lichess-org/chessground), all GPL-3.0; the chessnut pieces by
-Alexis Luengas (Apache 2.0); and puzzles from the Lichess puzzle database (CC0). Every bundled
+[chessground](https://github.com/lichess-org/chessground), all GPL-3.0; the pieces by Colin M.L.
+Burnett (GPLv2+), which ship with chessground; and puzzles from the Lichess puzzle database (CC0). Every bundled
 library's licence is collected into `/licences.txt` at build time.
