@@ -82,29 +82,29 @@ const OWN_CANDIDATES = 30
  * Reasons
  * ---------------------------------------------------------------------------------------------- */
 
-function verdictWords(c: CategoryResult | undefined, profile: SkillProfile | null): string {
+/** `them`: who the skills were compared with (players at the player's rating, or their opponents). */
+function verdictWords(c: CategoryResult | undefined, profile: SkillProfile | null, them: string): string {
   if (!c) return ''
   switch (focusKind(c)) {
     case 'weakness':
       return 'a weakness of yours'
     case 'likely':
-      return 'slightly worse than players at your rating'
     case 'lean':
-      return 'slightly worse than players at your rating'
+      return `slightly worse than ${them}`
     case 'higher':
       return 'where players rated 200 higher pull ahead'
     case 'relative':
       // Only the profile's first focus is "the thinnest margin"; a skill trained by choice may be a strength.
-      if (profile?.focus[0]?.id === c.id) return c.verdict === 'strength' ? 'your thinnest margin' : 'level with players at your rating'
-      return c.verdict === 'strength' ? 'one of your strengths' : c.verdict === 'neutral' ? 'level with players at your rating' : ''
+      if (profile?.focus[0]?.id === c.id) return c.verdict === 'strength' ? 'your thinnest margin' : `level with ${them}`
+      return c.verdict === 'strength' ? 'one of your strengths' : c.verdict === 'neutral' ? `level with ${them}` : ''
   }
 }
 
-function reasonFor(focus: Focus, profile: SkillProfile | null): string {
+function reasonFor(focus: Focus, profile: SkillProfile | null, them: string): string {
   if (!focus.skill) return 'General tactics'
   // A focus from the comparison with stronger players carries that comparison.
   const c = profile?.focus.find((x) => x.id === focus.skill) ?? profile?.categories.find((x) => x.id === focus.skill)
-  const words = verdictWords(c, profile)
+  const words = verdictWords(c, profile, them)
   return `${SKILL[focus.skill].name}${words ? `: ${words}` : ''}`
 }
 
@@ -121,7 +121,7 @@ export function Puzzles({ games, analysisHref, skillsHref }: { games: Game[]; an
   const train = asked && asked in SKILL ? (asked as CategoryId) : null
   // The page opens on the player's own mistakes; training links ask for the picked set.
   const [mode, setMode] = useState<Mode>(train || params.get('source') === 'picked' ? 'picked' : 'own')
-  const { profile, analysed } = useSkillProfile(games)
+  const { profile, analysed, base } = useSkillProfile(games)
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -141,13 +141,16 @@ export function Puzzles({ games, analysisHref, skillsHref }: { games: Game[]; an
         </p>
       </div>
       {mode === 'picked' ? (
-        <Picked games={games} profile={profile} analysed={analysed} skillsHref={skillsHref} train={train} />
+        <Picked games={games} profile={profile} them={base.them} analysed={analysed} skillsHref={skillsHref} train={train} />
       ) : (
         <Own games={games} analysisHref={analysisHref} />
       )}
     </div>
   )
 }
+
+/** The puzzle set stops at about 3000 (scripts/build-puzzles.mjs), so above this the hardest are all there is. */
+const TOP_PUZZLES = 2900
 
 /** The player's latest rating, for choosing puzzle difficulty. */
 const ratingOf = (games: Game[]) => games[0]?.ratingAfter ?? games[0]?.playerRating ?? 1500
@@ -162,9 +165,10 @@ function mainOpenings(games: Game[], n = 2): string[] {
   return [...counts.entries()].sort((a, b) => b[1] - a[1]).slice(0, n).map(([f]) => f)
 }
 
-function Picked({ games, profile, analysed, skillsHref, train }: {
+function Picked({ games, profile, them, analysed, skillsHref, train }: {
   games: Game[]
   profile: SkillProfile | null
+  them: string
   analysed: number
   skillsHref: string
   train: CategoryId | null
@@ -207,7 +211,7 @@ function Picked({ games, profile, analysed, skillsHref, train }: {
           const picked = pickNear(lists.flat(), rating, perFocus, seen, seed)
           // Time trouble is trained against a clock: the pressure is the point.
           const seconds = f.skill === 'timeTrouble' ? TIME_TROUBLE_SECONDS : undefined
-          groups.push(picked.map((raw) => ({ ...fromLichess(raw, reasonFor(f, profile)), seconds })))
+          groups.push(picked.map((raw) => ({ ...fromLichess(raw, reasonFor(f, profile, them)), seconds })))
         }
         // Interleave the focuses, so a session isn't all one theme.
         const mixed: Puzzle[] = [...review]
@@ -230,7 +234,9 @@ function Picked({ games, profile, analysed, skillsHref, train }: {
       <Card>
         <p className="text-sm text-zinc-300">
           {single && <span className="text-zinc-100">Only one skill this session. </span>}
-          Around your rating ({rating}), training{' '}
+          {rating >= TOP_PUZZLES
+            ? `With the hardest puzzles in the set (your rating, ${rating}, is above most of them), training `
+            : `Around your rating (${rating}), training `}
           {focus.map((f, i) => (
             <span key={i}>
               {i > 0 && (i === focus.length - 1 ? ' and ' : ', ')}

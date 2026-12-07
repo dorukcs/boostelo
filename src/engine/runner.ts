@@ -12,7 +12,7 @@ import { analyseMoves, Stockfish } from './stockfish'
  */
 export const NODES = 50_000
 
-/** How many engines run at once: Balanced leaves a core free; phones and tablets get fewer. */
+/** How many engines run at once: Gentle about half the cores, Balanced all but one, Fast all; phones and tablets get fewer. */
 export type Speed = 'gentle' | 'balanced' | 'fast'
 
 export interface Settings {
@@ -49,7 +49,7 @@ const clamp = (n: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, n
 
 /** Engines to run for each speed on this device. */
 export function enginesForSpeed(speed: Speed, d = device()): number {
-  if (speed === 'gentle') return 1
+  if (speed === 'gentle') return d.handheld ? clamp(Math.floor(d.cores / 2), 1, 2) : clamp(Math.floor(d.cores / 2), 1, 8)
   if (speed === 'fast') return d.handheld ? clamp(d.cores - 1, 1, 5) : clamp(d.cores, 1, 16)
   return d.handheld ? clamp(d.cores - 1, 1, 3) : clamp(d.cores - 1, 1, 12)
 }

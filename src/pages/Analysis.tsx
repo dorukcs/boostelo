@@ -200,7 +200,7 @@ const SPEED_LABEL: Record<Speed, string> = { gentle: 'Gentle', balanced: 'Balanc
 
 function speedInfo(speed: Speed, n: number): string {
   const games = `${n} ${n === 1 ? 'game' : 'games'} at a time on this device`
-  if (speed === 'gentle') return `${games}. Easiest on the battery and on older computers, but the slowest.`
+  if (speed === 'gentle') return `${games}, about half the cores. Easier on the battery and keeps the device cool, but slower.`
   if (speed === 'fast') return `${games}, using every core. The quickest; the device may get warm and fans may spin.`
   return `${games}, leaving a core free for everything else you're doing. The default.`
 }
