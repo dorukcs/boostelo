@@ -7,7 +7,7 @@ import { pct, possessive, RESULT_COLOUR, shortDate } from '../lib/format'
 import { followLink } from '../lib/router'
 import { pickedHref, SKILL, trainHref } from '../lib/skills'
 import { MIN_PROFILE_GAMES, useSkillProfile, type SkillProfileState } from '../lib/useSkillProfile'
-import { higherWho, OPPONENTS, useWho, type Who } from '../lib/useBenchmark'
+import { higherWho, OPPONENTS, useCompareWith, type Who } from '../lib/useBenchmark'
 import { CompareWithToggle } from '../components/CompareWith'
 import type { Game } from '../types/game'
 
@@ -39,7 +39,7 @@ function summary(c: CategoryResult, who: Who = OPPONENTS): string {
     const from = c.id === 'converting' ? 'clearly winning' : 'clearly lost'
     const mine = o.games ? pct(o.points / o.games) : '–'
     const theirs = o.opponentGames ? pct(o.opponentPoints / o.opponentGames) : '–'
-    const base = who.higher
+    const base = who.database
       ? `From ${from} positions you scored ${mine} of the points (${gamesLabel(o.games)}); ${who.them}, from the same, about ${theirs}.`
       : `From ${from} positions you scored ${mine} of the points (${gamesLabel(o.games)}); your opponents, from the same, ${theirs} (${gamesLabel(o.opponentGames)}).`
     return c.excessPerGame > 0
@@ -70,8 +70,8 @@ function caveat(c: CategoryResult, games: number): string | null {
 
 const FOCUS_HEADING: Record<FocusKind, string> = {
   weakness: 'Your biggest weakness',
-  likely: 'Where you slip more than your opponents',
-  lean: 'Where you slip slightly more than your opponents',
+  likely: 'Where you slip more than players at your rating',
+  lean: 'Where you slip slightly more than players at your rating',
   higher: 'Where players rated 200 higher pull ahead',
   relative: 'Your best training opportunity',
 }
@@ -107,12 +107,12 @@ export function SkillCard({ player, games, skillsHref, analysisHref, puzzlesHref
           <p className="mt-1 text-2xl font-semibold tracking-tight">{SKILL[top.id].name}</p>
           {kind === 'relative' && (
             <p className="mt-2 max-w-3xl text-sm text-zinc-400">
-              No weakness stands out: you match or beat your opponents everywhere we measure. This is where your
-              margin over them is thinnest, so it's the best place to gain more.
+              No weakness stands out: you match or beat {state.base.them} everywhere we measure. This is where
+              your margin over them is thinnest, so it's the best place to gain more.
             </p>
           )}
           <p className="mt-2 max-w-3xl text-sm text-zinc-300">
-            {summary(top, (top.against === 'higher' && higherWho(state.bench)) || OPPONENTS)}
+            {summary(top, (top.against === 'higher' && higherWho(state.bench)) || state.base)}
           </p>
           {caveat(top, profile.games) && kind !== 'relative' && (
             <p className="mt-1 text-xs text-zinc-500">{caveat(top, profile.games)}</p>
@@ -252,8 +252,9 @@ export function Skills({ games, analysisHref, openingsHref, puzzlesHref }: {
     if (a.status === 'idle') start()
   }, [a.status])
   const state = useSkillProfile(games)
-  const who = useWho(state.bench)
+  const [choice] = useCompareWith()
   const higher = higherWho(state.bench)
+  const who = (choice === 'higher' && higher) || state.base
   const { profile } = state
   if (!profile) return <NotReady state={state} analysisHref={analysisHref} title="Skills" />
 
@@ -275,10 +276,10 @@ export function Skills({ games, analysisHref, openingsHref, puzzlesHref }: {
             ). This page updates as more games finish
           </>
         )}
-        . Every skill is compared with your opponents in the same games: players at your level, in the same
-        kinds of positions, or with players rated 200 higher, to see where the next step up is.
+        . Every skill is compared with Lichess players at your rating in the same kinds of positions, or with
+        players rated 200 higher, to see where the next step up is.
       </p>
-      <CompareWithToggle bench={state.bench} />
+      <CompareWithToggle bench={state.bench} level />
 
       {profile.focus.length > 0 && (
         <Card>
@@ -294,7 +295,7 @@ export function Skills({ games, analysisHref, openingsHref, puzzlesHref }: {
                     <VerdictChip {...verdictTone(c)} className="w-32">
                       {verdictLabel(c)}
                     </VerdictChip>
-                    <span className="text-zinc-400">{focusReason(c, i, profile.focus, c.against === 'higher' && higher ? higher : OPPONENTS)}</span>
+                    <span className="text-zinc-400">{focusReason(c, i, profile.focus, c.against === 'higher' && higher ? higher : state.base)}</span>
                   </li>
                 ))}
               </ol>
@@ -309,7 +310,7 @@ export function Skills({ games, analysisHref, openingsHref, puzzlesHref }: {
           </div>
           <p className="mt-3 text-xs text-zinc-500">
             Clear weaknesses come first, then the skill where players rated 200 higher pull furthest ahead of you,
-            then skills where you're slightly worse than your opponents, then where your edge over them is smallest.
+            then skills where you're slightly worse than {state.base.them}, then where your edge over them is smallest.
           </p>
         </Card>
       )}
@@ -353,14 +354,16 @@ export function Skills({ games, analysisHref, openingsHref, puzzlesHref }: {
       <Card title="How to read this">
         <ul className="space-y-2 text-sm text-zinc-400">
           <li>
-            Your opponents are the benchmark because matchmaking pairs you with players of a similar rating. Some
+            The benchmark is Lichess players at your rating, from games in the Lichess open database. Some
             situations are easier for everyone (the opening, for example), so comparing with them shows what's
-            yours rather than what's normal at your level.
+            yours rather than what's normal at your level. Lichess analysed those games with a deeper engine
+            that finds about 10% more mistakes than ours, so their rates are scaled to ours.{' '}
+            {state.base.database ? '' : 'Until the comparison data is available, the benchmark is your opponents in the same games.'}
           </li>
           <li>
             Mistakes are compared at the same balance: your moves in roughly level positions against theirs in
             roughly level positions, and so on. Weaknesses are ranked by how many winning chances they cost you
-            beyond what your opponents lose the same way.
+            beyond what {state.base.them} lose the same way.
           </li>
           <li>
             "Slightly better" or "slightly worse" means a gap of at least 1.5 mistakes per 100 moves (4 points for
@@ -558,7 +561,7 @@ function OutcomeBars({ c, who }: { c: CategoryResult; who: Who }) {
     <div className="space-y-1">
       {rows.map((r) => (
         <div key={r.label} className="flex items-center gap-2 text-xs">
-          <span className="w-16 shrink-0 text-zinc-500">{r.label}</span>
+          <span className="w-20 shrink-0 text-zinc-500">{r.label}</span>
           <div className="h-2 flex-1 rounded-full bg-zinc-800">
             {r.games > 0 && (
               <div className="h-2 rounded-full" style={{ width: `${(r.points / r.games) * 100}%`, background: r.colour }} />
@@ -566,7 +569,7 @@ function OutcomeBars({ c, who }: { c: CategoryResult; who: Who }) {
           </div>
           <span className="w-28 shrink-0 text-right tabular-nums text-zinc-400">
             {r.games ? pct(r.points / r.games) : '–'}
-            {r.label === who.label && who.higher ? ' (estimate)' : ` of ${gamesLabel(r.games)}`}
+            {r.label === who.label && who.database ? '' : ` of ${gamesLabel(r.games)}`}
           </span>
         </div>
       ))}

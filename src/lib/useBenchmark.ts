@@ -3,7 +3,8 @@ import {
   loadBenchmarks,
   placeOnScale,
   pool,
-  rateFactor,
+  rates,
+  ENGINE_ERROR_RATIO,
   TARGET_GAP,
   type BenchmarkData,
   type Pooled,
@@ -113,17 +114,20 @@ export function benchmarkFor(games: Game[], analysed: AnalysedGame[], data: Benc
 }
 
 /** Skills against the stronger players (see weaknesses.ts). */
-export function skillTarget(b: Benchmark): SkillTarget | undefined {
-  const l = b.levelPool.engine
-  const t = b.targetPool.engine
-  if (!l || !t) return undefined
+/** Skills against the database's players in a pool: at the player's level or 200 above. */
+export function skillTarget(p: Pooled): SkillTarget | undefined {
+  const e = p.engine
+  if (!e) return undefined
   return {
-    rateFactor: (id, weights) => rateFactor(l, t, id, weights),
-    pointsShift: (id) => {
-      const [lg, lp] = l[id]
-      const [tg, tp] = t[id]
-      return lg >= 100 && tg >= 100 ? tp / tg - lp / lg : null
+    expectedErrors: (id, weights) => {
+      const r = rates(e.moves[id], e.errors[id])
+      return r && weights.reduce((sum, w, i) => sum + w * r[i], 0)
     },
+    outcome: (id) => {
+      const [games, points] = e[id]
+      return games >= 100 ? { share: points / games, games } : null
+    },
+    engineRatio: ENGINE_ERROR_RATIO,
   }
 }
 
@@ -137,14 +141,19 @@ export interface Who {
   /** A short label for charts: "Opponents" or "Rated 1750". */
   label: string
   higher: boolean
+  /** Players from the Lichess database rather than the opponents in the player's own games. */
+  database: boolean
 }
 
-export const OPPONENTS: Who = { them: 'your opponents', label: 'Opponents', higher: false }
+export const OPPONENTS: Who = { them: 'your opponents', label: 'Opponents', higher: false, database: false }
+
+/** The database's players at the player's own level (Skills' default). */
+export const LEVEL: Who = { them: 'players at your rating', label: 'Your rating', higher: false, database: true }
 
 export function higherWho(bench: BenchmarkState): Who | null {
   if (bench.kind !== 'ready') return null
   const r = Math.round(bench.bench.target / 25) * 25
-  return { them: `players rated about ${r}`, label: `Rated ${r}`, higher: true }
+  return { them: `players rated about ${r}`, label: `Rated ${r}`, higher: true, database: true }
 }
 
 /** The page's choice, falling back to the opponents while the stronger players aren't available. */
