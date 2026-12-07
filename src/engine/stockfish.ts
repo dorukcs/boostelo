@@ -15,6 +15,8 @@ export class Stockfish {
   private worker: Worker
   private waiting: { match: (line: string) => boolean; resolve: () => void } | null = null
   private lastScore: Eval | null = null
+  /** Extra handler for every line while a multi-line search runs. */
+  private listener: ((line: string) => void) | null = null
 
   private constructor() {
     this.worker = new Worker(ENGINE_URL)
@@ -42,6 +44,7 @@ export class Stockfish {
   }
 
   private onLine(line: string) {
+    this.listener?.(line)
     if (line.startsWith('info') && line.includes(' score ') && !line.includes('bound')) {
       const m = / score (cp|mate) (-?\d+)/.exec(line)
       if (m) this.lastScore = m[1] === 'cp' ? { cp: Number(m[2]) } : { mate: Number(m[2]) }
@@ -74,6 +77,26 @@ export class Stockfish {
       score: this.lastScore ?? { cp: 0 },
       best: best && best !== '(none)' ? best : null,
     }
+  }
+
+  /**
+   * The engine's `lines` best moves in a position (FEN), each with its score from the side to
+   * move, best first. Used to check that a puzzle has one clearly best move.
+   */
+  async topMoves(fen: string, nodes: number, lines = 2): Promise<{ move: string; score: Eval }[]> {
+    const found = new Map<number, { move: string; score: Eval }>()
+    this.listener = (line) => {
+      if (!line.startsWith('info') || line.includes('bound')) return
+      const m = / multipv (\d+) .*?score (cp|mate) (-?\d+).*? pv (\S+)/.exec(line)
+      if (m) found.set(Number(m[1]), { move: m[4], score: m[2] === 'cp' ? { cp: Number(m[3]) } : { mate: Number(m[3]) } })
+    }
+    this.send('ucinewgame')
+    this.send(`setoption name MultiPV value ${lines}`)
+    this.send(`position fen ${fen}`)
+    await this.command(`go nodes ${nodes}`, (l) => l.startsWith('bestmove'))
+    this.listener = null
+    this.send('setoption name MultiPV value 1')
+    return [...found.entries()].sort((a, b) => a[0] - b[0]).map(([, v]) => v)
   }
 
   stop() {
