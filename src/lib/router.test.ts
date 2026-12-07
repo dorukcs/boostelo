@@ -54,15 +54,15 @@ describe('dashboardPath', () => {
 
 describe('comparePath', () => {
   it('round-trips two players on different sites', () => {
-    const path = comparePath({ platform: 'chesscom', username: 'alice' }, { platform: 'lichess', username: 'b o' }, { mode: 'blitz', count: 250 })
-    expect(path).toBe('/chesscom/alice/compare/lichess/b%20o?mode=blitz&games=250')
+    const path = comparePath({ platform: 'chesscom', username: 'alice' }, { platform: 'lichess', username: 'b o' }, { mode: 'blitz', count: 500 })
+    expect(path).toBe('/chesscom/alice/compare/lichess/b%20o?mode=blitz&games=500')
     const [p, q] = path.split('?')
     expect(parseRoute(p, `?${q}`)).toEqual({
       page: 'compare',
       a: { platform: 'chesscom', username: 'alice' },
       b: { platform: 'lichess', username: 'b o' },
       mode: 'blitz',
-      count: 250,
+      count: 500,
     })
   })
   it('falls back home when the second player is missing or on an unknown site', () => {

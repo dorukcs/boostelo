@@ -88,7 +88,7 @@ Cloudflare serves `dist/` as static files, and unknown paths fall back to `index
 
 - **Rapid and blitz are always analysed separately, never combined.** Every page follows the
   rapid/blitz toggle. Bullet, daily and variant games are excluded.
-- **Players choose how many recent games to analyse:** 50, 100 (the default), 250, 500,
+- **Players choose how many recent games to analyse:** 50, 100, 250 (the default), 500,
   1000 or all. This applies per game type.
 - **Every statistic shows its sample size.** Small samples get uncertainty (intervals or
   shrinkage), not bare percentages.
@@ -185,8 +185,7 @@ Cloudflare serves `dist/` as static files, and unknown paths fall back to `index
    from the first 3 GB of a Lichess monthly database file, reusing `src/analytics` so every number means the
    same. Per 100-point band: mistakes by skill and win% band (games Lichess analysed), converting/defending,
    and behaviour groups' score vs expected (moments). Pages pool the band
-   ±1. Placing the player: a Lichess player's rating; a Chess.com player (another scale) by the Lichess band
-   whose mistake rate matches their opponents' (`placeOnScale`, needs 20 analysed games; our Quick engine finds `engineErrorRatio(rating)` times the database's rate: 0.92 on average over 20 Lichess players, about 1.0 near 1000 falling to 0.84 near 2000, players ±0.11 around it, so placement is rough, ±200, and the page says so). Skills compare
+   ±1. Placing the player: their rating on their own site, and +200 on that site (the pages say "players rated about 1600" in the player's own site's terms). Chess.com ratings are converted to Lichess's scale by `analytics/ratingScale.ts` from published studies of players on both sites (blitz: ChessGoals' table; rapid: EloPlus Chess's same-username 10+0 fit, then chessanalysis.co's slope above Lichess 1600), give or take about 100; the note under the toggle shows the Lichess figure. Our Quick engine finds `engineErrorRatio(rating)` times the database's mistake rate (0.92 on average over 20 Lichess players, about 1.0 near 1000 falling to 0.84 near 2000, players ±0.11 around it). Skills compare
    with the database's players, not the opponents (the owner's call): at the player's level by default, or 200
    higher; their rates per win% band times `engineErrorRatio` at the pool's rating for games our engine analysed (games with
    Lichess evals use the rate as is), and their converting/defending share (`SkillTarget`). The opponents

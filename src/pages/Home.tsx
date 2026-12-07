@@ -56,7 +56,7 @@ export function Home() {
           </button>
         </div>
         <div className="flex flex-wrap items-center gap-3 pt-1">
-          <span className="text-sm text-zinc-400">Analyse my last</span>
+          <span className="text-sm text-zinc-400">Recent games</span>
           <Segmented
             label="Number of recent games to analyse"
             size="sm"
@@ -64,7 +64,6 @@ export function Home() {
             onChange={(v) => setCount(v === 'all' ? 'all' : Number(v))}
             options={GAME_COUNTS.map((c) => ({ id: String(c), label: c === 'all' ? 'All' : String(c) }))}
           />
-          <span className="text-sm text-zinc-400">games</span>
         </div>
         <p className="pt-2 text-xs text-zinc-500">Free · No sign-up · Uses public game data only</p>
       </form>

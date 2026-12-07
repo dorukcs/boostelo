@@ -181,7 +181,7 @@ export function BehaviourPage({ games, analysisHref }: { games: Game[]; analysis
   }, [a.status])
   const { analysed, total } = useAnalysedGames(games)
   const enough = analysed.length >= MIN_PROFILE_GAMES
-  const bench = useBenchmark(games, analysed)
+  const bench = useBenchmark(games)
   const who = useWho(bench)
   const ready = bench.kind === 'ready' ? bench.bench : null
   const own = useMemo(() => behaviour(games, phasesOf, enough ? analysed : null), [games, analysed, enough])

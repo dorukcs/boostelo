@@ -1,6 +1,4 @@
 import type { TimeClass } from '../types/game'
-import { band as winBand, BANDS, type AnalysedGame } from './weaknesses'
-import { ERROR_LOSS } from './weaknesses'
 
 /**
  * Rating-band benchmarks: how Lichess players at each rating play, from the Lichess open database
@@ -167,43 +165,6 @@ export function engineErrorRatio(rating: number): number {
  * 2.4% more mistakes (477 against 466 on 59 games; Lichess 498).
  */
 const RECHECK_SHIFT = 1.024
-
-export function placeOnScale(
-  analysed: AnalysedGame[],
-  data: BenchmarkData,
-  engineRatio: (rating: number) => number = engineErrorRatio,
-): number | null {
-  const moves = Array<number>(BANDS.length + 1).fill(0)
-  let errors = 0
-  for (const a of analysed) {
-    for (const f of a.opponent) {
-      moves[winBand(f.before)]++
-      if (f.loss >= ERROR_LOSS) errors++
-    }
-  }
-  if (sum(moves) < 500) return null
-  // Expected opponent mistakes at each band's rates, from low ratings to high (they fall).
-  const points: { rating: number; expected: number }[] = []
-  for (const k of Object.keys(data.bands).map(Number).sort((a, b) => a - b)) {
-    const e = data.bands[k].engine
-    const r = e && rates(e.moves.all, e.errors.all)
-    if (!r) continue
-    const rating = k + data.bandWidth / 2
-    // On our engine's footing: what it would find in players at this rating.
-    points.push({ rating, expected: engineRatio(rating) * sum(moves.map((m, i) => m * r[i])) })
-  }
-  if (points.length < 2) return null
-  if (errors >= points[0].expected) return points[0].rating
-  for (let i = 1; i < points.length; i++) {
-    const a = points[i - 1]
-    const b = points[i]
-    if (errors <= a.expected && errors >= b.expected) {
-      const t = a.expected === b.expected ? 0 : (a.expected - errors) / (a.expected - b.expected)
-      return Math.round(a.rating + t * (b.rating - a.rating))
-    }
-  }
-  return points[points.length - 1].rating
-}
 
 /** Mean and its standard error from moments; null when too few. */
 export function meanOf(m: Moments | undefined, min = 30): { mean: number; se: number; n: number } | null {
