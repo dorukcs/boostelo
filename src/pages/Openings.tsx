@@ -83,7 +83,7 @@ export function Openings({ games }: { games: Game[] }) {
             exactly as expected, shown from {MIN_PERFORMANCE_GAMES} games.
           </li>
           <li>
-            Opening names come from the platform. "Unnamed lines" are games it named only by the opening, shown with the moves most of them share. These are associations, not causes: a low score with an opening can come from the positions it
+            Opening names come from the platform. Games it names only by the opening are listed by the moves most of them share. These are associations, not causes: a low score with an opening can come from the positions it
             leads to, from the opponents who allow it, or from chance.
           </li>
         </ul>
@@ -263,19 +263,9 @@ function FamilyDetail({ family, colour }: { family: OpeningFamily; colour: Colou
                 <StatsRow
                   stats={v}
                   name={
-                    v.name === NO_VARIATION ? (
-                      <span className="block min-w-0 pl-5 text-sm text-zinc-300">
-                        <span className="block truncate">Unnamed lines</span>
-                        {v.line.length > 0 && (
-                          <span className="block truncate font-mono text-xs text-zinc-500">
-                            {v.record.games > 1 ? 'mostly ' : ''}
-                            {formatLine(v.line)}
-                          </span>
-                        )}
-                      </span>
-                    ) : (
-                      <span className="truncate pl-5 text-sm text-zinc-300">{v.name}</span>
-                    )
+                    <span className="truncate pl-5 text-sm text-zinc-300">
+                      {v.name !== NO_VARIATION ? v.name : v.line.length > 0 ? formatLine(v.line) : 'Other lines'}
+                    </span>
                   }
                 />
               </li>
