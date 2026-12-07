@@ -101,7 +101,20 @@ export function Footer() {
         (GPL-3.0) via{' '}
         <a href="https://github.com/nmrugg/stockfish.js" className="underline hover:text-zinc-400">
           stockfish.js
+        </a>{' '}
+        · Puzzles from the{' '}
+        <a href="https://database.lichess.org/#puzzles" className="underline hover:text-zinc-400">
+          Lichess puzzle database
+        </a>{' '}
+        (CC0) · Board by{' '}
+        <a href="https://github.com/lichess-org/chessground" className="underline hover:text-zinc-400">
+          chessground
+        </a>{' '}
+        (GPL-3.0) · Pieces: chessnut by Alexis Luengas (
+        <a href="/pieces/chessnut/LICENSE.txt" className="underline hover:text-zinc-400">
+          Apache 2.0
         </a>
+        )
       </p>
     </footer>
   )

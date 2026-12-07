@@ -11,6 +11,7 @@ import { setGames } from '../engine/runner'
 import { Analysis } from './Analysis'
 import { Openings } from './Openings'
 import { BehaviourPage } from './Behaviour'
+import { Puzzles } from './Puzzles'
 import { SkillCard, Skills } from './Skills'
 
 // Recharts is most of the dashboard's code; the overview's chart loads it on its own.
@@ -88,6 +89,12 @@ export default function Dashboard({ platform, username, view, mode, count }: {
                     <Openings games={games.games} />
                   ) : view === 'analysis' ? (
                     <Analysis games={games.games} />
+                  ) : view === 'puzzles' ? (
+                    <Puzzles
+                      games={games.games}
+                      analysisHref={path({ view: 'analysis' })}
+                      skillsHref={path({ view: 'skills' })}
+                    />
                   ) : view === 'behaviour' ? (
                     <BehaviourPage games={games.games} analysisHref={path({ view: 'analysis' })} />
                   ) : view === 'skills' ? (
@@ -157,6 +164,7 @@ const VIEW_LABEL: Record<View, string> = {
   overview: 'Overview',
   skills: 'Skills',
   behaviour: 'Behaviour',
+  puzzles: 'Puzzles',
   openings: 'Openings',
   analysis: 'Analysis',
 }
