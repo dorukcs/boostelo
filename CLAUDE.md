@@ -94,7 +94,7 @@ Cloudflare serves `dist/` as static files, and unknown paths fall back to `index
 
 ## Design
 
-- Dark theme: `bg-zinc-950` page, `bg-zinc-900` cards with `border-zinc-800`.
+- Dark theme: `bg-zinc-950` page, `bg-zinc-900` cards with `border-zinc-800`. zinc-400/500/600 are lightened in `src/index.css` (the owner found the default greys hard to read); keep small text at zinc-500 or lighter.
 - **Brand green `#00d58c`**, from the logo, set as the Tailwind theme colour `brand`
   (`text-brand`, `bg-brand`, `hover:bg-brand-hover`) in `src/index.css`. Don't use
   Tailwind's emerald.
