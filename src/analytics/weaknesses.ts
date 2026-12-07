@@ -1,4 +1,4 @@
-import { CLEAR_Z, LEAN_Z, SLIGHT_GAP } from './thresholds'
+import { CLEAR_Z, SLIGHT_GAP, SLIGHT_RATE_GAP } from './thresholds'
 import type { Colour, Game } from '../types/game'
 import { rateEstimate, type Estimate, type GameAnalysis } from './accuracy'
 import { moveFacts, moveLabel, moveUrl, uciToSan, type MoveFact } from './moves'
@@ -48,15 +48,10 @@ export const MIN_EXPECTED_ERRORS = 3
 export const MIN_OUTCOME_GAMES = 5
 /** Repertoire families need this many games to be judged. */
 export const MIN_FAMILY_GAMES = 10
-/** A weakness that isn't clear must cost at least this many win% points per game to be listed. */
-export const MIN_EXCESS = 1
 /**
- * A category with no verdict can still lean one way: "slightly better" or "slightly worse".
- * It needs |z| ≥ LEAN_Z (thresholds.ts) and a difference big enough to matter.
+ * A category with no clear verdict can still lean one way, "slightly better" or "slightly worse":
+ * a gap of SLIGHT_RATE_GAP mistakes per 100 moves, or SLIGHT_GAP points (thresholds.ts).
  */
-export { LEAN_Z }
-/** Error rates at least 10% apart, or scores at least 5 points apart. */
-export const LEAN_RATIO = 0.1
 /** Clearly winning or clearly lost, in the mover's win%. */
 export const WINNING = 85
 export const LOSING = 15
@@ -281,7 +276,7 @@ function scoreRule(rule: Rule, analysed: AnalysedGame[]): CategoryResult {
       clear = true
     } else if (!enough) {
       verdict = 'not-enough-data'
-    } else if (excessPerGame > 0 && (rate.low > baseline || excessPerGame >= MIN_EXCESS)) {
+    } else if (excessPerGame > 0 && (rate.low > baseline || rate.value - baseline >= SLIGHT_RATE_GAP)) {
       verdict = 'weakness'
       clear = rate.low > baseline
     }
@@ -290,10 +285,10 @@ function scoreRule(rule: Rule, analysed: AnalysedGame[]): CategoryResult {
   }
 
   let lean: CategoryResult['lean'] = null
-  if (verdict === 'neutral' && expected && expected > 0 && enough) {
-    const z = (observed - expected) / Math.sqrt(expected)
-    const ratio = observed / expected - 1
-    if (Math.abs(z) >= LEAN_Z && Math.abs(ratio) >= LEAN_RATIO) lean = ratio > 0 ? 'worse' : 'better'
+  // Same gap, same grade, in both directions: the shown difference decides a slight lean.
+  if (verdict === 'neutral' && rate && baseline !== null && enough) {
+    const gap = rate.value - baseline
+    if (Math.abs(gap) >= SLIGHT_RATE_GAP) lean = gap > 0 ? 'worse' : 'better'
   }
 
   return {
@@ -358,10 +353,10 @@ function scoreOutcome(id: 'converting' | 'defending', analysed: AnalysedGame[]):
   // Points per game given away beyond the opponents' rate.
   const excess = n ? (Math.max(0, p2 - p1) * games * 100) / n : 0
   if (z >= CLEAR_Z) return outcomeResult(id, 'strength', true, 0, outcome, shortfalls)
-  // Below the opponents with |z| ≥ LEAN_Z: a weakness (clear at 90%). Smaller gaps can still lean.
-  if (z <= -LEAN_Z) return outcomeResult(id, 'weakness', z <= -CLEAR_Z, excess, outcome, shortfalls)
-  // Any gap of SLIGHT_GAP or more leans, even when the test can't settle it.
-  const lean = p1 - p2 >= SLIGHT_GAP ? 'better' : p2 - p1 >= SLIGHT_GAP ? 'worse' : null
+  if (z <= -CLEAR_Z) return outcomeResult(id, 'weakness', true, excess, outcome, shortfalls)
+  // Not clear either way: any gap of SLIGHT_GAP or more leans, the same in both directions.
+  if (p2 - p1 >= SLIGHT_GAP) return outcomeResult(id, 'weakness', false, excess, outcome, shortfalls)
+  const lean = p1 - p2 >= SLIGHT_GAP ? 'better' : null
   return outcomeResult(id, 'neutral', false, 0, outcome, shortfalls, lean)
 }
 

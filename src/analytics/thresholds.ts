@@ -16,3 +16,10 @@ export const LEAN_Z = 1
  * difference" unconvincing. Used for converting/defending and openings.
  */
 export const SLIGHT_GAP = 0.04
+
+/**
+ * The same rule for mistake rates: a gap of at least this many mistakes per 100 moves (the
+ * difference the Skills page shows) reads "slightly better/worse" whenever there's enough data.
+ * One threshold for both directions, so a bigger gap never gets a weaker grade.
+ */
+export const SLIGHT_RATE_GAP = 1.5
