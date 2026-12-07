@@ -7,7 +7,7 @@ import { overview } from '../analytics/overview'
 import { skillProfile, type CategoryResult, type SkillProfile } from '../analytics/weaknesses'
 import { DashboardNav } from '../components/DashboardNav'
 import { Card, Logo, Segmented, VerdictChip } from '../components/ui'
-import { setGames, start, useAnalysis } from '../engine/runner'
+import { AUTO_GAMES, setGames, start, useAnalysis } from '../engine/runner'
 import { pct, PLATFORM_LABEL, RESULT_COLOUR, shortDate, signedPts } from '../lib/format'
 import { comparePath, dashboardPath, GAME_COUNTS, navigate, type GameCount, type PlayerRef } from '../lib/router'
 import { SKILL } from '../lib/skills'
@@ -45,7 +45,8 @@ export default function Compare({ a, b, mode, count }: { a: PlayerRef; b: Player
       if (gamesA[i]) both.push(gamesA[i])
       if (gamesB[i]) both.push(gamesB[i])
     }
-    void setGames(both)
+    // The newest AUTO_GAMES of each player.
+    void setGames(both, 2 * AUTO_GAMES)
   }, [gamesA, gamesB])
 
   const go = (next: { mode?: TimeClass; count?: GameCount }) =>

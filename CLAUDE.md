@@ -34,12 +34,11 @@ Cloudflare serves `dist/` as static files, and unknown paths fall back to `index
 - `src/engine/`: Stockfish 19 lite single-threaded (no cross-origin isolation needed), copied
   from `node_modules/stockfish` into `public/engine` by `scripts/copy-engine.mjs` before dev and
   build. `runner.ts` runs several engines in parallel, newest game first, with pause/resume;
-  it follows the dashboard's selected games on every page. It starts by itself only when none of the selected games has engine results; once some do, choosing more games waits for an "Analyse N more games" click. Optional settings on the Analysis
-  page, remembered in localStorage: Speed (Gentle 1 engine; Balanced, the default, leaves 2
-  cores free and runs at most 2 on touch devices; Fast uses every spare core, at most 4 on
-  touch devices) and Depth (Quick 50k nodes, the default; Thorough 100k, about depth 15, twice
-  the time). On 21 analysed Lichess games Quick's accuracy was within about 1 point of
-  Thorough. Close calls (a loss of 7–23 win% where the move wasn't the engine's choice) get the
+  it follows the dashboard's selected games on every page. It starts by itself only when none of the selected games has engine results, and then analyses only the newest 100 (`AUTO_GAMES`; 100 per player on Compare); the rest of the selection, and any games chosen once some have results, wait for an "Analyse N more games" click. The selection itself defaults to 250 games. One setting on the Analysis page, remembered in localStorage: Speed (Gentle 1 engine;
+  Balanced, the default, leaves 1 core free and runs at most 3 on touch devices; Fast uses every
+  core, at most 5 on touch devices). Every position gets 50k nodes (`NODES`, about depth 14, 75 ms
+  on an M-series Mac); the Thorough setting (100k) was removed, since on 21 analysed Lichess games
+  its accuracy was within about 1 point. Compare defaults to 100 games per player. Close calls (a loss of 7–23 win% where the move wasn't the engine's choice) get the
   positions before and after re-searched at 4× the nodes (`analyseMoves`): on 59 Lichess-analysed
   games (118 sides) exact per-game blunder counts went from 50 to 63, average miss 0.86 → 0.67, for
   about 60% more time (10× gave 67 and 0.55 for +170%). `cache.ts` keeps results in IndexedDB keyed by game

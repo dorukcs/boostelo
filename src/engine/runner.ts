@@ -5,19 +5,21 @@ import type { Game } from '../types/game'
 import { loadAnalyses, saveAnalysis } from './cache'
 import { analyseMoves, Stockfish } from './stockfish'
 
-/** Nodes searched per position. Thorough is about depth 15 and 0.15 s a position on a laptop; Quick, the default, half that. */
-export const DEPTH_NODES = { thorough: 100_000, quick: 50_000 } as const
-export type Depth = keyof typeof DEPTH_NODES
+/**
+ * Nodes searched per position: about depth 14, 75 ms a position on a recent laptop. Twice as many
+ * (the old "Thorough" setting) moved accuracy by under a point on 21 Lichess games, so there's no
+ * depth choice any more.
+ */
+export const NODES = 50_000
 
-/** How many engines run at once: Balanced leaves two cores free; phones and tablets get fewer. */
+/** How many engines run at once: Balanced leaves a core free; phones and tablets get fewer. */
 export type Speed = 'gentle' | 'balanced' | 'fast'
 
 export interface Settings {
   speed: Speed
-  depth: Depth
 }
 
-const DEFAULT_SETTINGS: Settings = { speed: 'balanced', depth: 'quick' }
+const DEFAULT_SETTINGS: Settings = { speed: 'balanced' }
 const SETTINGS_KEY = 'boostelo:engine-settings'
 
 function readSettings(): Settings {
@@ -25,7 +27,6 @@ function readSettings(): Settings {
     const saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? '{}') as Partial<Settings>
     return {
       speed: saved.speed === 'gentle' || saved.speed === 'fast' ? saved.speed : DEFAULT_SETTINGS.speed,
-      depth: saved.depth === 'thorough' ? 'thorough' : DEFAULT_SETTINGS.depth,
     }
   } catch {
     return DEFAULT_SETTINGS
@@ -49,8 +50,8 @@ const clamp = (n: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, n
 /** Engines to run for each speed on this device. */
 export function enginesForSpeed(speed: Speed, d = device()): number {
   if (speed === 'gentle') return 1
-  if (speed === 'fast') return d.handheld ? clamp(d.cores - 1, 1, 4) : clamp(d.cores - 1, 1, 12)
-  return d.handheld ? clamp(d.cores - 2, 1, 2) : clamp(d.cores - 2, 1, 8)
+  if (speed === 'fast') return d.handheld ? clamp(d.cores - 1, 1, 5) : clamp(d.cores, 1, 16)
+  return d.handheld ? clamp(d.cores - 1, 1, 3) : clamp(d.cores - 1, 1, 12)
 }
 
 /** Analysis runs newest game first and reports these checkpoints on the way to the whole set. */
@@ -69,10 +70,12 @@ export interface AnalysisSnapshot {
   /** Games the engines are working on now. */
   inProgress: number
   engines: number
-  /** Average seconds per game for one engine at the current depth, once a game has finished. */
+  /** Average seconds per game for one engine, once a game has finished. */
   secondsPerGame: number | null
   error: string | null
   settings: Settings
+  /** How many of the newest selected games this run covers (AUTO_GAMES until the player asks for all). */
+  limit: number
 }
 
 const results = new Map<string, GameAnalysis>()
@@ -84,6 +87,7 @@ let snapshot: AnalysisSnapshot = {
   secondsPerGame: null,
   error: null,
   settings: readSettings(),
+  limit: 100,
 }
 const listeners = new Set<() => void>()
 
@@ -108,7 +112,7 @@ let onIdle: (() => void)[] = []
 const whenIdle = () => (busy.size === 0 ? Promise.resolve() : new Promise<void>((r) => onIdle.push(r)))
 
 /**
- * Changes speed or depth and remembers the choice in this browser. A running analysis restarts
+ * Changes the speed and remembers the choice in this browser. A running analysis restarts
  * with the new settings; the games the engines were on start again.
  */
 export async function changeSettings(patch: Partial<Settings>): Promise<void> {
@@ -118,18 +122,9 @@ export async function changeSettings(patch: Partial<Settings>): Promise<void> {
   } catch {
     // Storage blocked: the choice lasts this visit.
   }
-  const depthChanged = settings.depth !== snapshot.settings.depth
   const wasRunning = running
   if (wasRunning) pause()
-  update({
-    settings,
-    // Timings from the other depth would mislead the time estimate.
-    ...(depthChanged ? { secondsPerGame: null } : {}),
-  })
-  if (depthChanged) {
-    totalSeconds = 0
-    finishedGames = 0
-  }
+  update({ settings })
   await whenIdle()
   const want = enginesForSpeed(settings.speed)
   while (engines.length > want) engines.pop()!.stop()
@@ -137,14 +132,26 @@ export async function changeSettings(patch: Partial<Settings>): Promise<void> {
   if (wasRunning) start()
 }
 
-const remaining = () => job.filter((g) => !results.has(g.id) && !taken.has(g.id))
+/**
+ * How many of the newest games the engines analyse on their own. The rest of the selection waits
+ * for an "Analyse N more games" click, so a big selection doesn't keep the engines busy for long.
+ */
+export const AUTO_GAMES = 100
+let limit = AUTO_GAMES
+
+const unanalysed = (games: Game[]) => games.filter((g) => !results.has(g.id) && !taken.has(g.id))
+const remaining = () => unanalysed(job.slice(0, limit))
 
 /**
  * Sets the games to analyse (the dashboard's current selection, newest first) and loads what's
  * already known: Lichess's own analysis, then this browser's cache.
  */
-export async function setGames(games: Game[]): Promise<void> {
+export async function setGames(games: Game[], auto = AUTO_GAMES): Promise<void> {
   job = games
+  if (!running) {
+    limit = auto
+    update({ limit })
+  }
   for (const g of games) {
     if (g.evals && !results.has(g.id)) {
       results.set(g.id, { evals: g.evals, best: g.bestMoves ?? null, source: 'lichess' })
@@ -156,19 +163,29 @@ export async function setGames(games: Game[]): Promise<void> {
     if (job !== games) return
     cached.forEach((a, id) => results.set(id, a))
   }
-  const left = remaining().length
   if (running) {
-    if (left) void startEngines()
+    if (remaining().length) void startEngines()
   } else {
     const someAnalysed = games.some((g) => results.get(g.id)?.source === 'engine')
     update({
-      status: !left ? 'done' : snapshot.status === 'paused' ? 'paused' : someAnalysed ? 'waiting' : 'idle',
+      status: !unanalysed(games).length
+        ? 'done'
+        : snapshot.status === 'paused'
+          ? 'paused'
+          : someAnalysed || !remaining().length
+            ? 'waiting'
+            : 'idle',
     })
   }
 }
 
+/** Starts or resumes the engines. From 'waiting' (the player asked for more), every selected game. */
 export function start(): void {
   if (running) return
+  if (snapshot.status === 'waiting') {
+    limit = Infinity
+    update({ limit })
+  }
   running = true
   void startEngines()
 }
@@ -216,7 +233,7 @@ async function work(engine: Stockfish) {
       update({ inProgress: taken.size })
       const started = performance.now()
       const { uci } = replay(game)
-      const nodes = DEPTH_NODES[snapshot.settings.depth]
+      const nodes = NODES
       const out = await analyseMoves(engine, uci, nodes, () => !running || gen !== generation)
       taken.delete(game.id)
       if (!out) break
@@ -241,7 +258,7 @@ async function work(engine: Stockfish) {
   }
   if (gen === generation && running && busy.size === 0 && remaining().length === 0) {
     running = false
-    update({ status: 'done', inProgress: 0 })
+    update({ status: unanalysed(job).length ? 'waiting' : 'done', inProgress: 0 })
   }
 }
 

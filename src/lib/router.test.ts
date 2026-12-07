@@ -65,6 +65,12 @@ describe('comparePath', () => {
       count: 500,
     })
   })
+  it('compares 100 games each unless the link says otherwise', () => {
+    expect(parseRoute('/chesscom/alice/compare/lichess/bob', '')).toMatchObject({ count: 100 })
+    expect(comparePath({ platform: 'chesscom', username: 'a' }, { platform: 'lichess', username: 'b' }, { count: 100 })).toBe(
+      '/chesscom/a/compare/lichess/b',
+    )
+  })
   it('falls back home when the second player is missing or on an unknown site', () => {
     expect(parseRoute('/chesscom/alice/compare', '').page).not.toBe('compare')
     expect(parseRoute('/chesscom/alice/compare/foo/bob', '').page).not.toBe('compare')
