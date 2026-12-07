@@ -466,6 +466,8 @@ function Solver({ puzzle, onResult, onNext, children }: {
   const [step, setStep] = useState(0)
   const [status, setStatus] = useState<Status>('playing')
   const [hint, setHint] = useState(0)
+  /** The last wrong try, kept red on the board until the next good move. */
+  const [wrong, setWrong] = useState<[string, string] | null>(null)
   const failed = useRef(false)
   const timers = useRef<number[]>([])
   useEffect(() => () => timers.current.forEach(clearTimeout), [])
@@ -493,6 +495,7 @@ function Solver({ puzzle, onResult, onNext, children }: {
     const uci = from + to + promo
     if (!isSolution(chess.current.fen(), expected, uci)) {
       setStatus('wrong')
+      setWrong([from, to])
       fail()
       // Show the move briefly, then take it back.
       const before = chess.current.fen()
@@ -508,6 +511,7 @@ function Solver({ puzzle, onResult, onNext, children }: {
     }
     play(uci)
     setHint(0)
+    setWrong(null)
     if (chess.current.isCheckmate() || step + 1 >= puzzle.line.length) {
       setStatus('solved')
       if (!failed.current) onResult('solved')
@@ -526,20 +530,27 @@ function Solver({ puzzle, onResult, onNext, children }: {
     fail()
     setStatus('shown')
     setHint(0)
+    setWrong(null)
     // Waiting for the opponent's reply: `step` is odd until it lands, so start from the next even step.
     const rest = puzzle.line.slice(step % 2 ? step + 1 : step)
-    rest.forEach((uci, i) => later(() => play(uci), 500 * (i + 1)))
+    // Slow enough to follow each move: the first after a moment, then one every 1.2 s.
+    rest.forEach((uci, i) => later(() => play(uci), 700 + 1200 * i))
   }
 
   const expected = puzzle.line[step]
+  const solving = status === 'playing' || status === 'wrong'
+  // Hint 1 colours the piece to move; hint 2 adds its destination and an arrow, all in blue.
   const shapes =
-    status === 'playing' || status === 'wrong'
-      ? hint === 1 && expected
-        ? [{ orig: expected.slice(0, 2) as never, brush: 'green' }]
-        : hint >= 2 && expected
-          ? [{ orig: expected.slice(0, 2) as never, dest: expected.slice(2, 4) as never, brush: 'green' }]
-          : []
+    solving && hint >= 2 && expected
+      ? [{ orig: expected.slice(0, 2) as never, dest: expected.slice(2, 4) as never, brush: 'blue' }]
       : []
+  const squares: Record<string, 'hint' | 'wrong'> = {}
+  if (solving && wrong) {
+    squares[wrong[0]] = 'wrong'
+    squares[wrong[1]] = 'wrong'
+  }
+  if (solving && hint >= 1 && expected) squares[expected.slice(0, 2)] = 'hint'
+  if (solving && hint >= 2 && expected) squares[expected.slice(2, 4)] = 'hint'
 
   const side = solverColour === 'white' ? 'White' : 'Black'
   return (
@@ -551,6 +562,7 @@ function Solver({ puzzle, onResult, onNext, children }: {
           movable={status === 'playing' || status === 'wrong' ? solverColour : null}
           lastMove={lastMove}
           shapes={shapes}
+          squares={squares}
           onMove={onMove}
         />
       </div>

@@ -25,11 +25,13 @@ export interface BoardProps {
   movable: 'white' | 'black' | null
   lastMove?: [string, string] | null
   shapes?: DrawShape[]
+  /** Whole squares to colour, by square: 'hint' (blue) or 'wrong' (red), styled in board.css. */
+  squares?: Record<string, 'hint' | 'wrong'>
   onMove?: (from: Square, to: Square) => void
 }
 
 /** A chessground board driven by props: the position always comes from the parent. */
-export function Board({ fen, orientation, movable, lastMove, shapes, onMove }: BoardProps) {
+export function Board({ fen, orientation, movable, lastMove, shapes, squares, onMove }: BoardProps) {
   const el = useRef<HTMLDivElement>(null)
   const api = useRef<Api | null>(null)
   const move = useRef(onMove)
@@ -58,10 +60,11 @@ export function Board({ fen, orientation, movable, lastMove, shapes, onMove }: B
       check: chess.inCheck(),
       lastMove: lastMove ? (lastMove as Key[]) : undefined,
       movable: { color: movable ?? undefined, dests: movable === turn ? destsOf(chess) : new Map() },
+      highlight: { lastMove: true, check: true, custom: new Map(Object.entries(squares ?? {}) as [Key, string][]) },
     }
     api.current?.set(config)
     api.current?.setAutoShapes(shapes ?? [])
-  }, [fen, orientation, movable, lastMove, shapes])
+  }, [fen, orientation, movable, lastMove, shapes, squares])
 
   return <div ref={el} className="aspect-square w-full" />
 }
