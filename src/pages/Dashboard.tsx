@@ -10,6 +10,7 @@ import type { Game, Platform, Profile, TimeClass } from '../types/game'
 import { setGames } from '../engine/runner'
 import { Analysis } from './Analysis'
 import { Openings } from './Openings'
+import { BehaviourPage } from './Behaviour'
 import { SkillCard, Skills } from './Skills'
 
 // Recharts is most of the dashboard's code; the overview's chart loads it on its own.
@@ -87,6 +88,8 @@ export default function Dashboard({ platform, username, view, mode, count }: {
                     <Openings games={games.games} />
                   ) : view === 'analysis' ? (
                     <Analysis games={games.games} />
+                  ) : view === 'behaviour' ? (
+                    <BehaviourPage games={games.games} analysisHref={path({ view: 'analysis' })} />
                   ) : view === 'skills' ? (
                     <Skills
                       games={games.games}
@@ -149,10 +152,12 @@ function PlayerHeader({ profile, platform, active, count, onMode, onCount }: {
   )
 }
 
+/** Tab order: the summary, then the coaching pages, then the detail behind them. */
 const VIEW_LABEL: Record<View, string> = {
   overview: 'Overview',
-  openings: 'Openings',
   skills: 'Skills',
+  behaviour: 'Behaviour',
+  openings: 'Openings',
   analysis: 'Analysis',
 }
 
@@ -160,14 +165,14 @@ const VIEW_LABEL: Record<View, string> = {
 function DashboardNav({ view, href }: { view: View; href: (v: View) => string }) {
   return (
     <nav aria-label="Dashboard" className="mb-6 border-b border-zinc-800">
-      <ul className="-mb-px flex gap-5 overflow-x-auto sm:gap-6">
+      <ul className="-mb-px flex gap-3 overflow-x-auto sm:gap-6">
         {(Object.keys(VIEW_LABEL) as View[]).map((v) => (
           <li key={v}>
             <a
               href={href(v)}
               onClick={(e) => followLink(e, href(v))}
               aria-current={v === view ? 'page' : undefined}
-              className={`block border-b-2 pb-3 text-sm font-medium transition ${
+              className={`block whitespace-nowrap border-b-2 pb-3 text-[13px] font-medium transition sm:text-sm ${
                 v === view
                   ? 'border-brand text-zinc-100'
                   : 'border-transparent text-zinc-400 hover:border-zinc-600 hover:text-zinc-100'

@@ -4,7 +4,7 @@ import { analyseGame, skillProfile, type AnalysedGame, type SkillProfile } from 
 import { useAnalysis } from '../engine/runner'
 import type { Game } from '../types/game'
 
-/** The skill profile needs this many analysed games before it says anything. */
+/** The skill profile (and the engine parts of the behaviour page) need this many analysed games. */
 export const MIN_PROFILE_GAMES = 20
 
 /** Replays are pure and games don't change, so keep each game's phases for the visit. */
@@ -21,6 +21,35 @@ export function phasesOf(game: Game): Phase[] {
 /** Move facts for both sides, kept per game and analysis so each game is replayed once. */
 const analysedCache = new Map<string, AnalysedGame>()
 
+export interface AnalysedGames {
+  /** The selected games the engine (or Lichess) has analysed, with both sides' move facts. */
+  analysed: AnalysedGame[]
+  total: number
+}
+
+/** The selected games' move facts, updated as the engine finishes each game. */
+export function useAnalysedGames(games: Game[]): AnalysedGames {
+  const a = useAnalysis()
+  const done = games.filter((g) => a.results.has(g.id))
+  const analysed = useMemo(
+    () =>
+      done.map((g) => {
+        const result = a.results.get(g.id)!
+        const key = `${g.id}:${result.source}:${result.nodes ?? ''}`
+        let facts = analysedCache.get(key)
+        if (!facts) {
+          facts = analyseGame(g, result, phasesOf(g))
+          analysedCache.set(key, facts)
+        }
+        return facts
+      }),
+    // Recompute when another game finishes, not on every progress tick.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [done.length, games],
+  )
+  return { analysed, total: games.length }
+}
+
 export interface SkillProfileState {
   profile: SkillProfile | null
   analysed: number
@@ -29,23 +58,10 @@ export interface SkillProfileState {
 
 /** The skill profile of the selected games, updated as the engine finishes each one. */
 export function useSkillProfile(games: Game[]): SkillProfileState {
-  const a = useAnalysis()
-  const analysed = games.filter((g) => a.results.has(g.id))
-  const profile = useMemo(() => {
-    if (analysed.length < MIN_PROFILE_GAMES) return null
-    const list = analysed.map((g) => {
-      const result = a.results.get(g.id)!
-      const key = `${g.id}:${result.source}:${result.nodes ?? ''}`
-      let facts = analysedCache.get(key)
-      if (!facts) {
-        facts = analyseGame(g, result, phasesOf(g))
-        analysedCache.set(key, facts)
-      }
-      return facts
-    })
-    return skillProfile(list, games)
-    // Recompute when another game finishes, not on every progress tick.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [analysed.length, games])
-  return { profile, analysed: analysed.length, total: games.length }
+  const { analysed, total } = useAnalysedGames(games)
+  const profile = useMemo(
+    () => (analysed.length < MIN_PROFILE_GAMES ? null : skillProfile(analysed, games)),
+    [analysed, games],
+  )
+  return { profile, analysed: analysed.length, total }
 }

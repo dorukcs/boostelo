@@ -29,7 +29,8 @@ Cloudflare serves `dist/` as static files, and unknown paths fall back to `index
   totals and rating.
 - `src/analytics/`: pure statistics functions with tests (`overview.ts`, `openings.ts`,
   `accuracy.ts` for Lichess's win%/accuracy/judgement formulas, `positions.ts` for replays and
-  game phases, `moves.ts` for per-move facts, `weaknesses.ts` for the skill profile).
+  game phases, `moves.ts` for per-move facts, `weaknesses.ts` for the skill profile, `behaviour.ts` for the
+  behaviour page).
 - `src/engine/`: Stockfish 19 lite single-threaded (no cross-origin isolation needed), copied
   from `node_modules/stockfish` into `public/engine` by `scripts/copy-engine.mjs` before dev and
   build. `runner.ts` runs several engines in parallel, newest game first, with pause/resume;
@@ -40,10 +41,11 @@ Cloudflare serves `dist/` as static files, and unknown paths fall back to `index
   the time). On 21 analysed Lichess games Quick's accuracy was within about 1 point of
   Thorough, and per-game blunder counts matched Lichess in 28 of 42 sides against 30. `cache.ts` keeps results in IndexedDB keyed by game
   id and `ANALYSIS_VERSION` (bump it when search settings change).
-- `src/lib/`: a tiny router (`/:platform/:username[/openings|/skills|/analysis]?mode=rapid|blitz&games=N|all`;
+- `src/lib/`: a tiny router (`/:platform/:username[/skills|/behaviour|/openings|/analysis]?mode=rapid|blitz&games=N|all`;
   the overview has no page segment, so old links still work), the
-  `useProfile`/`useGames` hooks (session cache by platform/user/mode/count), `useSkillProfile`
-  (needs 20 analysed games) and formatting.
+  `useProfile`/`useGames` hooks (session cache by platform/user/mode/count), `useAnalysedGames`
+  and `useSkillProfile` (needs 20 analysed games) and formatting. Tabs run Overview · Skills ·
+  Behaviour · Openings · Analysis: the summary, the coaching pages, then the detail behind them.
 - `src/components/`, `src/pages/`: React with Tailwind v4 and Recharts. The dashboard is
   lazy-loaded (it brings the fetchers and chess.js), and Recharts loads only with the overview's
   rating chart, so the home page's main bundle is about 71 KB gzipped.
@@ -124,9 +126,14 @@ Cloudflare serves `dist/` as static files, and unknown paths fall back to `index
    game beyond the opponents. An earlier own-moves baseline handed every club player the same
    strengths (opening, defending), so don't go back to it. Overview card shows the top weakness
    with evidence moves; Skills page shows all ten, strengths and weaknesses (`/weaknesses` still opens it)
-6. **Behaviour page (next):** time pressure, streaks/tilt, game number in a session, ahead vs behind,
-   stronger vs weaker opponents
-7. Puzzles from the player's own mistakes: only positions with one clear best move,
+6. ✅ Behaviour page: five questions, each with a one-line answer that opens to its chart
+   (session game number, previous result and pace after a loss, the clock, ahead vs behind,
+   rating gap). Results are score minus expected; mistakes are compared with the opponents at
+   the same win% band. Every test on the page is Holm-adjusted together; "clear" means adjusted
+   p < 0.05, "hint" means unadjusted p < 0.05. Sessions: next game starts within 30 minutes
+   (start estimated from both clocks). Clock shares count from each side's first reading, since
+   Lichess arena berserk halves the clock. Time by phase reads only the newest 300 games.
+7. **Puzzles (next):** from the player's own mistakes: only positions with one clear best move,
    engine-checked answers, hints
 8. Training recommendations: the coach's card, the daily recommendation, links from each
    weakness to its training
