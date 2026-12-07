@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import { followLink } from '../lib/router'
+import { TONE_COLOUR, type Strength, type Tone } from '../lib/verdict'
 
 const LOGO_SIZE = {
   md: 'text-xl',
@@ -120,5 +121,54 @@ export function Footer() {
         </a>
       </p>
     </footer>
+  )
+}
+
+/* ------------------------------------------------------------------------------------------------
+ * Verdicts, shared by Openings, Behaviour and Skills so they look the same everywhere
+ * ---------------------------------------------------------------------------------------------- */
+
+/** The verdict label: a tinted chip, stronger for clear findings. */
+export function VerdictChip({ tone, strength, children, className = '' }: {
+  tone: Tone
+  strength: Strength
+  children: ReactNode
+  className?: string
+}) {
+  const c = strength && tone !== 'neutral' ? TONE_COLOUR[tone] : TONE_COLOUR.neutral
+  const bg = strength && tone !== 'neutral' ? (strength === 'clear' ? '26' : '14') : '1a'
+  return (
+    <span
+      className={`inline-block shrink-0 whitespace-nowrap rounded px-1.5 py-0.5 text-center text-xs font-medium ${className}`}
+      style={{ color: c, background: `${c}${bg}` }}
+    >
+      {children}
+    </span>
+  )
+}
+
+/** The round chevron on a row that opens: makes it obvious the row can be clicked. */
+export function ExpandIcon({ open }: { open: boolean }) {
+  return (
+    <span
+      aria-hidden
+      className="inline-flex size-6 shrink-0 items-center justify-center rounded-full bg-zinc-800 text-zinc-300 transition group-hover:bg-zinc-700 group-hover:text-zinc-100"
+    >
+      <svg viewBox="0 0 16 16" className={`size-3 transition ${open ? 'rotate-90' : ''}`}>
+        <path d="M6 3l5 5-5 5" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
+    </span>
+  )
+}
+
+/** A small label above a plot's dot, shown while the row is hovered. `left` is a CSS position. */
+export function HoverValue({ left, colour, children }: { left: string; colour: string; children: ReactNode }) {
+  return (
+    <span
+      className="pointer-events-none absolute bottom-full z-10 mb-1 -translate-x-1/2 whitespace-nowrap rounded border border-zinc-700 bg-zinc-950 px-1.5 py-0.5 text-xs font-semibold tabular-nums opacity-0 transition group-hover:opacity-100"
+      style={{ left, color: colour }}
+    >
+      {children}
+    </span>
   )
 }

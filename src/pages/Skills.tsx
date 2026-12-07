@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { focusKind, type CategoryId, type CategoryResult, type Evidence, type FocusKind } from '../analytics/weaknesses'
-import { Card } from '../components/ui'
+import { Card, ExpandIcon, HoverValue, VerdictChip } from '../components/ui'
+import { toneText, verdictColour, type Strength, type Tone } from '../lib/verdict'
 import { start, useAnalysis } from '../engine/runner'
 import { pct, possessive, RESULT_COLOUR, shortDate } from '../lib/format'
 import { followLink } from '../lib/router'
@@ -28,12 +29,17 @@ function verdictLabel(c: CategoryResult): string {
   return VERDICT[c.verdict]
 }
 
-/** Full colour for a clear verdict, faded for a weakness that isn't clear yet or a slight lean, grey otherwise. */
-function verdictColour(c: CategoryResult): string {
-  if (c.verdict === 'weakness') return c.clear ? RESULT_COLOUR.loss : `${RESULT_COLOUR.loss}cc`
-  if (c.verdict === 'strength') return RESULT_COLOUR.win
-  if (c.lean) return c.lean === 'better' ? `${RESULT_COLOUR.win}99` : `${RESULT_COLOUR.loss}99`
-  return '#71717a'
+/** The verdict as a tone and strength, for the site's shared chip and mark colours. */
+function verdictTone(c: CategoryResult): { tone: Tone; strength: Strength } {
+  if (c.verdict === 'weakness') return { tone: 'bad', strength: c.clear ? 'clear' : 'slight' }
+  if (c.verdict === 'strength') return { tone: 'good', strength: 'clear' }
+  if (c.lean) return { tone: c.lean === 'better' ? 'good' : 'bad', strength: 'slight' }
+  return { tone: 'neutral', strength: null }
+}
+
+function markColour(c: CategoryResult): string {
+  const t = verdictTone(c)
+  return verdictColour(t.tone, t.strength)
 }
 
 const gamesLabel = (n: number) => `${n.toLocaleString()} ${n === 1 ? 'game' : 'games'}`
@@ -323,19 +329,19 @@ export function Skills({ games, analysisHref, openingsHref, puzzlesHref }: {
             <span>Same</span>
             <span>Fewer</span>
           </div>
-          <span className="text-right">You · opponents</span>
+          <span className="text-right">Difference</span>
           <span />
         </div>
         <ul className="divide-y divide-zinc-800/70">
           {MOVE_CATEGORIES.map((id) => (
             <SkillRow key={id} c={byId.get(id)!} games={profile.games} plot={<RatePlot c={byId.get(id)!} />} puzzlesHref={puzzlesHref}>
-              {rateText(byId.get(id)!)}
+              {rateDiff(byId.get(id)!)}
             </SkillRow>
           ))}
         </ul>
         <p className="mt-3 text-xs text-zinc-500">
           Share of moves in each situation that were mistakes or blunders (10 or more points of winning chances
-          lost). Left of the centre line means more mistakes than your opponents, right means fewer; the dot is your rate and the line its 95% range.
+          lost). Left of the centre line means more mistakes than your opponents, right means fewer; the dot is your rate and the line its 95% range. The difference is in percentage points of moves: "1.8 pts more" means mistakes on 1.8 more moves in every 100.
         </p>
       </Card>
 
@@ -395,16 +401,16 @@ function SkillRow({ c, games, plot, puzzlesHref, children }: {
         type="button"
         onClick={() => setOpen(!open)}
         aria-expanded={open}
-        className="grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2 py-3 text-left md:grid-cols-[10rem_minmax(0,1fr)_9rem_8rem]"
+        className="group -mx-2 grid w-[calc(100%+1rem)] cursor-pointer grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2 rounded-lg px-2 py-3 text-left transition hover:bg-zinc-800/40 md:grid-cols-[10rem_minmax(0,1fr)_7rem_auto]"
       >
         <span className="text-sm font-medium text-zinc-100">{SKILL[c.id].name}</span>
         <span className="order-last col-span-2 md:order-none md:col-span-1">{plot}</span>
-        <span className="hidden text-right text-xs tabular-nums text-zinc-400 md:block">{children}</span>
-        <span className="flex items-center justify-end gap-2 text-xs" style={{ color: verdictColour(c) }}>
-          {verdictLabel(c)}
-          <span aria-hidden className={`text-zinc-500 transition ${open ? 'rotate-90' : ''}`}>
-            ›
-          </span>
+        <span className="hidden text-right text-xs tabular-nums text-zinc-300 md:block">{children}</span>
+        <span className="flex items-center justify-end gap-2">
+          <VerdictChip {...verdictTone(c)} className="w-32">
+            {verdictLabel(c)}
+          </VerdictChip>
+          <ExpandIcon open={open} />
         </span>
       </button>
       {open && <SkillDetail c={c} games={games} puzzlesHref={puzzlesHref} />}
@@ -469,8 +475,18 @@ function EvidenceList({ evidence }: { evidence: Evidence[] }) {
   )
 }
 
-const rateText = (c: CategoryResult) =>
-  c.rate && c.baseline ? `${ratePct(c.rate.value)} · ${ratePct(c.baseline)}` : '–'
+/** Your mistake rate minus your opponents', in percentage points of moves. */
+function rateDiff(c: CategoryResult): string {
+  if (!c.rate || c.baseline === null || c.verdict === 'not-enough-data') return '–'
+  const d = c.rate.value - c.baseline
+  if (Math.abs(d) < 0.05) return 'Same rate'
+  return `${Math.abs(d).toFixed(1)} pts ${d > 0 ? 'more' : 'fewer'}`
+}
+
+const rateTitle = (c: CategoryResult) =>
+  c.rate && c.baseline !== null
+    ? `Mistakes on ${ratePct(c.rate.value)} of your moves, ${ratePct(c.baseline)} of your opponents'`
+    : undefined
 
 /** log(ratio) is clipped to this: a third of the opponents' rate to three times it. */
 const LOG_RANGE = Math.log(3)
@@ -482,12 +498,13 @@ function RatePlot({ c }: { c: CategoryResult }) {
     const v = Math.max(-LOG_RANGE, Math.min(LOG_RANGE, -Math.log(Math.max(rate, 1e-3) / c.baseline!)))
     return `${((v + LOG_RANGE) / (2 * LOG_RANGE)) * 100}%`
   }
-  const colour = c.verdict === 'not-enough-data' ? '#52525b' : verdictColour(c)
+  const colour = markColour(c)
+  const t = verdictTone(c)
   return (
-    <div className="flex items-center gap-3">
-      <div className="relative h-4 flex-1" aria-hidden>
-        <div className="absolute inset-x-0 top-1/2 h-px bg-zinc-800" />
-        <div className="absolute inset-y-0 left-1/2 w-px bg-zinc-600" />
+    <div className="flex items-center gap-3" title={rateTitle(c)}>
+      <div className="relative h-4 flex-1">
+        <div aria-hidden className="absolute inset-x-0 top-1/2 h-px bg-zinc-800" />
+        <div aria-hidden className="absolute -inset-y-0.5 left-1/2 w-0.5 -translate-x-1/2 rounded-full bg-zinc-400" />
         <div
           className="absolute top-1/2 h-0.5 -translate-y-1/2 rounded-full"
           style={{ left: x(c.rate.high), right: `calc(100% - ${x(c.rate.low)})`, background: colour, opacity: 0.7 }}
@@ -496,8 +513,11 @@ function RatePlot({ c }: { c: CategoryResult }) {
           className="absolute top-1/2 size-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full ring-2 ring-zinc-900"
           style={{ left: x(c.rate.value), background: colour }}
         />
+        <HoverValue left={x(c.rate.value)} colour={toneText(t.tone, t.strength)}>
+          {rateDiff(c)}
+        </HoverValue>
       </div>
-      <span className="w-24 shrink-0 text-right text-xs tabular-nums text-zinc-400 md:hidden">{rateText(c)}</span>
+      <span className="w-24 shrink-0 text-right text-xs tabular-nums text-zinc-300 md:hidden">{rateDiff(c)}</span>
     </div>
   )
 }
@@ -507,7 +527,7 @@ function OutcomeBars({ c }: { c: CategoryResult }) {
   const o = c.outcome
   if (!o) return null
   const rows = [
-    { label: 'You', points: o.points, games: o.games, colour: verdictColour(c) },
+    { label: 'You', points: o.points, games: o.games, colour: markColour(c) },
     { label: 'Opponents', points: o.opponentPoints, games: o.opponentGames, colour: '#71717a' },
   ]
   return (
@@ -532,9 +552,9 @@ function OutcomeBars({ c }: { c: CategoryResult }) {
 function RepertoireBlock({ c, openingsHref, puzzlesHref }: { c: CategoryResult; openingsHref: string; puzzlesHref: string }) {
   return (
     <div className="text-sm">
-      <p className="mb-1 text-xs" style={{ color: verdictColour(c) }}>
+      <VerdictChip {...verdictTone(c)} className="mb-2 w-32">
         {verdictLabel(c)}
-      </p>
+      </VerdictChip>
       <p className="text-zinc-300">{summary(c)}</p>
       {c.families.length > 0 && (
         <ul className="mt-3 space-y-1">
