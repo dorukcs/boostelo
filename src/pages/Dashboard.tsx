@@ -1,15 +1,16 @@
-import { lazy, Suspense, useEffect, useMemo, type MouseEvent } from 'react'
+import { lazy, Suspense, useEffect, useMemo } from 'react'
 import type { FetchProgress } from '../api'
 import { overview } from '../analytics/overview'
 import { FormCard, ResultsCard } from '../components/Results'
 import { Card, Logo, Segmented, StatTile } from '../components/ui'
 import { pct, PLATFORM_LABEL, shortDate, signed, signedPts } from '../lib/format'
-import { dashboardPath, GAME_COUNTS, navigate, type GameCount, type View } from '../lib/router'
+import { dashboardPath, followLink, GAME_COUNTS, navigate, type GameCount, type View } from '../lib/router'
 import { useGames, useProfile } from '../lib/useGames'
 import type { Game, Platform, Profile, TimeClass } from '../types/game'
 import { setGames } from '../engine/runner'
 import { Analysis } from './Analysis'
 import { Openings } from './Openings'
+import { SkillCard, Weaknesses } from './Weaknesses'
 
 // Recharts is most of the dashboard's code; the overview's chart loads it on its own.
 const RatingChart = lazy(() => import('../components/RatingChart').then((m) => ({ default: m.RatingChart })))
@@ -86,8 +87,19 @@ export default function Dashboard({ platform, username, view, mode, count }: {
                     <Openings games={games.games} />
                   ) : view === 'analysis' ? (
                     <Analysis games={games.games} />
+                  ) : view === 'weaknesses' ? (
+                    <Weaknesses
+                      games={games.games}
+                      analysisHref={path({ view: 'analysis' })}
+                      openingsHref={path({ view: 'openings' })}
+                    />
                   ) : (
-                    <Overview games={games.games} profile={profile} active={active} />
+                    <Overview
+                      games={games.games}
+                      profile={profile}
+                      active={active}
+                      href={(v) => path({ view: v })}
+                    />
                   )}
                 </>
               ))}
@@ -137,24 +149,23 @@ function PlayerHeader({ profile, platform, active, count, onMode, onCount }: {
   )
 }
 
-const VIEW_LABEL: Record<View, string> = { overview: 'Overview', openings: 'Openings', analysis: 'Analysis' }
+const VIEW_LABEL: Record<View, string> = {
+  overview: 'Overview',
+  openings: 'Openings',
+  weaknesses: 'Weaknesses',
+  analysis: 'Analysis',
+}
 
 /** The dashboard's pages, as links so each can be opened in a new tab or shared. */
 function DashboardNav({ view, href }: { view: View; href: (v: View) => string }) {
-  const onClick = (e: MouseEvent<HTMLAnchorElement>, v: View) => {
-    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return
-    e.preventDefault()
-    navigate(href(v))
-    window.scrollTo(0, 0)
-  }
   return (
     <nav aria-label="Dashboard" className="mb-6 border-b border-zinc-800">
-      <ul className="-mb-px flex gap-6">
+      <ul className="-mb-px flex gap-5 overflow-x-auto sm:gap-6">
         {(Object.keys(VIEW_LABEL) as View[]).map((v) => (
           <li key={v}>
             <a
               href={href(v)}
-              onClick={(e) => onClick(e, v)}
+              onClick={(e) => followLink(e, href(v))}
               aria-current={v === view ? 'page' : undefined}
               className={`block border-b-2 pb-3 text-sm font-medium transition ${
                 v === view
@@ -171,10 +182,11 @@ function DashboardNav({ view, href }: { view: View; href: (v: View) => string })
   )
 }
 
-function Overview({ games, profile, active }: {
+function Overview({ games, profile, active, href }: {
   games: Game[]
   profile: Profile
   active: TimeClass
+  href: (v: View) => string
 }) {
   const o = useMemo(() => overview(games), [games])
   const stats = profile.modes[active]
@@ -215,13 +227,7 @@ function Overview({ games, profile, active }: {
         <FormCard o={o} />
       </div>
 
-      <Card title="Skill profile & coach's recommendation">
-        <p className="text-sm text-zinc-400">
-          Strengths, weaknesses and today's recommendation appear here once weakness detection is built.
-          They'll come from how you actually play each move: the Analysis page already measures your
-          accuracy and mistakes.
-        </p>
-      </Card>
+      <SkillCard games={games} weaknessesHref={href('weaknesses')} analysisHref={href('analysis')} />
     </div>
   )
 }

@@ -142,7 +142,9 @@ const remaining = () => job.filter((g) => !results.has(g.id) && !taken.has(g.id)
 export async function setGames(games: Game[]): Promise<void> {
   job = games
   for (const g of games) {
-    if (g.evals && !results.has(g.id)) results.set(g.id, { evals: g.evals, best: null, source: 'lichess' })
+    if (g.evals && !results.has(g.id)) {
+      results.set(g.id, { evals: g.evals, best: g.bestMoves ?? null, source: 'lichess' })
+    }
   }
   const missing = games.filter((g) => !results.has(g.id)).map((g) => g.id)
   if (missing.length) {

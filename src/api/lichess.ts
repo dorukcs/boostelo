@@ -23,7 +23,7 @@ export interface LichessGame {
   clock?: { initial: number; increment: number }
   /** Centiseconds left after each ply. */
   clocks?: number[]
-  analysis?: { eval?: number; mate?: number }[]
+  analysis?: { eval?: number; mate?: number; best?: string }[]
 }
 
 /** Statuses for games that never really happened. */
@@ -67,6 +67,7 @@ export function normaliseLichessGame(raw: LichessGame, username: string): Game |
       ? raw.clocks.slice(0, moves.length).map((cs) => cs / 100)
       : null
 
+  const evals = toEvals(raw.analysis, moves.length)
   return {
     id: `lichess:${raw.id}`,
     platform: 'lichess',
@@ -86,7 +87,8 @@ export function normaliseLichessGame(raw: LichessGame, username: string): Game |
     opening: { eco: raw.opening?.eco ?? null, name: raw.opening?.name ?? null },
     moves,
     clocks,
-    evals: toEvals(raw.analysis, moves.length),
+    evals,
+    bestMoves: evals && raw.analysis ? raw.analysis.map((a) => a.best ?? null) : null,
   }
 }
 
