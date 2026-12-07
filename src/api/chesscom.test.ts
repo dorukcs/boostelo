@@ -54,9 +54,13 @@ describe('openingNameFromUrl', () => {
       openingNameFromUrl('https://www.chess.com/openings/Caro-Kann-Defense-Advance-Variation-3...Bf5'),
     ).toBe('Caro Kann Defense Advance Variation')
     expect(openingNameFromUrl('https://www.chess.com/openings/Italian-Game-4.Nf3')).toBe('Italian Game')
+    expect(
+      openingNameFromUrl('https://www.chess.com/openings/Alapin-Sicilian-Defense-Barmen-Defense...10.O-O-Bxc3'),
+    ).toBe('Alapin Sicilian Defense Barmen Defense')
   })
   it('handles missing urls', () => {
     expect(openingNameFromUrl(null)).toBeNull()
+    expect(openingNameFromUrl('https://www.chess.com/openings/Undefined')).toBeNull()
   })
 })
 

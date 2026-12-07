@@ -6,9 +6,20 @@ export type GameCount = number | 'all'
 export const GAME_COUNTS: GameCount[] = [50, 100, 250, 500, 1000, 'all']
 export const DEFAULT_COUNT: GameCount = 250
 
+/** The dashboard's pages. The overview has no path segment, so older links still open it. */
+export type View = 'overview' | 'openings'
+export const VIEWS: View[] = ['overview', 'openings']
+
 export type Route =
   | { page: 'home' }
-  | { page: 'dashboard'; platform: Platform; username: string; mode: TimeClass | null; count: GameCount }
+  | {
+      page: 'dashboard'
+      platform: Platform
+      username: string
+      view: View
+      mode: TimeClass | null
+      count: GameCount
+    }
 
 const PLATFORMS: Platform[] = ['chesscom', 'lichess']
 
@@ -19,7 +30,7 @@ function parseCount(value: string | null): GameCount {
 }
 
 export function parseRoute(pathname: string, search: string): Route {
-  const [platform, username] = pathname.split('/').filter(Boolean)
+  const [platform, username, view] = pathname.split('/').filter(Boolean)
   if (PLATFORMS.includes(platform as Platform) && username) {
     const params = new URLSearchParams(search)
     const mode = params.get('mode')
@@ -27,6 +38,7 @@ export function parseRoute(pathname: string, search: string): Route {
       page: 'dashboard',
       platform: platform as Platform,
       username: decodeURIComponent(username),
+      view: VIEWS.includes(view as View) ? (view as View) : 'overview',
       mode: mode === 'rapid' || mode === 'blitz' ? mode : null,
       count: parseCount(params.get('games')),
     }
@@ -37,13 +49,14 @@ export function parseRoute(pathname: string, search: string): Route {
 export function dashboardPath(
   platform: Platform,
   username: string,
-  { mode, count }: { mode?: TimeClass | null; count?: GameCount } = {},
+  { view, mode, count }: { view?: View; mode?: TimeClass | null; count?: GameCount } = {},
 ): string {
   const params = new URLSearchParams()
   if (mode) params.set('mode', mode)
   if (count !== undefined && count !== DEFAULT_COUNT) params.set('games', String(count))
   const query = params.toString()
-  return `/${platform}/${encodeURIComponent(username)}${query ? `?${query}` : ''}`
+  const page = view && view !== 'overview' ? `/${view}` : ''
+  return `/${platform}/${encodeURIComponent(username)}${page}${query ? `?${query}` : ''}`
 }
 
 /** Changes the URL without reloading. `replace` keeps the back button from collecting every toggle. */
