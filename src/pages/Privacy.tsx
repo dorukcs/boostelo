@@ -49,7 +49,7 @@ export function Privacy() {
         <p>To save you waiting twice, your browser keeps:</p>
         <ul className="list-disc space-y-1 pl-5">
           <li>engine results for each analysed game (IndexedDB), so a game is only analysed once;</li>
-          <li>your engine speed and depth settings;</li>
+          <li>your engine speed setting;</li>
           <li>which puzzles you've done, and when missed ones are due back;</li>
           <li>downloaded games, in memory only, until you close or reload the tab.</li>
         </ul>

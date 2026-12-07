@@ -114,7 +114,6 @@ export default function Dashboard({ platform, username, view, mode, count }: {
                       games={games.games}
                       profile={profile}
                       platform={platform}
-                      count={count}
                       active={active}
                       href={(v) => path({ view: v })}
                     />
@@ -168,11 +167,10 @@ function PlayerHeader({ profile, platform, active, count, onMode, onCount }: {
 }
 
 
-function Overview({ games, profile, platform, count, active, href }: {
+function Overview({ games, profile, platform, active, href }: {
   games: Game[]
   profile: Profile
   platform: Platform
-  count: GameCount
   active: TimeClass
   href: (v: View) => string
 }) {
@@ -217,19 +215,19 @@ function Overview({ games, profile, platform, count, active, href }: {
 
       <SkillCard player={profile.username} games={games} skillsHref={href('skills')} analysisHref={href('analysis')} puzzlesHref={href('puzzles')} />
 
-      <CompareBox me={{ platform, username: profile.username }} active={active} count={count} />
+      <CompareBox me={{ platform, username: profile.username }} active={active} />
     </div>
   )
 }
 
 /** Opens the Compare page against another player, on either site. */
-function CompareBox({ me, active, count }: { me: { platform: Platform; username: string }; active: TimeClass; count: GameCount }) {
+function CompareBox({ me, active }: { me: { platform: Platform; username: string }; active: TimeClass }) {
   const [platform, setPlatform] = useState<Platform>(me.platform)
   const [username, setUsername] = useState('')
   function onSubmit(e: FormEvent) {
     e.preventDefault()
     const name = username.trim()
-    if (name) navigate(comparePath(me, { platform, username: name }, { mode: active, count }))
+    if (name) navigate(comparePath(me, { platform, username: name }, { mode: active }))
   }
   return (
     <Card title="Compare with another player">

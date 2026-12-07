@@ -5,6 +5,8 @@ import type { Platform, TimeClass } from '../types/game'
 export type GameCount = number | 'all'
 export const GAME_COUNTS: GameCount[] = [50, 100, 250, 500, 1000, 'all']
 export const DEFAULT_COUNT: GameCount = 250
+/** Comparing two players analyses both, so it starts with fewer games each. */
+export const COMPARE_DEFAULT_COUNT: GameCount = 100
 
 /** The dashboard's pages. The overview has no path segment, so older links still open it. */
 export type View = 'overview' | 'skills' | 'behaviour' | 'puzzles' | 'openings' | 'analysis'
@@ -32,10 +34,10 @@ export type Route =
 
 const PLATFORMS: Platform[] = ['chesscom', 'lichess']
 
-function parseCount(value: string | null): GameCount {
+function parseCount(value: string | null, fallback = DEFAULT_COUNT): GameCount {
   if (value === 'all') return 'all'
   const n = Number(value)
-  return GAME_COUNTS.includes(n) ? n : DEFAULT_COUNT
+  return GAME_COUNTS.includes(n) ? n : fallback
 }
 
 export function parseRoute(pathname: string, search: string): Route {
@@ -56,7 +58,7 @@ export function parseRoute(pathname: string, search: string): Route {
       a: { platform: platform as Platform, username: decodeURIComponent(username) },
       b: { platform: platformB as Platform, username: decodeURIComponent(usernameB) },
       mode: mode === 'rapid' || mode === 'blitz' ? mode : null,
-      count: parseCount(params.get('games')),
+      count: parseCount(params.get('games'), COMPARE_DEFAULT_COUNT),
     }
   }
   if (PLATFORMS.includes(platform as Platform) && username) {
@@ -90,7 +92,7 @@ export function dashboardPath(
 export function comparePath(a: PlayerRef, b: PlayerRef, { mode, count }: { mode?: TimeClass | null; count?: GameCount } = {}): string {
   const params = new URLSearchParams()
   if (mode) params.set('mode', mode)
-  if (count !== undefined && count !== DEFAULT_COUNT) params.set('games', String(count))
+  if (count !== undefined && count !== COMPARE_DEFAULT_COUNT) params.set('games', String(count))
   const query = params.toString()
   const one = (p: PlayerRef) => `${p.platform}/${encodeURIComponent(p.username)}`
   return `/${one(a)}/compare/${one(b)}${query ? `?${query}` : ''}`

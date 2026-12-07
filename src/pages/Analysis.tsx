@@ -9,7 +9,6 @@ import {
   start,
   useAnalysis,
   type AnalysisSnapshot,
-  type Depth,
   type Speed,
 } from '../engine/runner'
 import { RESULT_COLOUR, shortDate } from '../lib/format'
@@ -88,8 +87,9 @@ export function Analysis({ games }: { games: Game[] }) {
               </li>
               <li>
                 Games Lichess already analysed use Lichess's deeper analysis; the rest use Stockfish 19 (lite)
-                in your browser, at about depth 15. Results are kept in this browser, so each game is only
-                analysed once.
+                in your browser, at about depth 14, with close calls checked again four times deeper (on 59
+                games Lichess had analysed, per-game blunder counts were within one of Lichess's for 103 of
+                118 players). Results are kept in this browser, so each game is only analysed once.
               </li>
             </ul>
           </Card>
@@ -115,10 +115,15 @@ function Progress({ a, games, done }: { a: AnalysisSnapshot; games: Game[]; done
   const total = games.length
   const fromLichess = games.filter((g) => a.results.get(g.id)?.source === 'lichess').length
   const left = total - done
-  const checkpoint = [...CHECKPOINTS.filter((c) => c < total), total].find((c) => c > done) ?? total
+  // While the engines work through only the newest games, progress counts towards those.
+  const doneInRun = games.slice(0, a.limit).filter((g) => a.results.has(g.id)).length
+  const goal = a.status === 'running' && a.limit < total ? Math.min(total, a.limit) : total
+  const shown = goal < total ? doneInRun : done
+  const leftInRun = goal - shown
+  const checkpoint = [...CHECKPOINTS.filter((c) => c < goal), goal].find((c) => c > shown) ?? goal
   const minutes =
     a.status === 'running' && a.secondsPerGame && a.engines
-      ? Math.ceil((left * a.secondsPerGame) / a.engines / 60)
+      ? Math.ceil((leftInRun * a.secondsPerGame) / a.engines / 60)
       : null
 
   let status: string
@@ -130,7 +135,10 @@ function Progress({ a, games, done }: { a: AnalysisSnapshot; games: Game[]; done
   else if (a.status === 'waiting')
     status = `${done.toLocaleString()} games analysed. The other ${left.toLocaleString()} wait until you start them.`
   else if (a.status === 'running')
-    status = `Analysing with Stockfish in your browser, ${a.engines || '…'} ${a.engines === 1 ? 'game' : 'games'} at a time.`
+    status =
+      goal < total
+        ? `Analysing your newest ${goal.toLocaleString()} games with Stockfish in your browser, ${a.engines || '…'} at a time. The other ${(total - goal).toLocaleString()} wait until you ask for them.`
+        : `Analysing with Stockfish in your browser, ${a.engines || '…'} ${a.engines === 1 ? 'game' : 'games'} at a time.`
   else status = 'Starting the engine…'
 
   return (
@@ -168,14 +176,14 @@ function Progress({ a, games, done }: { a: AnalysisSnapshot; games: Game[]; done
       <div className="relative mt-3 h-2 overflow-hidden rounded-full bg-zinc-800">
         <div
           className="h-full rounded-full bg-brand transition-all"
-          style={{ width: `${total ? Math.max((done / total) * 100, done ? 1 : 0) : 0}%` }}
+          style={{ width: `${goal ? Math.max((shown / goal) * 100, shown ? 1 : 0) : 0}%` }}
         />
       </div>
       <p className="mt-2 text-xs tabular-nums text-zinc-500">
-        {done.toLocaleString()} of {total.toLocaleString()} games
+        {shown.toLocaleString()} of {goal.toLocaleString()} {goal < total ? 'newest games' : 'games'}
         {fromLichess > 0 && ` (${fromLichess} already analysed by Lichess)`}
-        {left > 0 && checkpoint < total && ` · next checkpoint: ${checkpoint} games`}
-        {minutes !== null && left > 0 && ` · about ${minutes} min left`}
+        {leftInRun > 0 && checkpoint < goal && ` · next checkpoint: ${checkpoint} games`}
+        {minutes !== null && leftInRun > 0 && ` · about ${minutes} min left`}
       </p>
       {left > 0 && a.status === 'running' && (
         <p className="mt-1 text-xs text-zinc-500">
@@ -193,53 +201,26 @@ const SPEED_LABEL: Record<Speed, string> = { gentle: 'Gentle', balanced: 'Balanc
 function speedInfo(speed: Speed, n: number): string {
   const games = `${n} ${n === 1 ? 'game' : 'games'} at a time on this device`
   if (speed === 'gentle') return `${games}. Easiest on the battery and on older computers, but the slowest.`
-  if (speed === 'fast') return `${games}, using every spare core. The quickest; the device may get warm and fans may spin.`
-  return `${games}, leaving room for everything else you're doing. The default.`
+  if (speed === 'fast') return `${games}, using every core. The quickest; the device may get warm and fans may spin.`
+  return `${games}, leaving a core free for everything else you're doing. The default.`
 }
 
-const DEPTH_INFO: Record<Depth, string> = {
-  quick:
-    "The default: half the search per move, so it finishes in about half the time of Thorough. Accuracy lands within about 1 point of Thorough's. Close calls are checked again with a deeper search: on 59 games Lichess had analysed, per-game blunder counts were within one of Lichess's for 103 of 118 players.",
-  thorough:
-    'About depth 15 for every move, taking twice as long. The closest match to Lichess on how many blunders each game has.',
-}
-
-/** Optional speed and depth controls; the choice is remembered in this browser. */
+/** The speed control; the choice is remembered in this browser. */
 function EngineSettings({ a }: { a: AnalysisSnapshot }) {
-  const { speed, depth } = a.settings
+  const { speed } = a.settings
   return (
-    <div className="mt-5 grid gap-5 border-t border-zinc-800 pt-4 md:grid-cols-2">
-      <div>
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <span className="text-xs font-medium uppercase tracking-wide text-zinc-500">Speed</span>
-          <Segmented
-            label="Analysis speed"
-            size="sm"
-            value={speed}
-            onChange={(v) => void changeSettings({ speed: v })}
-            options={(['gentle', 'balanced', 'fast'] as const).map((id) => ({ id, label: SPEED_LABEL[id] }))}
-          />
-        </div>
-        <p className="mt-2 text-xs text-zinc-500">{speedInfo(speed, enginesForSpeed(speed))}</p>
+    <div className="mt-5 max-w-xl border-t border-zinc-800 pt-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span className="text-xs font-medium uppercase tracking-wide text-zinc-500">Speed</span>
+        <Segmented
+          label="Analysis speed"
+          size="sm"
+          value={speed}
+          onChange={(v) => void changeSettings({ speed: v })}
+          options={(['gentle', 'balanced', 'fast'] as const).map((id) => ({ id, label: SPEED_LABEL[id] }))}
+        />
       </div>
-      <div>
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <span className="text-xs font-medium uppercase tracking-wide text-zinc-500">Depth</span>
-          <Segmented
-            label="Analysis depth"
-            size="sm"
-            value={depth}
-            onChange={(v) => void changeSettings({ depth: v })}
-            options={[
-              { id: 'quick', label: 'Quick' },
-              { id: 'thorough', label: 'Thorough' },
-            ]}
-          />
-        </div>
-        <p className="mt-2 text-xs text-zinc-500">
-          {DEPTH_INFO[depth]} Games already analysed keep their depth.
-        </p>
-      </div>
+      <p className="mt-2 text-xs text-zinc-500">{speedInfo(speed, enginesForSpeed(speed))}</p>
     </div>
   )
 }
