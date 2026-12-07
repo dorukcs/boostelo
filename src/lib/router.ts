@@ -12,9 +12,15 @@ export const VIEWS: View[] = ['overview', 'analysis', 'openings', 'behaviour', '
 /** Old page names that still open the page they became. */
 const VIEW_ALIASES = new Map<string, View>([['weaknesses', 'skills']])
 
+export interface PlayerRef {
+  platform: Platform
+  username: string
+}
+
 export type Route =
   | { page: 'home' }
   | { page: 'privacy' }
+  | { page: 'compare'; a: PlayerRef; b: PlayerRef; mode: TimeClass | null; count: GameCount }
   | {
       page: 'dashboard'
       platform: Platform
@@ -33,8 +39,26 @@ function parseCount(value: string | null): GameCount {
 }
 
 export function parseRoute(pathname: string, search: string): Route {
-  const [platform, username, view] = pathname.split('/').filter(Boolean)
+  const [platform, username, view, platformB, usernameB] = pathname.split('/').filter(Boolean)
   if (platform === 'privacy' && !username) return { page: 'privacy' }
+  // /lichess/alice/compare/chesscom/bob: two players, either platform.
+  if (
+    view === 'compare' &&
+    PLATFORMS.includes(platform as Platform) &&
+    PLATFORMS.includes(platformB as Platform) &&
+    username &&
+    usernameB
+  ) {
+    const params = new URLSearchParams(search)
+    const mode = params.get('mode')
+    return {
+      page: 'compare',
+      a: { platform: platform as Platform, username: decodeURIComponent(username) },
+      b: { platform: platformB as Platform, username: decodeURIComponent(usernameB) },
+      mode: mode === 'rapid' || mode === 'blitz' ? mode : null,
+      count: parseCount(params.get('games')),
+    }
+  }
   if (PLATFORMS.includes(platform as Platform) && username) {
     const params = new URLSearchParams(search)
     const mode = params.get('mode')
@@ -61,6 +85,15 @@ export function dashboardPath(
   const query = params.toString()
   const page = view && view !== 'overview' ? `/${view}` : ''
   return `/${platform}/${encodeURIComponent(username)}${page}${query ? `?${query}` : ''}`
+}
+
+export function comparePath(a: PlayerRef, b: PlayerRef, { mode, count }: { mode?: TimeClass | null; count?: GameCount } = {}): string {
+  const params = new URLSearchParams()
+  if (mode) params.set('mode', mode)
+  if (count !== undefined && count !== DEFAULT_COUNT) params.set('games', String(count))
+  const query = params.toString()
+  const one = (p: PlayerRef) => `${p.platform}/${encodeURIComponent(p.username)}`
+  return `/${one(a)}/compare/${one(b)}${query ? `?${query}` : ''}`
 }
 
 /** A plain left click on an in-app link: navigate without reloading. Other clicks (new tab) pass through. */

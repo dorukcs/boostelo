@@ -14,6 +14,7 @@ const VIEW_TITLE: Record<View, string> = {
 }
 
 const Dashboard = lazy(() => import('./pages/Dashboard'))
+const Compare = lazy(() => import('./pages/Compare'))
 const Privacy = lazy(() => import('./pages/Privacy').then((m) => ({ default: m.Privacy })))
 
 export default function App() {
@@ -22,7 +23,9 @@ export default function App() {
     document.title =
       route.page === 'dashboard'
         ? `${route.username} · ${VIEW_TITLE[route.view]} — BoostElo chess`
-        : route.page === 'privacy'
+        : route.page === 'compare'
+          ? `${route.a.username} vs ${route.b.username} · Compare — BoostElo chess`
+          : route.page === 'privacy'
           ? 'Privacy — BoostElo'
           : 'BoostElo — Free chess coaching from your own games'
   }, [route])
@@ -32,6 +35,10 @@ export default function App() {
         <Suspense fallback={<div className="min-h-screen" />}>
           {/* Keyed so switching player starts from a clean slate. */}
           <Dashboard key={`${route.platform}/${route.username}`} {...route} />
+        </Suspense>
+      ) : route.page === 'compare' ? (
+        <Suspense fallback={<div className="min-h-screen" />}>
+          <Compare key={`${route.a.platform}/${route.a.username}/${route.b.platform}/${route.b.username}`} {...route} />
         </Suspense>
       ) : route.page === 'privacy' ? (
         <Suspense fallback={<div className="min-h-screen" />}>

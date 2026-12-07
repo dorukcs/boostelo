@@ -42,7 +42,8 @@ Cloudflare serves `dist/` as static files, and unknown paths fall back to `index
   Thorough, and per-game blunder counts matched Lichess in 28 of 42 sides against 30. `cache.ts` keeps results in IndexedDB keyed by game
   id and `ANALYSIS_VERSION` (bump it when search settings change).
 - `src/lib/`: a tiny router (`/privacy`, `/:platform/:username[/skills|/behaviour|/puzzles|/openings|/analysis]?mode=rapid|blitz&games=N|all`;
-  the overview has no page segment, so old links still work), the
+  the overview has no page segment, so old links still work; `/:p1/:u1/compare/:p2/:u2?mode&games` compares two
+  players, on either site), the
   `useProfile`/`useGames` hooks (session cache by platform/user/mode/count), `useAnalysedGames`
   and `useSkillProfile` (needs 20 analysed games) and formatting. Tabs run Overview · Analysis ·
   Openings · Behaviour · Skills · Puzzles (the owner's order).
@@ -159,6 +160,13 @@ Cloudflare serves `dist/` as static files, and unknown paths fall back to `index
    (`fetchPolitely`: Retry-After, else a minute for Lichess, 10 s for Chess.com; two retries) and
    name the site when the connection drops. Visitor numbers: Cloudflare Web Analytics, switched on
    in the Cloudflare dashboard (no code, no cookies); the privacy page describes it
+
+10. ✅ Compare: an Overview box opens `/…/compare/…` (shareable, cross-site allowed). Side-by-side
+   rating, score vs expected, accuracy, blunders; once each player has 50 engine-analysed games, a skill
+   radar (`analytics/compare.ts` `standing`: log of the ratio to their own opponents, ±1 = 3× better/worse),
+   skill-by-skill verdicts, "What stands out" insights (each player's biggest edge, shared openings where one
+   scores much better, with their games) and head-to-head on the same site. The engine interleaves both
+   players' games. Players are blue #338ced and orange #e76624 (validated on the dark cards)
 
 Later (V1.1/V2): adaptive weekly plans, progress tracking, tactical themes, rating-band
 benchmarks from the Lichess open database, ML (blunder prediction, SHAP), AI coach.

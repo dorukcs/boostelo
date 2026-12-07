@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { dashboardPath, DEFAULT_COUNT, parseRoute } from './router'
+import { comparePath, dashboardPath, DEFAULT_COUNT, parseRoute } from './router'
 
 describe('parseRoute', () => {
   it('reads platform, username, mode and game count', () => {
@@ -49,5 +49,24 @@ describe('dashboardPath', () => {
   })
   it('leaves defaults out of the URL', () => {
     expect(dashboardPath('lichess', 'bob', { count: DEFAULT_COUNT })).toBe('/lichess/bob')
+  })
+})
+
+describe('comparePath', () => {
+  it('round-trips two players on different sites', () => {
+    const path = comparePath({ platform: 'chesscom', username: 'alice' }, { platform: 'lichess', username: 'b o' }, { mode: 'blitz', count: 250 })
+    expect(path).toBe('/chesscom/alice/compare/lichess/b%20o?mode=blitz&games=250')
+    const [p, q] = path.split('?')
+    expect(parseRoute(p, `?${q}`)).toEqual({
+      page: 'compare',
+      a: { platform: 'chesscom', username: 'alice' },
+      b: { platform: 'lichess', username: 'b o' },
+      mode: 'blitz',
+      count: 250,
+    })
+  })
+  it('falls back home when the second player is missing or on an unknown site', () => {
+    expect(parseRoute('/chesscom/alice/compare', '').page).not.toBe('compare')
+    expect(parseRoute('/chesscom/alice/compare/foo/bob', '').page).not.toBe('compare')
   })
 })
