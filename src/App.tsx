@@ -1,4 +1,5 @@
 import { lazy, Suspense } from 'react'
+import { Footer } from './components/ui'
 import { useRoute } from './lib/router'
 import { Home } from './pages/Home'
 
@@ -7,13 +8,17 @@ const Dashboard = lazy(() => import('./pages/Dashboard'))
 
 export default function App() {
   const route = useRoute()
-  if (route.page === 'dashboard') {
-    return (
-      <Suspense fallback={<div className="min-h-screen" />}>
-        {/* Keyed so switching player starts from a clean slate. */}
-        <Dashboard key={`${route.platform}/${route.username}`} {...route} />
-      </Suspense>
-    )
-  }
-  return <Home />
+  return (
+    <>
+      {route.page === 'dashboard' ? (
+        <Suspense fallback={<div className="min-h-screen" />}>
+          {/* Keyed so switching player starts from a clean slate. */}
+          <Dashboard key={`${route.platform}/${route.username}`} {...route} />
+        </Suspense>
+      ) : (
+        <Home />
+      )}
+      <Footer />
+    </>
+  )
 }

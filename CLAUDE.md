@@ -1,7 +1,7 @@
 # BoostElo
 
 Free, data-driven chess coaching for beginner and intermediate players, built from their own
-Chess.com and Lichess games. Live at https://boostelo.app. Private GitHub repo `dorukcs/boostelo`.
+Chess.com and Lichess games. Live at https://boostelo.app. GitHub repo `dorukcs/boostelo` (GPL-3.0-or-later).
 It's a portfolio project (data science and engineering) that should also attract real users.
 
 ## Commands
@@ -27,7 +27,15 @@ Cloudflare serves `dist/` as static files, and unknown paths fall back to `index
   `lichess.ts` streams NDJSON (about 20 games/s for anonymous requests). Both are normalised
   into the one `Game` type in `src/types/game.ts`. Profile fetchers give each game type's
   totals and rating.
-- `src/analytics/`: pure statistics functions with tests (`overview.ts`, `openings.ts`).
+- `src/analytics/`: pure statistics functions with tests (`overview.ts`, `openings.ts`,
+  `accuracy.ts` for Lichess's win%/accuracy/judgement formulas, `positions.ts` for replays and
+  game phases).
+- `src/engine/`: Stockfish 19 lite single-threaded (no cross-origin isolation needed), copied
+  from `node_modules/stockfish` into `public/engine` by `scripts/copy-engine.mjs` before dev and
+  build. `runner.ts` runs up to 4 engines in parallel, newest game first, 100k nodes per
+  position (about depth 15, 3 s a game on a laptop), with pause/resume; it follows the
+  dashboard's selected games on every page. `cache.ts` keeps results in IndexedDB keyed by game
+  id and `ANALYSIS_VERSION` (bump it when search settings change).
 - `src/lib/`: a tiny router (`/:platform/:username[/openings]?mode=rapid|blitz&games=N|all`;
   the overview has no page segment, so old links still work), the
   `useProfile`/`useGames` hooks (session cache by platform/user/mode/count) and formatting.
@@ -49,7 +57,12 @@ Cloudflare serves `dist/` as static files, and unknown paths fall back to `index
 - **Lichess `max`:** counts games that are later filtered out (aborted, variants, no clock), so
   the fetcher asks for about 5% more and trims.
 - **Lichess evals:** come with games that were already analysed (`evals=true`). Use them before
-  running Stockfish.
+  running Stockfish. They have no best moves, so `GameAnalysis.best` is null for them.
+- **Evals** are stored after each ply from White's side. "Mate in 0" means the side to move is
+  mated; `whiteWinPercent` reads who delivered it from the ply number.
+- **Accuracy** follows lila's `AccuracyPercent.gameAccuracy` and matched Lichess's published
+  accuracies to within 0.5 on real games. Judgements use win% drops of 5/10/15 points
+  (Lichess's 0.1/0.2/0.3 on the −1…1 winning-chances scale).
 - **Chess.com opponent ratings** are after-game too, a few points off. Acceptable.
 - **Opening names:** Lichess gives "Family: Variation, Subvariation"; Chess.com only an ECOUrl
   slug that drops hyphens and apostrophes and ends in moves ("-3...Bf5", "...5.Nf3"). A list of
@@ -97,9 +110,9 @@ Cloudflare serves `dist/` as static files, and unknown paths fall back to `index
 3. ✅ Opening analytics: repertoire by family and variation for each colour, with games,
    W/D/L, score with a 95% Wilson interval, score against expected, performance rating,
    opponent replies and example games; dashboard navigation (Overview · Openings)
-4. **Engine analysis (next):** Stockfish WASM in a Web Worker, progressive analysis (20 games, then 100,
-   then all), IndexedDB cache, pause/resume, Lichess evals where they exist
-5. Weakness detection: 10 categories, priority scores, evidence games; fills the skill
+4. ✅ Engine analysis: Analysis page with progress, pause/resume, accuracy, blunders/mistakes/
+   inaccuracies per game and by phase, analysed games list
+5. **Weakness detection (next):** 10 categories, priority scores, evidence games; fills the skill
    profile card
 6. Behaviour page: time pressure, streaks/tilt, game number in a session, ahead vs behind,
    stronger vs weaker opponents
@@ -114,8 +127,8 @@ benchmarks from the Lichess open database, ML (blunder prediction, SHAP), AI coa
 
 ## Licence
 
-Undecided while the repo is private. Stockfish is GPL-3.0: once it ships on the public site,
-the site's source must be offered under the GPL, so plan to make the repo public by then.
+GPL-3.0-or-later, decided by the owner when Stockfish shipped (step 4). The site footer links
+to the source and credits Stockfish; the engine's licence ships as `/engine/COPYING.txt`.
 
 ## Writing
 

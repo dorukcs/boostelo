@@ -1,8 +1,14 @@
 # BoostElo
 
-Free, data-driven chess coaching from your own Chess.com and Lichess games. Rapid and blitz are analysed separately.
+Free, data-driven chess coaching from your own Chess.com and Lichess games, at
+[boostelo.app](https://boostelo.app). Rapid and blitz are analysed separately.
 
-**Status:** early development. Private repository.
+Everything runs in the browser: games come straight from the Chess.com and Lichess public APIs,
+and Stockfish analyses them in Web Workers. There is no backend, and nothing is stored except
+engine results, in your own browser.
+
+**Status:** in development. Built so far: overview dashboard, opening repertoire, engine analysis
+(accuracy and mistakes, by Lichess's formulas).
 
 ## Running it
 
@@ -10,6 +16,7 @@ Free, data-driven chess coaching from your own Chess.com and Lichess games. Rapi
 npm install
 npm run dev     # local site
 npm test        # unit tests
+npm run lint    # oxlint
 npm run build   # type-check and production build
 ```
 
@@ -18,17 +25,13 @@ npm run build   # type-check and production build
 ```
 src/
   api/        Chess.com and Lichess fetchers, normalised into one Game type
-  types/      Shared types
-  App.tsx     Home page (username + platform → games)
+  analytics/  Pure statistics, with tests (overview, openings, accuracy, positions)
+  engine/     Stockfish in Web Workers, IndexedDB cache, progressive runner
+  lib/        Router, data hooks, formatting
+  components/ Shared UI
+  pages/      Home, Dashboard and its pages (Overview, Openings, Analysis)
+scripts/      copy-engine.mjs copies Stockfish from node_modules into public/engine
 ```
-
-Planned next, in order:
-
-1. Overview dashboard (no engine): rating, results, colours, openings with sample sizes
-2. Clock-based behaviour analytics: time pressure, streaks, session game number, adjusted for expected score
-3. Stockfish (WASM, in a Web Worker): progressive analysis, win%-based mistake classification
-4. `research/`: offline Lichess-database notebooks for rating-band benchmarks
-5. Training from your own mistakes
 
 ## Data sources
 
@@ -37,4 +40,5 @@ Planned next, in order:
 
 ## Licence
 
-To decide before public launch. Stockfish is GPL-3.0, so shipping it means the site's source must be offered under the GPL.
+GPL-3.0-or-later (see `LICENSE`). BoostElo ships [Stockfish](https://stockfishchess.org) through
+[stockfish.js](https://github.com/nmrugg/stockfish.js), both GPL-3.0.

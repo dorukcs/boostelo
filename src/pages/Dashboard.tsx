@@ -1,4 +1,4 @@
-import { lazy, Suspense, useMemo, type MouseEvent } from 'react'
+import { lazy, Suspense, useEffect, useMemo, type MouseEvent } from 'react'
 import type { FetchProgress } from '../api'
 import { overview } from '../analytics/overview'
 import { FormCard, ResultsCard } from '../components/Results'
@@ -7,6 +7,8 @@ import { pct, PLATFORM_LABEL, shortDate, signed, signedPts } from '../lib/format
 import { dashboardPath, GAME_COUNTS, navigate, type GameCount, type View } from '../lib/router'
 import { useGames, useProfile } from '../lib/useGames'
 import type { Game, Platform, Profile, TimeClass } from '../types/game'
+import { setGames } from '../engine/runner'
+import { Analysis } from './Analysis'
 import { Openings } from './Openings'
 
 // Recharts is most of the dashboard's code; the overview's chart loads it on its own.
@@ -35,6 +37,12 @@ export default function Dashboard({ platform, username, view, mode, count }: {
       count: next.count ?? count,
     })
   const go = (next: { mode?: TimeClass; count?: GameCount }) => navigate(path(next), { replace: true })
+
+  // The engine follows the selected games on every page, so analysis carries on between them.
+  const ready = games.kind === 'ready' ? games.games : null
+  useEffect(() => {
+    if (ready) void setGames(ready)
+  }, [ready])
 
   return (
     <div className="min-h-screen">
@@ -76,6 +84,8 @@ export default function Dashboard({ platform, username, view, mode, count }: {
                   </p>
                   {view === 'openings' ? (
                     <Openings games={games.games} />
+                  ) : view === 'analysis' ? (
+                    <Analysis games={games.games} />
                   ) : (
                     <Overview games={games.games} profile={profile} active={active} />
                   )}
@@ -127,7 +137,7 @@ function PlayerHeader({ profile, platform, active, count, onMode, onCount }: {
   )
 }
 
-const VIEW_LABEL: Record<View, string> = { overview: 'Overview', openings: 'Openings' }
+const VIEW_LABEL: Record<View, string> = { overview: 'Overview', openings: 'Openings', analysis: 'Analysis' }
 
 /** The dashboard's pages, as links so each can be opened in a new tab or shared. */
 function DashboardNav({ view, href }: { view: View; href: (v: View) => string }) {
@@ -207,8 +217,9 @@ function Overview({ games, profile, active }: {
 
       <Card title="Skill profile & coach's recommendation">
         <p className="text-sm text-zinc-400">
-          Strengths, weaknesses and today's recommendation appear here once engine analysis is built.
-          They'll come from how you actually play each move, not just results.
+          Strengths, weaknesses and today's recommendation appear here once weakness detection is built.
+          They'll come from how you actually play each move: the Analysis page already measures your
+          accuracy and mistakes.
         </p>
       </Card>
     </div>
