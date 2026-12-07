@@ -32,9 +32,13 @@ Cloudflare serves `dist/` as static files, and unknown paths fall back to `index
   game phases).
 - `src/engine/`: Stockfish 19 lite single-threaded (no cross-origin isolation needed), copied
   from `node_modules/stockfish` into `public/engine` by `scripts/copy-engine.mjs` before dev and
-  build. `runner.ts` runs up to 4 engines in parallel, newest game first, 100k nodes per
-  position (about depth 15, 3 s a game on a laptop), with pause/resume; it follows the
-  dashboard's selected games on every page. `cache.ts` keeps results in IndexedDB keyed by game
+  build. `runner.ts` runs several engines in parallel, newest game first, with pause/resume;
+  it follows the dashboard's selected games on every page. Optional settings on the Analysis
+  page, remembered in localStorage: Speed (Gentle 1 engine; Balanced, the default, leaves 2
+  cores free and runs at most 2 on touch devices; Fast uses every spare core, at most 4 on
+  touch devices) and Depth (Thorough 100k nodes, about depth 15, the default; Quick 50k, half
+  the time). On 21 analysed Lichess games Quick's accuracy was within about 1 point of
+  Thorough, and per-game blunder counts matched Lichess in 28 of 42 sides against 30. `cache.ts` keeps results in IndexedDB keyed by game
   id and `ANALYSIS_VERSION` (bump it when search settings change).
 - `src/lib/`: a tiny router (`/:platform/:username[/openings]?mode=rapid|blitz&games=N|all`;
   the overview has no page segment, so old links still work), the

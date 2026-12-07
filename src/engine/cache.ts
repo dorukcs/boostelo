@@ -1,10 +1,12 @@
 import type { GameAnalysis } from '../analytics/accuracy'
 
 /**
- * Engine results kept in IndexedDB, so a game is only ever analysed once per browser.
- * Bump ANALYSIS_VERSION when the engine or search settings change, to re-analyse old entries.
+ * Engine results kept in IndexedDB, so a game is only ever analysed once per browser, at whichever
+ * depth it was analysed. Bump ANALYSIS_VERSION when the engine changes, to re-analyse old entries.
  */
-export const ANALYSIS_VERSION = 'sf19-lite-100k'
+export const ANALYSIS_VERSION = 'sf19-lite'
+/** Entries from before depth was a setting were all searched at 100k nodes. */
+const LEGACY = { version: 'sf19-lite-100k', nodes: 100_000 }
 
 const DB = 'boostelo'
 const STORE = 'analysis'
@@ -14,6 +16,7 @@ interface Stored {
   version: string
   evals: GameAnalysis['evals']
   best: GameAnalysis['best']
+  nodes?: number
 }
 
 let opening: Promise<IDBDatabase | null> | null = null
@@ -46,7 +49,11 @@ export async function loadAnalyses(ids: string[]): Promise<Map<string, GameAnaly
       const req = store.get(id)
       req.onsuccess = () => {
         const s = req.result as Stored | undefined
-        if (s && s.version === ANALYSIS_VERSION) found.set(id, { evals: s.evals, best: s.best, source: 'engine' })
+        if (s?.version === ANALYSIS_VERSION) {
+          found.set(id, { evals: s.evals, best: s.best, source: 'engine', nodes: s.nodes })
+        } else if (s?.version === LEGACY.version) {
+          found.set(id, { evals: s.evals, best: s.best, source: 'engine', nodes: LEGACY.nodes })
+        }
       }
     }
     tx.oncomplete = () => resolve(found)
@@ -57,7 +64,13 @@ export async function loadAnalyses(ids: string[]): Promise<Map<string, GameAnaly
 export async function saveAnalysis(id: string, analysis: GameAnalysis): Promise<void> {
   const db = await open()
   if (!db) return
-  const record: Stored = { id, version: ANALYSIS_VERSION, evals: analysis.evals, best: analysis.best }
+  const record: Stored = {
+    id,
+    version: ANALYSIS_VERSION,
+    evals: analysis.evals,
+    best: analysis.best,
+    nodes: analysis.nodes,
+  }
   await new Promise<void>((resolve) => {
     const tx = db.transaction(STORE, 'readwrite')
     tx.objectStore(STORE).put(record)

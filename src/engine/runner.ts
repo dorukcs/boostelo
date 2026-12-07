@@ -5,8 +5,53 @@ import type { Game } from '../types/game'
 import { loadAnalyses, saveAnalysis } from './cache'
 import { analyseMoves, Stockfish } from './stockfish'
 
-/** Nodes searched per position: about depth 15 and 0.15 s on a laptop. */
-export const NODES = 100_000
+/** Nodes searched per position. Thorough is about depth 15 and 0.15 s a position on a laptop. */
+export const DEPTH_NODES = { thorough: 100_000, quick: 50_000 } as const
+export type Depth = keyof typeof DEPTH_NODES
+
+/** How many engines run at once: Balanced leaves two cores free; phones and tablets get fewer. */
+export type Speed = 'gentle' | 'balanced' | 'fast'
+
+export interface Settings {
+  speed: Speed
+  depth: Depth
+}
+
+const DEFAULT_SETTINGS: Settings = { speed: 'balanced', depth: 'thorough' }
+const SETTINGS_KEY = 'boostelo:engine-settings'
+
+function readSettings(): Settings {
+  try {
+    const saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? '{}') as Partial<Settings>
+    return {
+      speed: saved.speed === 'gentle' || saved.speed === 'fast' ? saved.speed : DEFAULT_SETTINGS.speed,
+      depth: saved.depth === 'quick' ? 'quick' : DEFAULT_SETTINGS.depth,
+    }
+  } catch {
+    return DEFAULT_SETTINGS
+  }
+}
+
+/** The device's cores, and whether it's a phone or tablet (a coarse pointer, i.e. a touchscreen). */
+function device(): { cores: number; handheld: boolean } {
+  const cores = typeof navigator !== 'undefined' ? navigator.hardwareConcurrency || 2 : 2
+  let handheld = false
+  try {
+    handheld = matchMedia('(pointer: coarse)').matches
+  } catch {
+    // No matchMedia: treat as a computer.
+  }
+  return { cores, handheld }
+}
+
+const clamp = (n: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, n))
+
+/** Engines to run for each speed on this device. */
+export function enginesForSpeed(speed: Speed, d = device()): number {
+  if (speed === 'gentle') return 1
+  if (speed === 'fast') return d.handheld ? clamp(d.cores - 1, 1, 4) : clamp(d.cores - 1, 1, 12)
+  return d.handheld ? clamp(d.cores - 2, 1, 2) : clamp(d.cores - 2, 1, 8)
+}
 
 /** Analysis runs newest game first and reports these checkpoints on the way to the whole set. */
 export const CHECKPOINTS = [20, 100]
@@ -20,9 +65,10 @@ export interface AnalysisSnapshot {
   /** Games the engines are working on now. */
   inProgress: number
   engines: number
-  /** Average seconds per game for one engine, once a game has finished. */
+  /** Average seconds per game for one engine at the current depth, once a game has finished. */
   secondsPerGame: number | null
   error: string | null
+  settings: Settings
 }
 
 const results = new Map<string, GameAnalysis>()
@@ -33,6 +79,7 @@ let snapshot: AnalysisSnapshot = {
   engines: 0,
   secondsPerGame: null,
   error: null,
+  settings: readSettings(),
 }
 const listeners = new Set<() => void>()
 
@@ -45,15 +92,45 @@ function update(patch: Partial<AnalysisSnapshot> = {}) {
 let job: Game[] = []
 const taken = new Set<string>()
 let engines: Stockfish[] = []
+const busy = new Set<Stockfish>()
 let running = false
 /** Bumped on every pause, so engines abandon the game they're on. */
 let generation = 0
 let totalSeconds = 0
 let finishedGames = 0
 
-function engineCount(): number {
-  const cores = typeof navigator !== 'undefined' ? navigator.hardwareConcurrency || 2 : 2
-  return Math.max(1, Math.min(4, cores - 1))
+/** Resolved whenever the last busy engine stops, so a settings change can wait for it. */
+let onIdle: (() => void)[] = []
+const whenIdle = () => (busy.size === 0 ? Promise.resolve() : new Promise<void>((r) => onIdle.push(r)))
+
+/**
+ * Changes speed or depth and remembers the choice in this browser. A running analysis restarts
+ * with the new settings; the games the engines were on start again.
+ */
+export async function changeSettings(patch: Partial<Settings>): Promise<void> {
+  const settings = { ...snapshot.settings, ...patch }
+  try {
+    localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings))
+  } catch {
+    // Storage blocked: the choice lasts this visit.
+  }
+  const depthChanged = settings.depth !== snapshot.settings.depth
+  const wasRunning = running
+  if (wasRunning) pause()
+  update({
+    settings,
+    // Timings from the other depth would mislead the time estimate.
+    ...(depthChanged ? { secondsPerGame: null } : {}),
+  })
+  if (depthChanged) {
+    totalSeconds = 0
+    finishedGames = 0
+  }
+  await whenIdle()
+  const want = enginesForSpeed(settings.speed)
+  while (engines.length > want) engines.pop()!.stop()
+  update({ engines: engines.length })
+  if (wasRunning) start()
 }
 
 const remaining = () => job.filter((g) => !results.has(g.id) && !taken.has(g.id))
@@ -102,10 +179,10 @@ async function startEngines() {
   update({ status: 'running', error: null })
   try {
     loading ??= (async () => {
-      const want = engineCount()
-      while (engines.length < want) engines.push(await Stockfish.start())
+      while (engines.length < enginesForSpeed(snapshot.settings.speed)) engines.push(await Stockfish.start())
     })()
     await loading
+    loading = null
   } catch (err) {
     loading = null
     running = false
@@ -119,8 +196,6 @@ async function startEngines() {
   })
 }
 
-const busy = new Set<Stockfish>()
-
 async function work(engine: Stockfish) {
   busy.add(engine)
   const gen = generation
@@ -132,10 +207,11 @@ async function work(engine: Stockfish) {
       update({ inProgress: taken.size })
       const started = performance.now()
       const { uci } = replay(game)
-      const out = await analyseMoves(engine, uci, NODES, () => !running || gen !== generation)
+      const nodes = DEPTH_NODES[snapshot.settings.depth]
+      const out = await analyseMoves(engine, uci, nodes, () => !running || gen !== generation)
       taken.delete(game.id)
       if (!out) break
-      const analysis: GameAnalysis = { ...out, source: 'engine' }
+      const analysis: GameAnalysis = { ...out, source: 'engine', nodes }
       results.set(game.id, analysis)
       void saveAnalysis(game.id, analysis)
       totalSeconds += (performance.now() - started) / 1000
@@ -144,6 +220,10 @@ async function work(engine: Stockfish) {
     }
   } finally {
     busy.delete(engine)
+    if (busy.size === 0) {
+      onIdle.forEach((r) => r())
+      onIdle = []
+    }
   }
   // Paused and resumed while this engine was finishing a position: carry on with the new run.
   if (running && gen !== generation) {

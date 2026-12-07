@@ -10,6 +10,8 @@ export interface GameAnalysis {
   /** The engine's best move (UCI) in the position before each ply; null where unknown. */
   best: (string | null)[] | null
   source: 'lichess' | 'engine'
+  /** Nodes searched per position, for browser analysis. */
+  nodes?: number
 }
 
 /* ------------------------------------------------------------------------------------------------
