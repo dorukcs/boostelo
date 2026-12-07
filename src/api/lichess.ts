@@ -97,6 +97,8 @@ export interface FetchOptions {
   max?: number
   /** Only this game type. Default: rapid and blitz. */
   timeClass?: TimeClass
+  /** Only games against this player. */
+  vs?: string
   signal?: AbortSignal
   fetchFn?: FetchFn
   /** Called as games arrive, with the number received so far. */
@@ -115,6 +117,7 @@ export async function fetchLichessGames(username: string, opts: FetchOptions = {
   // Lichess counts games we then drop (aborted, no clock) towards `max`, so ask for a few extra.
   const ask = opts.max === undefined ? undefined : Math.ceil(opts.max * 1.05) + 5
   if (ask !== undefined) params.set('max', String(ask))
+  if (opts.vs) params.set('vs', opts.vs.trim())
   const url = `${BASE}/${encodeURIComponent(username.trim())}?${params}`
 
   const res = await fetchPolitely(fetchFn, url, { headers: { Accept: 'application/x-ndjson' }, signal: opts.signal }, { site: 'Lichess' })

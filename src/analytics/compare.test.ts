@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Game } from '../types/game'
-import { headToHead, insights, standing } from './compare'
+import { insights, standing } from './compare'
 import type { CategoryResult, SkillProfile } from './weaknesses'
 
 let n = 0
@@ -47,13 +47,6 @@ describe('standing', () => {
     expect(standing(conv)).toBeGreaterThan(0)
     expect(standing({ ...conv, verdict: 'not-enough-data' })).toBeNull()
     expect(standing(undefined)).toBeNull()
-  })
-})
-
-describe('headToHead', () => {
-  it('finds games against the other player on the same platform, any case', () => {
-    const games = [game({ opponentName: 'Bob' }), game({ opponentName: 'bob', platform: 'chesscom' }), game({ opponentName: 'carol' })]
-    expect(headToHead(games, { platform: 'lichess', username: 'BOB' })).toEqual([games[0]])
   })
 })
 

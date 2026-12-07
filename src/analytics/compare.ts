@@ -1,4 +1,4 @@
-import type { Colour, Game, Platform } from '../types/game'
+import type { Colour, Game } from '../types/game'
 import { repertoire, UNKNOWN_OPENING } from './openings'
 import type { CategoryId, CategoryResult, SkillProfile } from './weaknesses'
 
@@ -41,12 +41,6 @@ export function standing(c: CategoryResult | undefined): number | null {
   }
   if (ratio === null) return null
   return Math.max(-1, Math.min(1, Math.log(ratio) / RANGE))
-}
-
-/** Games between the two players, from the first player's games (same platform only). */
-export function headToHead(games: Game[], opponent: { platform: Platform; username: string }): Game[] {
-  const name = opponent.username.toLowerCase()
-  return games.filter((g) => g.platform === opponent.platform && g.opponentName.toLowerCase() === name)
 }
 
 export interface Insight {

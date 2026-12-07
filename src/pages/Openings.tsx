@@ -73,10 +73,9 @@ export function Openings({ games }: { games: Game[] }) {
             the rating gap with each opponent. The dot is the difference and the line its 90% range.{' '}
             <span className="text-zinc-200">Strength</span> or <span className="text-zinc-200">Weakness</span> means
             the whole range is above or below zero. <span className="text-zinc-200">Slightly better</span> or{' '}
-            <span className="text-zinc-200">worse</span> means a gap of at least 5 points over {LEAN_MIN_GAMES} or
-            more games that points one way but isn't settled (the same test as the Skills and Behaviour pages).
-            Grey means the games can't tell yet: "Too few games" under {LEAN_MIN_GAMES} games, "No clear
-            difference" when the range still reaches well across zero.
+            <span className="text-zinc-200">worse</span> means a gap of at least 4 points over {LEAN_MIN_GAMES} or
+            more games that isn't settled yet. Grey means the games can't tell: "Too few games" under{' '}
+            {LEAN_MIN_GAMES} games, "No clear difference" for a gap under 4 points.
           </li>
           <li>
             <span className="text-zinc-200">Performance</span> is the rating at which your results would be

@@ -1,4 +1,4 @@
-import { CLEAR_Z, LEAN_Z } from './thresholds'
+import { CLEAR_Z, LEAN_Z, SLIGHT_GAP } from './thresholds'
 import type { Colour, Game } from '../types/game'
 import { expectedScore, points, record, type Record3 } from './overview'
 
@@ -367,15 +367,14 @@ export type OpeningLean = 'above' | 'slightly-above' | 'level' | 'slightly-below
 
 /** A lean needs at least this many games and a gap of at least this many score points. */
 export const LEAN_MIN_GAMES = 5
-export const LEAN_MIN_GAP = 0.05
+export const LEAN_MIN_GAP = SLIGHT_GAP
 
 /** A slight lean needs |z| ≥ LEAN_Z, the Skills and Behaviour pages' threshold. */
 export { LEAN_Z }
 
 /**
  * How an opening's score compares with the expected score. Clear when the 90% interval leaves out
- * the expected score. Slight when a z-test on the points per game (draws counted as half) gives
- * |z| ≥ 1, the gap is at least 5 points and there are 5 or more games. 'few' below 5 games.
+ * the expected score. Slight when the gap is at least 4 points over 5 or more games. 'few' below 5.
  */
 export function openingLean(r: Pick<Record3, 'games' | 'wins' | 'draws' | 'losses' | 'score' | 'expected'>): OpeningLean {
   if (r.games === 0) return 'few'
@@ -383,12 +382,8 @@ export function openingLean(r: Pick<Record3, 'games' | 'wins' | 'draws' | 'losse
   if (wide.low > r.expected) return 'above'
   if (wide.high < r.expected) return 'below'
   if (r.games < LEAN_MIN_GAMES) return 'few'
+  // With enough games, any gap of SLIGHT_GAP or more leans, even when the test can't settle it.
   const gap = r.score - r.expected
   if (Math.abs(gap) < LEAN_MIN_GAP) return 'level'
-  const p = r.score
-  const variance = (r.wins * (1 - p) ** 2 + r.draws * (0.5 - p) ** 2 + r.losses * p ** 2) / r.games
-  // An all-wins or all-losses record has no spread: give it a quarter point's, the binomial floor.
-  const se = Math.sqrt(Math.max(variance, 0.25 / r.games) / r.games)
-  if (Math.abs(gap) / se < LEAN_Z) return 'level'
   return gap > 0 ? 'slightly-above' : 'slightly-below'
 }

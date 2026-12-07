@@ -1,13 +1,15 @@
 import { useEffect, useMemo, useState } from 'react'
 import { PolarAngleAxis, PolarGrid, PolarRadiusAxis, Radar, RadarChart, ResponsiveContainer, Tooltip } from 'recharts'
+import { fetchHeadToHead } from '../api'
 import { reportGame, summarise } from '../analytics/accuracy'
-import { headToHead, insights, RADAR_SKILLS, standing } from '../analytics/compare'
+import { insights, RADAR_SKILLS, standing } from '../analytics/compare'
 import { overview } from '../analytics/overview'
 import { skillProfile, type CategoryResult, type SkillProfile } from '../analytics/weaknesses'
+import { DashboardNav } from '../components/DashboardNav'
 import { Card, Logo, Segmented, VerdictChip } from '../components/ui'
 import { setGames, start, useAnalysis } from '../engine/runner'
 import { pct, PLATFORM_LABEL, RESULT_COLOUR, shortDate, signedPts } from '../lib/format'
-import { comparePath, dashboardPath, followLink, GAME_COUNTS, navigate, type GameCount, type PlayerRef } from '../lib/router'
+import { comparePath, dashboardPath, GAME_COUNTS, navigate, type GameCount, type PlayerRef } from '../lib/router'
 import { SKILL } from '../lib/skills'
 import { useAnalysedGames, phasesOf } from '../lib/useSkillProfile'
 import { useGames, useProfile, type GamesState } from '../lib/useGames'
@@ -55,13 +57,9 @@ export default function Compare({ a, b, mode, count }: { a: PlayerRef; b: Player
       <header className="border-b border-zinc-800">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-4 sm:px-6">
           <Logo onClick={() => navigate('/')} />
-          <a
-            href={dashboardPath(a.platform, a.username, { mode: active, count })}
-            onClick={(e) => followLink(e, dashboardPath(a.platform, a.username, { mode: active, count }))}
-            className="text-sm text-zinc-400 transition hover:text-zinc-100"
-          >
-            Back to {a.username}
-          </a>
+          <button onClick={() => navigate('/')} className="text-sm text-zinc-400 transition hover:text-zinc-100">
+            Change player
+          </button>
         </div>
       </header>
       <main className="mx-auto max-w-6xl space-y-4 px-4 py-8 sm:px-6">
@@ -100,6 +98,9 @@ export default function Compare({ a, b, mode, count }: { a: PlayerRef; b: Player
             </div>
           )}
         </div>
+
+        {/* The first player's tabs stay, so their pages are one click away. */}
+        <DashboardNav view={null} href={(v) => dashboardPath(a.platform, a.username, { view: v, mode: active, count })} />
 
         {error ? (
           <Card>
@@ -207,7 +208,7 @@ function Comparison({ players, mode }: { players: [Player, Player]; mode: TimeCl
         </>
       )}
 
-      <HeadToHead A={A} B={B} />
+      <HeadToHead A={A} B={B} mode={mode} />
     </>
   )
 }
@@ -516,22 +517,66 @@ function GameLinks({ games }: { games: Game[] }) {
  * Head to head
  * ---------------------------------------------------------------------------------------------- */
 
-function HeadToHead({ A, B }: { A: Player; B: Player }) {
-  const games = headToHead(A.games, B.ref)
-  if (A.ref.platform !== B.ref.platform) return null
+const headToHeadCache = new Map<string, Game[]>()
+
+type H2HState = { key: string; kind: 'loading'; checked: string } | { key: string; kind: 'ready'; games: Game[] } | { key: string; kind: 'error'; message: string }
+
+/** Every game between the two in this game type, not just the selection: fetched on its own. */
+function HeadToHead({ A, B, mode }: { A: Player; B: Player; mode: TimeClass }) {
+  const same = A.ref.platform === B.ref.platform
+  const key = `${A.ref.platform}/${A.ref.username.toLowerCase()}/${B.ref.username.toLowerCase()}/${mode}`
+  const [state, setState] = useState<H2HState>({ key, kind: 'loading', checked: '' })
+  const [all, setAll] = useState(false)
+  useEffect(() => {
+    if (!same || headToHeadCache.has(key)) return
+    const controller = new AbortController()
+    fetchHeadToHead(A.ref.platform, A.ref.username, B.ref.username, mode, {
+      signal: controller.signal,
+      onProgress: (p) =>
+        setState({ key, kind: 'loading', checked: p.kind === 'months' ? `${p.done} of ${p.total} months checked` : `${p.received} games found` }),
+    }).then(
+      (games) => {
+        headToHeadCache.set(key, games)
+        setState({ key, kind: 'ready', games })
+      },
+      (err: unknown) => {
+        if (!controller.signal.aborted) setState({ key, kind: 'error', message: err instanceof Error ? err.message : 'Something went wrong.' })
+      },
+    )
+    return () => controller.abort()
+  }, [same, key, A.ref.platform, A.ref.username, B.ref.username, mode])
+  if (!same) return null
+  const cached = headToHeadCache.get(key)
+  const current: H2HState = cached ? { key, kind: 'ready', games: cached } : state.key === key ? state : { key, kind: 'loading', checked: '' }
+  const title = `Head to head · ${mode === 'rapid' ? 'Rapid' : 'Blitz'}`
+  if (current.kind !== 'ready') {
+    return (
+      <Card title={title}>
+        <p className="text-sm text-zinc-400">
+          {current.kind === 'error' ? current.message : `Finding their games against each other… ${current.checked}`}
+        </p>
+      </Card>
+    )
+  }
+  const games = current.games
   const w = games.filter((g) => g.outcome === 'win').length
   const d = games.filter((g) => g.outcome === 'draw').length
   const l = games.length - w - d
   return (
-    <Card title="Head to head">
+    <Card title={title}>
       {games.length === 0 ? (
-        <p className="text-sm text-zinc-400">No games between them in this selection.</p>
+        <p className="text-sm text-zinc-400">They haven't played each other at {mode}.</p>
       ) : (
         <>
           <p className="text-sm text-zinc-300">
-            {games.length} {games.length === 1 ? 'game' : 'games'}: {A.profile.username} won {w}, drew {d} and lost {l}.
+            {games.length} {games.length === 1 ? 'game' : 'games'} in all: {A.profile.username} won {w}, drew {d} and lost {l}.
           </p>
-          <GameLinks games={games.slice(0, 10)} />
+          <GameLinks games={all ? games : games.slice(0, 10)} />
+          {games.length > 10 && (
+            <button type="button" onClick={() => setAll(!all)} className="mt-2 px-2 text-xs text-zinc-400 hover:text-zinc-100">
+              {all ? 'Show the newest 10' : `Show all ${games.length}`}
+            </button>
+          )}
         </>
       )}
     </Card>
