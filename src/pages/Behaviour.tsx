@@ -12,6 +12,9 @@ import {
   type Test,
 } from '../analytics/behaviour'
 import type { Phase } from '../analytics/positions'
+import type { RiskFactor, RiskGroup, RiskMove } from '../analytics/blunderRisk'
+import { moveLabel, moveUrl } from '../analytics/moves'
+import { useBlunderRisk, type BlunderRiskState } from '../lib/useBlunderRisk'
 import { CompareWithToggle } from '../components/CompareWith'
 import { Card, ExpandIcon, VerdictChip } from '../components/ui'
 import { OPPONENTS, useBenchmark, useWho, type Who } from '../lib/useBenchmark'
@@ -169,6 +172,44 @@ function resultFindings(b: BehaviourData, who: Who): (Finding | null)[] {
   return findings
 }
 
+const BLUNDER_WHERE: Record<string, string> = {
+  ...CLOCK_WHERE,
+  ...BALANCE_WHERE,
+  Opening: 'in the opening',
+  Middlegame: 'in the middlegame',
+  Endgame: 'in the endgame',
+  '1st game': 'in the first game of a session',
+  '2nd–3rd game': 'in games 2–3 of a session',
+  '4th game on': 'from game 4 of a session on',
+  'After a loss': 'after a loss in the same session',
+}
+
+const times = (r: number) => `${r.toFixed(r < 10 ? 1 : 0)}×`
+
+/** "1.6× as many blunders as expected ... (14 against 8.7)". */
+function blunderFinding(g: RiskGroup): Finding | null {
+  if (!g.test || g.ratio === null) return null
+  const where = BLUNDER_WHERE[g.label] ?? (g.label.includes(' s') ? `when you take ${g.label.toLowerCase()} over a move` : `(${g.label.toLowerCase()})`)
+  const counts = `${g.blunders} against ${g.expected.toFixed(1)}`
+  const text =
+    g.ratio >= 1
+      ? `You blunder ${times(g.ratio)} as often as expected ${where} (${counts}).`
+      : `You blunder ${Math.round((1 - g.ratio) * 100)}% less often than expected ${where} (${counts}).`
+  return { text, test: g.test }
+}
+
+function blunderAnswer(s: BlunderRiskState, engineNote: string): Answer {
+  if (s.status === 'waiting') return { text: engineNote, tone: 'neutral', level: null, more: [] }
+  if (s.status === 'failed') return { text: "The blunder model couldn't be loaded. Try reloading the page.", tone: 'neutral', level: null, more: [] }
+  if (!s.risk) return { text: 'Working it out…', tone: 'neutral', level: null, more: [] }
+  const o = s.risk.overall
+  const fallback =
+    o.ratio === null
+      ? 'Not enough moves yet.'
+      : `You blunder about as often as typical players at your rating would in the same positions (${o.blunders} against ${o.expected.toFixed(1)} expected).`
+  return answer([blunderFinding(o), ...s.risk.sections.flatMap((x) => x.groups.map(blunderFinding))], fallback)
+}
+
 /* ------------------------------------------------------------------------------------------------
  * Page
  * ---------------------------------------------------------------------------------------------- */
@@ -190,6 +231,7 @@ export function BehaviourPage({ games, analysisHref }: { games: Game[]; analysis
     [own, who.higher, ready],
   )
   const engineNote = `Needs ${MIN_PROFILE_GAMES} analysed games; ${analysed.length} of ${total} so far.`
+  const blunders = useBlunderRisk(games, analysed, enough)
 
   const questions: { title: string; answer: Answer; body: ReactNode }[] = [
     {
@@ -261,6 +303,11 @@ export function BehaviourPage({ games, analysisHref }: { games: Game[]; analysis
       ),
     },
     {
+      title: 'When do you blunder?',
+      answer: blunderAnswer(blunders, engineNote),
+      body: blunders.status === 'waiting' ? <EngineNeeded note={engineNote} analysisHref={analysisHref} /> : <BlunderBody s={blunders} />,
+    },
+    {
       title: 'How do you do against stronger and weaker opponents?',
       answer: enoughGroups(b.ratingGap)
         ? answer(b.ratingGap.map((g) => scoreFinding(g, who)), 'You score about as the rating gap predicts at every gap.')
@@ -309,6 +356,14 @@ export function BehaviourPage({ games, analysisHref }: { games: Game[]; analysis
             With <span className="text-zinc-200">players rated 200 higher</span>, each result is set against how
             stronger players score in the same situation (their score minus expected, from the Lichess open
             database), and mistakes against your opponents' rate scaled to how much less often stronger players err.
+          </li>
+          <li>
+            <span className="text-zinc-200">When do you blunder?</span> uses a model trained on millions of moves from
+            the Lichess open database (XGBoost), always against typical players at your rating, whichever comparison is
+            chosen above. For each of your moves it gives the chance such a player blunders in the same position, on the
+            same clock and at the same point of a session; the chances add up to the blunders expected. Tested on players
+            it never saw, its chances matched how often they blundered. Games analysed here rather than by Lichess are
+            allowed for, since a quicker search finds a few fewer mistakes.
           </li>
           <li>
             These are associations, not causes. Scoring worse late in a session could be tiredness, or playing on to
@@ -555,6 +610,140 @@ function ClockBody({ b, who: w, engineNote }: { b: BehaviourData; who: Who; engi
         <h3 className="mb-2 text-xs font-medium uppercase tracking-wide text-zinc-500">Mistakes by time left</h3>
         {b.clock ? <ErrorRows groups={b.clock} who={w} /> : <p className="text-sm text-zinc-400">{engineNote}</p>}
       </section>
+    </div>
+  )
+}
+
+/* ------------------------------------------------------------------------------------------------
+ * Blunder risk
+ * ---------------------------------------------------------------------------------------------- */
+
+const per100 = (n: number, moves: number) => (moves ? (n / moves) * 100 : 0)
+
+function BlunderBody({ s }: { s: BlunderRiskState }) {
+  if (s.status === 'failed') return <p className="text-sm text-zinc-400">The blunder model couldn't be loaded.</p>
+  if (!s.risk) return <p className="text-sm text-zinc-400">Working it out…</p>
+  const { overall, sections, calm } = s.risk
+  const groups = [overall, ...sections.flatMap((x) => x.groups)]
+  const max = Math.max(2, ...groups.map((g) => Math.max(per100(g.blunders, g.moves), per100(g.expected, g.moves))))
+  return (
+    <div className="max-w-2xl space-y-6">
+      <p className="text-sm text-zinc-300">
+        In {overall.moves.toLocaleString()} moves you blundered {overall.blunders} times. Typical players at your rating
+        would be expected to blunder {overall.expected.toFixed(1)} times in the same positions, on the same clock.
+      </p>
+      <div className="space-y-5">
+        <RiskRows groups={[overall]} max={max} />
+        {sections.map((x) => (
+          <div key={x.title}>
+            <h4 className="mb-2 text-xs font-medium uppercase tracking-wide text-zinc-500">{x.title}</h4>
+            <RiskRows groups={x.groups} max={max} />
+          </div>
+        ))}
+        <Note>Blunders per 100 moves: yours, and what typical players at your rating would make in the same moves.</Note>
+      </div>
+      <Factors s={s} />
+      {calm.length > 0 && <Calm moves={calm} />}
+    </div>
+  )
+}
+
+function RiskRows({ groups, max }: { groups: RiskGroup[]; max: number }) {
+  return (
+    <div className="space-y-3">
+      {groups.map((g) => (
+        <div key={g.label} className="grid gap-x-3 gap-y-1 text-sm sm:grid-cols-[10rem_minmax(0,1fr)]">
+          <span className="text-zinc-300">
+            {g.label} <span className="text-xs text-zinc-500">· {g.moves.toLocaleString()} moves</span>
+          </span>
+          {g.ratio === null || g.expected < 3 ? (
+            <span className="text-xs text-zinc-500">Too few moves</span>
+          ) : (
+            <div className="space-y-1">
+              <Bar label="You" value={per100(g.blunders, g.moves)} max={max} colour={markColour(g.test)} text={per100(g.blunders, g.moves).toFixed(1)} />
+              <Bar label="Expected" value={per100(g.expected, g.moves)} max={max} colour="#3f3f46" text={per100(g.expected, g.moves).toFixed(1)} />
+            </div>
+          )}
+        </div>
+      ))}
+    </div>
+  )
+}
+
+/** SHAP: which factors make the player's moves riskier or safer than typical players' moves. */
+function Factors({ s }: { s: BlunderRiskState }) {
+  if (!s.factors) {
+    return s.factorMoves === 0 && s.risk ? <p className="text-xs text-zinc-500">Working out what drives your risk…</p> : null
+  }
+  const shown = s.factors.some((f) => Math.abs(f.diff) >= 0.02) ? s.factors : []
+  const max = Math.max(0.2, ...s.factors.map((f) => Math.abs(f.diff)))
+  return (
+    <div>
+      <h4 className="mb-1 text-sm font-medium text-zinc-100">What makes your moves riskier</h4>
+      <p className="mb-3 text-xs text-zinc-500">
+        How each factor changes the model's blunder chance for your moves, compared with typical players' moves at your
+        rating. This is about the situations you get into, such as being short of time, not how well you handle them:
+        that's the comparison above.
+      </p>
+      {shown.length === 0 ? (
+        <p className="text-sm text-zinc-300">Your moves are about as risky as typical players' on every count.</p>
+      ) : (
+        <div className="space-y-2">
+          <div className="flex justify-between text-xs text-zinc-500">
+            <span>← Safer than typical</span>
+            <span>Riskier →</span>
+          </div>
+          {shown.map((f) => (
+            <FactorRow key={f.id} f={f} max={max} />
+          ))}
+        </div>
+      )}
+      <Note>
+        From SHAP values of {s.factorMoves.toLocaleString()} of your moves. "×1.3 odds" means the factor raises the odds
+        of a blunder by about 30% against typical players' moves. Longer thinks go with more blunders for everyone,
+        because hard positions take longer, not because thinking causes mistakes.
+      </Note>
+    </div>
+  )
+}
+
+function FactorRow({ f, max }: { f: RiskFactor; max: number }) {
+  const w = `${(Math.min(Math.abs(f.diff), max) / max) * 50}%`
+  const riskier = f.diff > 0
+  return (
+    <div className="grid grid-cols-[minmax(0,1fr)_4.5rem] items-center gap-x-3 gap-y-1 text-sm sm:grid-cols-[14rem_minmax(0,1fr)_4.5rem]">
+      <span className="text-zinc-300 sm:order-none">{f.label}</span>
+      <div className="relative order-last col-span-2 h-3 sm:order-none sm:col-span-1" aria-hidden>
+        <div className="absolute inset-y-0 left-1/2 w-px bg-zinc-600" />
+        <div
+          className="absolute inset-y-0.5 rounded-sm"
+          style={{ background: riskier ? RESULT_COLOUR.loss : RESULT_COLOUR.win, width: w, ...(riskier ? { left: '50%' } : { right: '50%' }) }}
+        />
+      </div>
+      <span className="text-right text-xs tabular-nums text-zinc-400">×{Math.exp(f.diff).toFixed(2)} odds</span>
+    </div>
+  )
+}
+
+/** Blunders where the model saw little danger: the ones a moment's care would have caught. */
+function Calm({ moves }: { moves: RiskMove[] }) {
+  return (
+    <div>
+      <h4 className="mb-1 text-sm font-medium text-zinc-100">Blunders out of the blue</h4>
+      <p className="mb-2 text-xs text-zinc-500">
+        Your blunders in the calmest positions, where typical players at your rating rarely go wrong.
+      </p>
+      <ul className="divide-y divide-zinc-800/70 text-sm">
+        {moves.map((m) => (
+          <li key={`${m.game.id}:${m.fact.ply}`} className="flex items-baseline justify-between gap-3 py-1.5">
+            <a href={moveUrl(m.game, m.fact.ply)} target="_blank" rel="noreferrer" className="text-brand hover:text-brand-hover">
+              {moveLabel(m.fact.ply, m.fact.san)}
+            </a>
+            <span className="min-w-0 flex-1 truncate text-xs text-zinc-500">vs {m.game.opponentName}</span>
+            <span className="text-xs tabular-nums text-zinc-400">{(m.expected * 100).toFixed(1)}% chance</span>
+          </li>
+        ))}
+      </ul>
     </div>
   )
 }

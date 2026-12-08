@@ -577,6 +577,14 @@ function adjust(b: Behaviour): void {
     ...(b.clock ?? []).map((g) => g.test),
     ...(b.balance ?? []).map((g) => g.test),
   ].filter((t): t is Test => t !== null)
+  grade(tests)
+}
+
+/**
+ * Grades a set of findings together: clear under Benjamini–Hochberg across the set, likely at
+ * p < 0.1 alone, slight at p < 0.32 with an effect big enough to mention.
+ */
+export function grade(tests: Test[]): void {
   const q = benjaminiHochberg(tests.map((t) => t.p))
   tests.forEach((t, i) => {
     t.level =
@@ -584,3 +592,6 @@ function adjust(b: Behaviour): void {
     t.clear = t.level === 'clear'
   })
 }
+
+/** A finding from a p-value, an effect (positive is better) and the smallest effect worth "slight". */
+export const makeTest = test
