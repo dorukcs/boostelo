@@ -7,8 +7,8 @@ const VIEW_LABEL: Record<View, string> = {
   openings: 'Openings',
   behaviour: 'Behaviour',
   skills: 'Skills',
-  puzzles: 'Puzzles',
   path: 'Path',
+  puzzles: 'Puzzles',
 }
 
 /** The dashboard's pages, as links so each can be opened in a new tab or shared. */
