@@ -14,6 +14,10 @@ window.addEventListener('vite:preloadError', (event) => {
   location.reload()
 })
 
+// Every guide is a static page, so the app only sees guide addresses that don't exist: send them to
+// the guides index rather than the home page.
+if (location.pathname.startsWith('/guides/')) location.replace('/guides/')
+
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <App />
