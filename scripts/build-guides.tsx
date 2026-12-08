@@ -1,0 +1,86 @@
+// Pre-renders the rating guides (/guides) into dist/ as plain HTML, after `vite build`, so search
+// engines can read them without running the app, and writes the sitemap with every page.
+//   npm run build   (runs this last)
+import { readFileSync, mkdirSync, writeFileSync } from 'node:fs'
+import { dirname } from 'node:path'
+import type { ReactNode } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
+import type { BenchmarkData } from '../src/analytics/benchmarks'
+import { blunderCurve, guideBands, type BlunderReference } from '../src/guides/data'
+import {
+  BandPage,
+  BLUNDER_DESCRIPTION,
+  BLUNDER_PATH,
+  BLUNDER_TITLE,
+  BlunderPage,
+  CTA_SCRIPT,
+  IndexPage,
+  Shell,
+  type BlunderResearch,
+} from '../src/guides/pages'
+import { bandDescription, bandPath, bandTitle } from '../src/guides/text'
+
+const SITE = 'https://boostelo.app'
+const DIST = 'dist'
+const json = <T,>(p: string) => JSON.parse(readFileSync(p, 'utf8')) as T
+
+// The site's stylesheet, so the guides look like the rest of it.
+const built = readFileSync(`${DIST}/index.html`, 'utf8')
+const css = built.match(/<link rel="stylesheet"[^>]*>/)?.[0]
+if (!css) throw new Error('No stylesheet in dist/index.html: run vite build first')
+const icons = [...built.matchAll(/<link rel="(?:icon|apple-touch-icon|manifest)"[^>]*>/g)].map((m) => m[0]).join('')
+
+const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;')
+
+function page(path: string, title: string, description: string, body: ReactNode) {
+  const url = `${SITE}${path}`
+  const html = `<!doctype html><html lang="en-GB"><head><meta charset="UTF-8" /><meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>${esc(title)} | BoostElo</title><meta name="description" content="${esc(description)}" /><link rel="canonical" href="${url}" />
+<meta property="og:type" content="article" /><meta property="og:site_name" content="BoostElo" /><meta property="og:title" content="${esc(title)}" />
+<meta property="og:description" content="${esc(description)}" /><meta property="og:url" content="${url}" /><meta property="og:image" content="${SITE}/icon-512.png" />
+<meta name="twitter:card" content="summary" /><meta name="theme-color" content="#09090b" />${icons}${css}</head>
+<body class="bg-zinc-950">${renderToStaticMarkup(<Shell>{body}</Shell>)}<script>${CTA_SCRIPT}</script></body></html>`
+  // /guides/ is a folder index; every other page is a .html file, served without the extension.
+  const file = path.endsWith('/') ? `${DIST}${path}index.html` : `${DIST}${path}.html`
+  mkdirSync(dirname(file), { recursive: true })
+  writeFileSync(file, html)
+  return url
+}
+
+const ref = json<BlunderReference>('public/blunders/reference.json')
+const research = json<BlunderResearch>('research/blunders/results.json')
+const rapid = guideBands(json<BenchmarkData>('public/benchmarks/rapid.json'), ref, 'rapid')
+const blitz = guideBands(json<BenchmarkData>('public/benchmarks/blitz.json'), ref, 'blitz')
+const curves = { rapid: blunderCurve(ref, 'rapid'), blitz: blunderCurve(ref, 'blitz') }
+
+const urls = [`${SITE}/`]
+urls.push(
+  page(
+    '/guides/',
+    'What separates each chess rating from the next level',
+    `Mistakes, blunders and what to practise at every rating from ${rapid[0].rating} to ${blitz.at(-1)!.rating}, from analysed chess games.`,
+    <IndexPage rapid={rapid} blitz={blitz} curves={curves} />,
+  ),
+)
+urls.push(page(BLUNDER_PATH, BLUNDER_TITLE, BLUNDER_DESCRIPTION, <BlunderPage r={research} curves={curves} />))
+for (const [list, other] of [
+  [rapid, blitz],
+  [blitz, rapid],
+] as const) {
+  const bands = list.map((g) => g.rating)
+  const otherBands = other.map((g) => g.rating)
+  for (const g of list) {
+    urls.push(
+      page(bandPath(g.timeClass, g.rating), bandTitle(g), bandDescription(g), (
+        <BandPage g={g} bands={bands} other={otherBands} curve={curves[g.timeClass]} />
+      )),
+    )
+  }
+}
+urls.push(`${SITE}/privacy`)
+
+writeFileSync(
+  `${DIST}/sitemap.xml`,
+  `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map((u) => `  <url><loc>${u}</loc></url>`).join('\n')}\n</urlset>\n`,
+)
+console.log(`Guides: ${urls.length - 2} pages (${rapid.length} rapid, ${blitz.length} blitz bands)`)

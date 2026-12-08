@@ -1,0 +1,680 @@
+/*
+ * The rating guides, rendered to static HTML at build time (scripts/build-guides.tsx) so search
+ * engines read them without running the app. Tailwind sees these classes, since they live in src/.
+ */
+import type { ReactNode } from 'react'
+import { SKILL } from '../lib/skills'
+import type { TimeClass } from '../types/game'
+import type { BandGuide, SkillGap } from './data'
+import { bandPath, n0, n1, pct, TC } from './text'
+
+const LEVEL = '#a1a1aa'
+const TARGET = '#00d58c'
+const RAPID = '#338ced'
+const BLITZ = '#e76624'
+
+export const BLUNDER_PATH = '/guides/why-chess-players-blunder'
+
+/* ------------------------------------------------------------------------------------------------
+ * Shell
+ * ---------------------------------------------------------------------------------------------- */
+
+export function Shell({ children }: { children: ReactNode }) {
+  return (
+    <div className="min-h-screen bg-zinc-950 text-zinc-100">
+      <header className="border-b border-zinc-900">
+        <div className="mx-auto flex max-w-4xl items-center justify-between gap-3 px-5 py-4">
+          <a href="/" className="flex items-center gap-2 font-semibold">
+            <img src="/logo.svg" alt="" width={28} height={28} />
+            <span>
+              Boost<span className="text-brand">Elo</span>
+            </span>
+          </a>
+          <nav className="flex items-center gap-4 text-sm">
+            <a href="/guides/" className="text-zinc-400 hover:text-zinc-100">
+              Guides
+            </a>
+            <a href="/" className="rounded-lg bg-brand px-3 py-1.5 font-semibold text-zinc-950 hover:bg-brand-hover">
+              Analyse my games
+            </a>
+          </nav>
+        </div>
+      </header>
+      <main className="mx-auto max-w-4xl px-5 pb-20">{children}</main>
+      <footer className="border-t border-zinc-900">
+        <div className="mx-auto max-w-4xl px-5 py-8 text-xs leading-relaxed text-zinc-500">
+          Data from the{' '}
+          <a href="https://database.lichess.org" className="underline hover:text-zinc-300">
+            Lichess open database
+          </a>{' '}
+          (CC0), games Lichess analysed with Stockfish. BoostElo is free software under the GPL-3.0 ·{' '}
+          <a href="https://github.com/dorukcs/boostelo" className="underline hover:text-zinc-300">
+            Source code
+          </a>{' '}
+          ·{' '}
+          <a href="/privacy" className="underline hover:text-zinc-300">
+            Privacy
+          </a>
+        </div>
+      </footer>
+    </div>
+  )
+}
+
+function Eyebrow({ children }: { children: ReactNode }) {
+  return <p className="text-xs font-semibold uppercase tracking-[0.14em] text-brand">{children}</p>
+}
+
+function Section({ title, sub, children }: { title: string; sub?: ReactNode; children: ReactNode }) {
+  return (
+    <section className="mt-14">
+      <h2 className="text-2xl font-bold tracking-tight text-balance">{title}</h2>
+      {sub && <p className="mt-2 max-w-2xl text-zinc-400">{sub}</p>}
+      <div className="mt-6">{children}</div>
+    </section>
+  )
+}
+
+/** The call to action: a username box that opens the player's dashboard. */
+export function Cta({ mode, title, sub }: { mode: TimeClass; title: string; sub: string }) {
+  return (
+    <section className="mt-16 overflow-hidden rounded-2xl border border-brand/30 bg-zinc-900 p-6 sm:p-8">
+      <h2 className="text-2xl font-bold tracking-tight text-balance">{title}</h2>
+      <p className="mt-2 max-w-xl text-zinc-400">{sub}</p>
+      <form data-cta data-mode={mode} className="mt-6 space-y-3">
+        <div className="inline-flex rounded-lg border border-zinc-800 bg-zinc-950 p-1 text-sm">
+          {[
+            ['chesscom', 'Chess.com'],
+            ['lichess', 'Lichess'],
+          ].map(([id, label], i) => (
+            <label
+              key={id}
+              className="cursor-pointer rounded-md px-3 py-1.5 text-zinc-400 has-checked:bg-brand has-checked:font-semibold has-checked:text-zinc-950"
+            >
+              <input type="radio" name="platform" value={id} defaultChecked={i === 0} className="sr-only" />
+              {label}
+            </label>
+          ))}
+        </div>
+        <div className="flex flex-col gap-2 sm:flex-row">
+          <input
+            name="username"
+            placeholder="Your username"
+            aria-label="Username"
+            autoComplete="off"
+            autoCapitalize="off"
+            spellCheck={false}
+            className="flex-1 rounded-lg border border-zinc-800 bg-zinc-950 px-4 py-3 outline-none focus:border-brand"
+          />
+          <button type="submit" className="rounded-lg bg-brand px-5 py-3 font-semibold text-zinc-950 hover:bg-brand-hover">
+            See how you compare →
+          </button>
+        </div>
+        <p className="text-xs text-zinc-500">Free · No sign-up · Your games are analysed in your browser</p>
+      </form>
+    </section>
+  )
+}
+
+/** The script behind `Cta`: the only JavaScript on the guide pages. */
+export const CTA_SCRIPT = `document.querySelectorAll('form[data-cta]').forEach(function(f){f.addEventListener('submit',function(e){e.preventDefault();var u=f.username.value.trim();if(!u){f.username.focus();return}location.href='/'+f.platform.value+'/'+encodeURIComponent(u)+'?mode='+f.dataset.mode})})`
+
+/* ------------------------------------------------------------------------------------------------
+ * Charts
+ * ---------------------------------------------------------------------------------------------- */
+
+function Legend({ level, target }: { level: string; target: string }) {
+  return (
+    <div className="flex flex-wrap gap-4 text-xs text-zinc-400">
+      <span className="flex items-center gap-1.5">
+        <span className="size-2.5 rounded-full" style={{ background: LEVEL }} />
+        {level}
+      </span>
+      <span className="flex items-center gap-1.5">
+        <span className="size-2.5 rounded-full" style={{ background: TARGET }} />
+        {target}
+      </span>
+    </div>
+  )
+}
+
+const GAP_NAME: Record<string, string> = {
+  opening: 'Opening',
+  middlegame: 'Middlegame',
+  endgame: 'Endgame',
+  hanging: 'Leaving pieces hanging',
+  missed: 'Missing winning chances',
+  timeTrouble: 'Time trouble',
+  rushed: 'Rushed moves',
+}
+const GAP_UNIT: Record<string, string> = { missed: 'per 100 chances' }
+
+function TcLegend() {
+  return (
+    <div className="mb-3 flex gap-4 text-xs text-zinc-400">
+      <span className="flex items-center gap-1.5">
+        <span className="size-2.5 rounded-full" style={{ background: RAPID }} />
+        Rapid
+      </span>
+      <span className="flex items-center gap-1.5">
+        <span className="size-2.5 rounded-full" style={{ background: BLITZ }} />
+        Blitz
+      </span>
+    </div>
+  )
+}
+
+/** Paired bars: the band's rate and the stronger band's in the same positions, with the gap a game. */
+function GapRows({ rows, g }: { rows: SkillGap[]; g: BandGuide }) {
+  // Missed chances are counted per chance, not per move, so they get their own scale.
+  const scale = (r: SkillGap) =>
+    Math.max(...rows.filter((x) => (x.id === 'missed') === (r.id === 'missed')).map((x) => Math.max(x.level, x.target)))
+  return (
+    <div className="divide-y divide-zinc-800/70 rounded-2xl border border-zinc-800 bg-zinc-900">
+      {rows.map((r) => (
+        <div key={r.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2 px-5 py-4 sm:grid-cols-[11rem_minmax(0,1fr)_6.5rem]">
+          <div className="font-medium">
+            {GAP_NAME[r.id]}
+            <span className="block text-xs font-normal text-zinc-500">{GAP_UNIT[r.id] ?? 'per 100 moves'}</span>
+          </div>
+          <div className="order-3 col-span-2 space-y-1.5 sm:order-none sm:col-span-1">
+            {[
+              [r.level, LEVEL],
+              [r.target, TARGET],
+            ].map(([v, c], i) => (
+              <div key={i} className="flex items-center gap-2">
+                <div className="h-2.5 rounded-full" style={{ width: `${((v as number) / scale(r)) * 85}%`, background: c as string }} />
+                <span className="text-xs tabular-nums text-zinc-300">{n1(v as number)}</span>
+              </div>
+            ))}
+          </div>
+          <div className="text-right">
+            <span className="text-lg font-semibold tabular-nums text-zinc-100">
+              {r.perGame >= 0.005 ? `+${r.perGame.toFixed(2)}` : '≈ 0'}
+            </span>
+            <span className="block text-xs text-zinc-500">{g.rating}s a game</span>
+          </div>
+        </div>
+      ))}
+    </div>
+  )
+}
+
+/** Blunders per 100 moves across ratings, with the band and its target marked. */
+function BlunderCurve({ lines, marks = [] }: {
+  lines: { name: string; colour: string; points: { rating: number; rate: number }[] }[]
+  marks?: { rating: number; colour: string; label: string }[]
+}) {
+  const W = 640
+  const H = 260
+  const pad = { l: 40, r: 16, t: 16, b: 34 }
+  const all = lines.flatMap((l) => l.points)
+  const x0 = Math.min(...all.map((p) => p.rating))
+  const x1 = Math.max(...all.map((p) => p.rating))
+  const y1 = Math.ceil(Math.max(...all.map((p) => p.rate)) / 2) * 2
+  const x = (r: number) => pad.l + ((r - x0) / (x1 - x0)) * (W - pad.l - pad.r)
+  const y = (v: number) => pad.t + (1 - v / y1) * (H - pad.t - pad.b)
+  const ticks = Array.from({ length: y1 / 2 + 1 }, (_, i) => i * 2)
+  const xt = Array.from({ length: Math.floor((x1 - x0) / 400) + 1 }, (_, i) => Math.ceil(x0 / 400) * 400 + i * 400).filter((r) => r <= x1)
+  return (
+    <svg viewBox={`0 0 ${W} ${H}`} className="w-full" role="img" aria-label="Blunders per 100 moves by rating">
+      {ticks.map((t) => (
+        <g key={t}>
+          <line x1={pad.l} x2={W - pad.r} y1={y(t)} y2={y(t)} stroke="#27272a" />
+          <text x={pad.l - 8} y={y(t) + 4} textAnchor="end" fontSize="11" fill="#85858e">
+            {t}
+          </text>
+        </g>
+      ))}
+      {xt.map((r) => (
+        <text key={r} x={x(r)} y={H - 10} textAnchor="middle" fontSize="11" fill="#85858e">
+          {r}
+        </text>
+      ))}
+      {lines.map((l) => (
+        <polyline
+          key={l.name}
+          points={l.points.map((p) => `${x(p.rating)},${y(p.rate)}`).join(' ')}
+          fill="none"
+          stroke={l.colour}
+          strokeWidth="2.5"
+          strokeLinejoin="round"
+          strokeLinecap="round"
+        />
+      ))}
+      {marks.map((m) => {
+        const p = lines[0].points.find((q) => q.rating === m.rating)
+        if (!p) return null
+        return (
+          <g key={m.label}>
+            <circle cx={x(p.rating)} cy={y(p.rate)} r="6" fill={m.colour} stroke="#18181b" strokeWidth="2" />
+            <text x={x(p.rating)} y={y(p.rate) - 12} textAnchor="middle" fontSize="12" fontWeight="600" fill="#e4e4e7">
+              {m.label}
+            </text>
+          </g>
+        )
+      })}
+    </svg>
+  )
+}
+
+function Stat({ label, level, target, g, format }: { label: string; level: number; target: number; g: BandGuide; format: (x: number) => string }) {
+  return (
+    <div className="rounded-2xl border border-zinc-800 bg-zinc-900 p-5">
+      <p className="text-sm text-zinc-400">{label}</p>
+      <div className="mt-3 flex items-end gap-5">
+        <div>
+          <p className="text-3xl font-bold tabular-nums" style={{ color: '#e4e4e7' }}>
+            {format(level)}
+          </p>
+          <p className="text-xs text-zinc-500">{g.rating}s</p>
+        </div>
+        <div>
+          <p className="text-3xl font-bold tabular-nums text-brand">{format(target)}</p>
+          <p className="text-xs text-zinc-500">{g.target}s</p>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+/* ------------------------------------------------------------------------------------------------
+ * A rating band
+ * ---------------------------------------------------------------------------------------------- */
+
+export function BandPage({ g, bands, other, curve }: {
+  g: BandGuide
+  bands: number[]
+  other: number[]
+  curve: { rating: number; rate: number }[]
+}) {
+  const perGame = (r: number) => (r * g.movesPerGame) / 100
+  const fewer = 1 - g.all.target / g.all.level
+  const rows = [...g.phases, ...g.kinds].sort((a, b) => b.perGame - a.perGame)
+  const top = rows.filter((r) => r.perGame > 0).slice(0, 2)
+  const otherTc: TimeClass = g.timeClass === 'rapid' ? 'blitz' : 'rapid'
+  const tilt = g.tilt.filter((t) => Math.abs(t.mean) >= 2 * t.se && Math.abs(t.mean) >= 0.5 && !t.label.startsWith('Against'))
+  return (
+    <>
+      <div className="pt-12 sm:pt-16">
+        <Eyebrow>
+          {TC[g.timeClass]} · Rated {g.rating}–{g.rating + 99} · about Chess.com {g.chesscom}
+        </Eyebrow>
+        <h1 className="mt-3 text-[clamp(2rem,6vw,3.25rem)] font-bold leading-[1.08] tracking-tight text-balance">
+          {TC[g.timeClass]} chess at {g.rating}: what <span className="text-brand">{g.target}s</span> do better
+        </h1>
+        <p className="mt-5 max-w-2xl text-lg text-zinc-400">
+          We compared {n0(g.games)} {g.timeClass} games by players rated {g.rating}–{g.rating + 99} with{' '}
+          {n0(g.targetGames)} by players rated {g.target}–{g.target + 99}, in the same kinds of positions. Players 200 points
+          higher make <span className="text-zinc-100">{pct(fewer)} fewer mistakes</span>: about{' '}
+          {g.all.perGame.toFixed(1)} fewer a game.
+        </p>
+      </div>
+
+      <div className="mt-10 grid gap-3 sm:grid-cols-3">
+        <Stat label="Mistakes a game" level={perGame(g.all.level)} target={perGame(g.all.target)} g={g} format={n1} />
+        {g.blunders && <Stat label="Blunders per 100 moves" level={g.blunders.level} target={g.blunders.target} g={g} format={n1} />}
+        {g.converting && (
+          <Stat label="Points won from winning positions" level={g.converting.level} target={g.converting.target} g={g} format={pct} />
+        )}
+      </div>
+
+      <Section
+        title="Where the 200 points are"
+        sub={`Mistakes by phase and by kind, with the ${g.target}s measured in the ${g.rating}s' own positions. The right-hand number is how many more mistakes a game the ${g.rating}s make.`}
+      >
+        <div className="mb-4">
+          <Legend level={`Players rated ${g.rating}`} target={`Players rated ${g.target}`} />
+        </div>
+        <GapRows rows={rows} g={g} />
+        <p className="mt-3 text-xs text-zinc-500">
+          Phases add up to the whole game; kinds of mistake overlap with them. Missed chances count the moves where a winning
+          shot was there to find.
+        </p>
+      </Section>
+
+      {top.length > 0 && (
+        <Section title="What to practise first" sub={`The two biggest gaps between ${g.rating} and ${g.target}, in mistakes a game.`}>
+          <div className="grid gap-3 sm:grid-cols-2">
+            {top.map((r, i) => (
+              <div key={r.id} className="rounded-2xl border border-zinc-800 bg-zinc-900 p-5">
+                <div className="flex items-center gap-3">
+                  <span className="flex size-8 items-center justify-center rounded-full bg-brand/15 text-sm font-bold text-brand">{i + 1}</span>
+                  <h3 className="font-semibold">{GAP_NAME[r.id]}</h3>
+                </div>
+                <p className="mt-3 text-sm text-zinc-400">
+                  {r.perGame.toFixed(2)} more mistakes a game than {g.target}s ({n1(r.level)} against {n1(r.target)}{' '}
+                  {GAP_UNIT[r.id] ?? 'per 100 moves'}).
+                </p>
+                <p className="mt-3 text-sm text-zinc-300">{SKILL[r.id as keyof typeof SKILL].tip}</p>
+              </div>
+            ))}
+          </div>
+        </Section>
+      )}
+
+      {curve.length > 3 && (
+        <Section
+          title="Blunders fall steadily with rating"
+          sub={`A blunder is a move that throws away 15 or more points of winning chances. ${TC[g.timeClass]} players, per 100 moves.`}
+        >
+          <div className="rounded-2xl border border-zinc-800 bg-zinc-900 p-4 sm:p-6">
+            <BlunderCurve
+              lines={[{ name: g.timeClass, colour: '#52525b', points: curve }]}
+              marks={[
+                { rating: g.rating, colour: LEVEL, label: String(g.rating) },
+                { rating: g.target, colour: TARGET, label: String(g.target) },
+              ]}
+            />
+          </div>
+          <p className="mt-3 text-sm text-zinc-400">
+            Why do players blunder at all? <a href={BLUNDER_PATH} className="text-brand hover:text-brand-hover">We modelled 8 million moves to find out →</a>
+          </p>
+        </Section>
+      )}
+
+      {tilt.length > 0 && (
+        <Section
+          title="Results and mood"
+          sub={`How players rated ${g.rating} scored against what the ratings predicted, in percentage points. These are associations, not causes.`}
+        >
+          <div className="grid gap-3 sm:grid-cols-2">
+            {tilt.map((t) => (
+              <div key={t.label} className="rounded-2xl border border-zinc-800 bg-zinc-900 p-5">
+                <p className="text-sm text-zinc-400">{t.label}</p>
+                <p className="mt-2 text-3xl font-bold tabular-nums" style={{ color: t.mean < 0 ? '#e5484d' : '#00b878' }}>
+                  {t.mean > 0 ? '+' : '−'}
+                  {n1(Math.abs(t.mean))}
+                </p>
+                <p className="text-xs text-zinc-500">points against expected · {n0(t.n)} games</p>
+              </div>
+            ))}
+          </div>
+        </Section>
+      )}
+
+      <Cta
+        mode={g.timeClass}
+        title={`Are you making the mistakes of a ${g.rating} or a ${g.target}?`}
+        sub="BoostElo reads your own Chess.com or Lichess games, runs Stockfish in your browser and shows where you stand against players at your rating and 200 higher."
+      />
+
+      <Section title={`${TC[g.timeClass]} guides by rating`}>
+        <div className="flex flex-wrap gap-2">
+          {bands.map((r) => (
+            <a
+              key={r}
+              href={bandPath(g.timeClass, r)}
+              className={`rounded-lg border px-3 py-1.5 text-sm tabular-nums ${r === g.rating ? 'border-brand bg-brand/10 text-brand' : 'border-zinc-800 text-zinc-300 hover:border-zinc-600'}`}
+            >
+              {r}
+            </a>
+          ))}
+        </div>
+        {other.includes(g.rating) && (
+          <p className="mt-4 text-sm text-zinc-400">
+            Play {otherTc} instead?{' '}
+            <a href={bandPath(otherTc, g.rating)} className="text-brand hover:text-brand-hover">
+              {TC[otherTc]} at {g.rating} →
+            </a>
+          </p>
+        )}
+      </Section>
+
+      <Method />
+    </>
+  )
+}
+
+function Method() {
+  return (
+    <section className="mt-14 rounded-2xl border border-zinc-800/70 p-5 text-sm leading-relaxed text-zinc-400">
+      <h2 className="font-semibold text-zinc-200">How these numbers were made</h2>
+      <p className="mt-2">
+        Games from the Lichess open database (November 2026) that Lichess had analysed with Stockfish. A mistake is a move that
+        loses 10 or more points of winning chances, Lichess's own formula. To compare like with like, the stronger players'
+        mistake rates are measured in each band of winning chances and weighted the way the lower band's own moves fall, so
+        neither side gets easier positions. Ratings are Lichess's; Chess.com equivalents come from published comparisons of
+        players on both sites and are rough, give or take about 100. People ask Lichess to analyse their messier games more
+        often, so the rates run a little higher than in all games.
+      </p>
+    </section>
+  )
+}
+
+/* ------------------------------------------------------------------------------------------------
+ * The index
+ * ---------------------------------------------------------------------------------------------- */
+
+export function IndexPage({ rapid, blitz, curves }: {
+  rapid: BandGuide[]
+  blitz: BandGuide[]
+  curves: Record<TimeClass, { rating: number; rate: number }[]>
+}) {
+  // Each game counts once in each player's band, so the games are at least half the sides.
+  const sides = [...rapid, ...blitz].reduce((a, g) => a + g.games, 0)
+  const games = Math.floor(sides / 2 / 10_000) * 10_000
+  return (
+    <>
+      <div className="pt-12 sm:pt-16">
+        <Eyebrow>Chess by the numbers</Eyebrow>
+        <h1 className="mt-3 text-[clamp(2rem,6vw,3.25rem)] font-bold leading-[1.08] tracking-tight text-balance">
+          What separates each rating from the <span className="text-brand">next level</span>
+        </h1>
+        <p className="mt-5 max-w-2xl text-lg text-zinc-400">
+          Over {n0(games)} analysed chess games, split into 100-point rating bands. Pick your rating to see how many mistakes players
+          there make, where players 200 points higher do better, and what to practise first.
+        </p>
+      </div>
+
+      <a
+        href={BLUNDER_PATH}
+        className="group mt-10 grid gap-6 rounded-2xl border border-zinc-800 bg-zinc-900 p-6 transition-colors hover:border-zinc-600 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)] sm:items-center"
+      >
+        <div>
+          <Eyebrow>Research</Eyebrow>
+          <h2 className="mt-2 text-2xl font-bold tracking-tight">Why do chess players blunder?</h2>
+          <p className="mt-2 text-zinc-400">We trained a model on 8 million moves to see what makes a blunder likely before it happens.</p>
+          <p className="mt-4 text-sm font-semibold text-brand group-hover:text-brand-hover">Read it →</p>
+        </div>
+        <div>
+        <TcLegend />
+        <BlunderCurve
+          lines={[
+            { name: 'rapid', colour: RAPID, points: curves.rapid },
+            { name: 'blitz', colour: BLITZ, points: curves.blitz },
+          ]}
+        />
+        <p className="text-center text-xs text-zinc-500">Blunders per 100 moves, by rating</p>
+        </div>
+      </a>
+
+      {(
+        [
+          ['rapid', rapid],
+          ['blitz', blitz],
+        ] as const
+      ).map(([tc, list]) => (
+        <Section key={tc} title={`${TC[tc]}`} sub={`Mistakes a game at each rating, and how many fewer players 200 points higher make.`}>
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+            {list.map((g) => (
+              <a
+                key={g.rating}
+                href={bandPath(tc, g.rating)}
+                className="rounded-2xl border border-zinc-800 bg-zinc-900 p-4 transition-colors hover:border-brand/60"
+              >
+                <p className="text-2xl font-bold tabular-nums">{g.rating}</p>
+                <p className="text-xs text-zinc-500">about Chess.com {g.chesscom}</p>
+                <p className="mt-3 text-sm text-zinc-300">
+                  {n1((g.all.level * g.movesPerGame) / 100)} mistakes a game
+                </p>
+                <p className="text-sm text-brand">−{g.all.perGame.toFixed(1)} at {g.target}</p>
+              </a>
+            ))}
+          </div>
+        </Section>
+      ))}
+
+      <Cta
+        mode="rapid"
+        title="Where do you stand?"
+        sub="Enter your Chess.com or Lichess username: BoostElo compares your own games with players at your rating and 200 higher."
+      />
+      <Method />
+    </>
+  )
+}
+
+/* ------------------------------------------------------------------------------------------------
+ * Why players blunder
+ * ---------------------------------------------------------------------------------------------- */
+
+export interface BlunderResearch {
+  data: { moves: number; sides: number; players: number; blunderRate: number; testMoves: number; testPlayers: number }
+  test: { model: { auc: number }; baseline: { auc: number } }
+  groups: Record<string, { moves: number; observed: number }>
+  players: { withAtLeast300Moves: number; correlationActualExpected: number }
+  shapImportance: Record<string, number>
+}
+
+const FACTOR: Record<string, string> = {
+  winBefore: 'How winning the position is',
+  ply: 'Move number',
+  opponentLoss: "How much the opponent's last move lost",
+  rating: 'Rating',
+  spent: 'Time spent on the move',
+  oppMaterial: "Opponent's material",
+  ownMaterial: 'Own material',
+  increment: 'Increment',
+  legalMoves: 'Number of legal moves',
+  clock: 'Clock (seconds left)',
+  clockShare: 'Clock (share left)',
+  phase: 'Game phase',
+  initial: 'Starting time',
+  ownEnPrise: 'A piece of yours to take',
+  oppEnPrise: 'A piece of theirs to take',
+  ratingGap: 'Rating gap',
+  blitz: 'Rapid or blitz',
+  previousResult: "Last game's result",
+  lossStreak: 'Losses in a row',
+  sessionGame: 'Game number in the session',
+  inCheck: 'In check',
+}
+
+export const BLUNDER_TITLE = 'Why do chess players blunder? What 8 million moves show'
+export const BLUNDER_DESCRIPTION =
+  'A model trained on 8 million chess moves predicts blunders before they happen. Position, move number and a sudden tactical turn matter most; tilt barely shows.'
+
+export function BlunderPage({ r, curves }: { r: BlunderResearch; curves: Record<TimeClass, { rating: number; rate: number }[]> }) {
+  const imp = Object.entries(r.shapImportance).sort((a, b) => b[1] - a[1])
+  const top = imp[0][1]
+  const phases = (['opening', 'middlegame', 'endgame'] as const).map((p) => ({ p, ...r.groups[p] }))
+  const maxPhase = Math.max(...phases.map((p) => p.observed))
+  return (
+    <>
+      <div className="pt-12 sm:pt-16">
+        <Eyebrow>Research · {n0(r.data.moves)} moves</Eyebrow>
+        <h1 className="mt-3 text-[clamp(2rem,6vw,3.25rem)] font-bold leading-[1.08] tracking-tight text-balance">
+          Why do chess players <span className="text-brand">blunder</span>?
+        </h1>
+        <p className="mt-5 max-w-2xl text-lg text-zinc-400">
+          We trained a machine-learning model on {n0(r.data.moves)} moves by {n0(r.data.players)} players, using only what
+          is known before each move: the position, the clock, the players and their session. It spots the moves where a blunder is
+          coming far better than rating and position alone, and it shows which situations raise the risk.
+        </p>
+      </div>
+
+      <div className="mt-10 grid gap-3 sm:grid-cols-3">
+        <div className="rounded-2xl border border-zinc-800 bg-zinc-900 p-5">
+          <p className="text-sm text-zinc-400">Moves that are blunders</p>
+          <p className="mt-2 text-3xl font-bold tabular-nums">{n1(r.data.blunderRate * 100)}%</p>
+          <p className="text-xs text-zinc-500">in games players asked to have analysed</p>
+        </div>
+        <div className="rounded-2xl border border-zinc-800 bg-zinc-900 p-5">
+          <p className="text-sm text-zinc-400">Ranks a blunder above a safe move</p>
+          <p className="mt-2 text-3xl font-bold tabular-nums text-brand">{pct(r.test.model.auc)}</p>
+          <p className="text-xs text-zinc-500">of the time, on {n0(r.data.testPlayers)} players it never saw</p>
+        </div>
+        <div className="rounded-2xl border border-zinc-800 bg-zinc-900 p-5">
+          <p className="text-sm text-zinc-400">With rating and position only</p>
+          <p className="mt-2 text-3xl font-bold tabular-nums">{pct(r.test.baseline.auc)}</p>
+          <p className="text-xs text-zinc-500">the clock, the move and the session add the rest</p>
+        </div>
+      </div>
+
+      <Section title="Fewer blunders at every rating step" sub="Blunders per 100 moves, by rating. A blunder throws away 15 or more points of winning chances.">
+        <div className="rounded-2xl border border-zinc-800 bg-zinc-900 p-4 sm:p-6">
+          <TcLegend />
+          <BlunderCurve
+            lines={[
+              { name: 'rapid', colour: RAPID, points: curves.rapid },
+              { name: 'blitz', colour: BLITZ, points: curves.blitz },
+            ]}
+          />
+        </div>
+      </Section>
+
+      <Section title="The middlegame is where games are thrown away" sub="Share of moves that are blunders, by phase.">
+        <div className="grid gap-3 sm:grid-cols-3">
+          {phases.map(({ p, observed, moves }) => (
+            <div key={p} className="rounded-2xl border border-zinc-800 bg-zinc-900 p-5">
+              <p className="text-sm capitalize text-zinc-400">{p}</p>
+              <p className="mt-2 text-3xl font-bold tabular-nums">{n1(observed * 100)}%</p>
+              <div className="mt-3 h-2 rounded-full bg-zinc-800">
+                <div className="h-2 rounded-full bg-brand" style={{ width: `${(observed / maxPhase) * 100}%` }} />
+              </div>
+              <p className="mt-2 text-xs text-zinc-500">{n0(moves)} moves</p>
+            </div>
+          ))}
+        </div>
+      </Section>
+
+      <Section
+        title="What makes a blunder likely"
+        sub="How much each factor moves the model's prediction on average (mean absolute SHAP value), relative to the strongest."
+      >
+        <div className="space-y-2.5 rounded-2xl border border-zinc-800 bg-zinc-900 p-5">
+          {imp.slice(0, 12).map(([k, v]) => (
+            <div key={k} className="grid gap-1 text-sm sm:grid-cols-[17rem_minmax(0,1fr)] sm:items-center sm:gap-3">
+              <span className="text-zinc-300">{FACTOR[k] ?? k}</span>
+              <div className="h-2.5 rounded-full bg-brand" style={{ width: `${Math.max(2, (v / top) * 100)}%`, opacity: 0.35 + 0.65 * (v / top) }} />
+            </div>
+          ))}
+        </div>
+        <div className="mt-6 grid gap-3 sm:grid-cols-2">
+          {[
+            ['Unclear positions are the dangerous ones', 'Risk peaks with 20–45% and 65–85% winning chances: slightly worse or clearly better, where one move can still swing the game. In lost positions there is little left to throw away.'],
+            ['A sudden tactical turn', "When the opponent's last move was itself a mistake, the position has just turned sharp, and the chance of a blunder in reply jumps. Look for the punishment before anything else."],
+            ['Long thinks go with blunders', 'Moves played after a long think are blunders more often. Hard positions take longer, so this is almost certainly the position, not the thinking: an association, not a cause.'],
+            ['Tilt is small on average', 'Losses in a row, the previous result and the game number barely change the risk once the position and clock are known. Some individual players still tilt, which BoostElo tests in your own games.'],
+          ].map(([h, t]) => (
+            <div key={h} className="rounded-2xl border border-zinc-800 bg-zinc-900 p-5">
+              <h3 className="font-semibold">{h}</h3>
+              <p className="mt-2 text-sm text-zinc-400">{t}</p>
+            </div>
+          ))}
+        </div>
+      </Section>
+
+      <Cta
+        mode="rapid"
+        title="When do you blunder?"
+        sub="BoostElo runs this model on your own games, in your browser, and shows where you blunder more or less than players at your rating would in the same positions."
+      />
+
+      <section className="mt-14 rounded-2xl border border-zinc-800/70 p-5 text-sm leading-relaxed text-zinc-400">
+        <h2 className="font-semibold text-zinc-200">How the model works</h2>
+        <p className="mt-2">
+          XGBoost with 398 trees, trained on rapid and blitz games from the Lichess open database (November 2026) that Lichess had
+          analysed. Players were split so that no one appears in both the training and the test data. A blunder is Lichess's own
+          judgement. On held-out players with 300 or more moves, the blunders the model expected and the ones they made correlate
+          at {r.players.correlationActualExpected.toFixed(2)}. The full write-up and code are{' '}
+          <a href="https://github.com/dorukcs/boostelo/tree/main/research/blunders" className="text-brand hover:text-brand-hover">
+            on GitHub
+          </a>
+          .
+        </p>
+      </section>
+    </>
+  )
+}

@@ -92,6 +92,11 @@ export function Footer() {
   return (
     <footer className="border-t border-zinc-900">
       <p className="mx-auto max-w-6xl px-4 py-6 text-xs text-zinc-500 sm:px-6">
+        {/* A full page load: the guides are static pages, not app routes. */}
+        <a href="/guides/" className="underline hover:text-zinc-400">
+          Rating guides
+        </a>{' '}
+        ·{' '}
         <a href="/privacy" onClick={(e) => followLink(e, '/privacy')} className="underline hover:text-zinc-400">
           Privacy
         </a>{' '}
