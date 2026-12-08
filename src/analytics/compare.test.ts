@@ -56,7 +56,7 @@ describe('insights', () => {
     const a = profile([rated('endgame', 8, 6), rated('opening', 2, 6)])
     const b = profile([rated('endgame', 3, 6), rated('opening', 6, 6)])
     const out = insights(['alice', 'bob'], [a, b], [[], []], name).map((i) => i.text)
-    expect(out[0]).toMatch(/^bob's biggest edge over alice is endgame: 3\.0 pts fewer mistakes/)
+    expect(out[0]).toMatch(/^bob's biggest edge over alice is endgame: 50% fewer mistakes than their opponents \(3\.0 vs 6\.0 per 100 moves\)/)
     expect(out[1]).toMatch(/^alice's biggest edge over bob is opening/)
   })
   it('points to the better player’s games in an opening both play', () => {

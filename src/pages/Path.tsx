@@ -59,19 +59,28 @@ export function Path({ games, analysisHref, puzzlesHref, behaviourHref }: {
   const targetOf = (g: Gap) => roundTarget(rating, g)
   const gapOf = (g: Gap) => targetOf(g) - rating
   const benches = { 100: useBenchmark(games, gapOf(100)), 200: useBenchmark(games, gapOf(200)), 400: useBenchmark(games, gapOf(400)) }
-  const usable = (g: Gap) => benches[g].kind === 'ready' && !!(benches[g].kind === 'ready' && benches[g].bench.targetPool)
-  const chosen = usable(gap) ? gap : (GAPS.filter(usable).at(-1) ?? gap)
-  const bench = benches[chosen]
-
   const state = useSkillProfile(games)
   const enough = state.analysed >= MIN_PROFILE_GAMES
   const { analysed } = useAnalysedGames(games)
+  // Each target's road, from the pools at the player's level and at that target. Cheap to
+  // rebuild: a few passes over the analysed moves. Null when the data can't price that gap
+  // (the pools too close together), so that target is greyed out like one with no pool.
+  const plan = (g: Gap) => {
+    const b = benches[g]
+    if (b.kind !== 'ready' || !b.bench.targetPool) return null
+    const level = skillTarget(b.bench.levelPool)
+    const target = skillTarget(b.bench.targetPool)
+    if (!level || !target) return null
+    return { level, target, road: enough ? road(analysed, level, target, gapOf(g)) : null }
+  }
+  const plans = { 100: plan(100), 200: plan(200), 400: plan(400) }
+  const usable = (g: Gap) => plans[g] !== null && (!enough || plans[g]!.road !== null)
+  const chosen = usable(gap) ? gap : (GAPS.filter(usable).at(-1) ?? gap)
+  const chosenPlan = plans[chosen]
+  const bench = benches[chosen]
   const pools = bench.kind === 'ready' && bench.bench.targetPool ? bench.bench : null
-  // Cheap to rebuild: a few passes over the analysed moves.
-  const level = pools && skillTarget(pools.levelPool)
-  const target = pools?.targetPool && skillTarget(pools.targetPool)
-  const r = enough && level && target ? road(analysed, level, target, gapOf(chosen)) : null
-  const blocks = enough && level && target ? progress(analysed, level, target) : []
+  const r = chosenPlan?.road ?? null
+  const blocks = enough && chosenPlan ? progress(analysed, chosenPlan.level, chosenPlan.target) : []
   const rules = useMemo(() => personalRules(behaviour(games, phasesOf, enough ? analysed : null)), [games, analysed, enough])
 
   const [stop, setStop] = useState<string | null>(null)
@@ -216,7 +225,13 @@ export function Path({ games, analysisHref, puzzlesHref, behaviourHref }: {
 
 function unavailable(bench: BenchmarkState): string {
   if (bench.kind === 'loading') return 'Loading the comparison data…'
-  if (bench.kind === 'unavailable') return bench.reason
+  // The shared reasons speak of comparing with the opponents instead, which Path can't do.
+  if (bench.kind === 'unavailable') {
+    return bench.reason.startsWith("The comparison data couldn't")
+      ? "The comparison data couldn't be loaded, so the path can't be priced right now. Try reloading the page."
+      : 'The Lichess database BoostElo compares with has too few games from players at your rating or above, so there is no path to price from here.'
+  }
+  if (!bench.bench.targetPool) return 'The Lichess database BoostElo compares with has too few games from players at these targets, so there is no path to price from here.'
   return "The comparison data can't price the gap to this target: the two ratings make about the same number of mistakes in your positions."
 }
 

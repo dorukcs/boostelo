@@ -198,6 +198,7 @@ function Comparison({ players, mode }: { players: [Player, Player]; mode: TimeCl
           counts={[anA.analysed.length, anB.analysed.length]}
           totals={[A.games.length, B.games.length]}
           status={a.status}
+          mode={mode}
         />
       ) : (
         <>
@@ -214,8 +215,9 @@ function Comparison({ players, mode }: { players: [Player, Player]; mode: TimeCl
   )
 }
 
-function Progress({ names, counts, totals, status }: {
+function Progress({ names, counts, totals, status, mode }: {
   names: [string, string]
+  mode: TimeClass
   counts: [number, number]
   totals: [number, number]
   status: string
@@ -225,8 +227,9 @@ function Progress({ names, counts, totals, status }: {
     <Card title="Skills">
       {short >= 0 ? (
         <p className="text-sm text-zinc-300">
-          {names[short]} has only {totals[short]} {totals[short] === 1 ? 'game' : 'games'} in this selection. Comparing
-          skills needs {COMPARE_MIN_GAMES} each: choose more games or the other game type above.
+          {totals[short] === 0
+            ? `${names[short]} has no ${mode} games on this site. Try the other game type above.`
+            : `${names[short]} has only ${totals[short]} ${totals[short] === 1 ? 'game' : 'games'} in this selection. Comparing skills needs ${COMPARE_MIN_GAMES} each: choose more games or the other game type above.`}
         </p>
       ) : (
         <>
