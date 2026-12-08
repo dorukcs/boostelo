@@ -545,27 +545,34 @@ export interface BlunderResearch {
 }
 
 const FACTOR: Record<string, string> = {
-  winBefore: 'How winning the position is',
+  winBefore: 'Your winning chances before the move',
   ply: 'Move number',
-  opponentLoss: "How much the opponent's last move lost",
-  rating: 'Rating',
+  opponentLoss: "How much the opponent's last move threw away",
+  rating: 'Your rating',
   spent: 'Time spent on the move',
-  oppMaterial: "Opponent's material",
-  ownMaterial: 'Own material',
-  increment: 'Increment',
+  oppMaterial: 'Material the opponent has left',
+  ownMaterial: 'Material you have left',
+  increment: 'Increment per move',
   legalMoves: 'Number of legal moves',
-  clock: 'Clock (seconds left)',
-  clockShare: 'Clock (share left)',
-  phase: 'Game phase',
-  initial: 'Starting time',
-  ownEnPrise: 'A piece of yours to take',
-  oppEnPrise: 'A piece of theirs to take',
-  ratingGap: 'Rating gap',
+  clock: 'Seconds left on your clock',
+  clockShare: 'Share of your starting time left',
+  phase: 'Opening, middlegame or endgame',
+  initial: 'Starting time of the game',
+  ownEnPrise: 'One of your pieces can be taken',
+  oppEnPrise: 'One of their pieces can be taken',
+  ratingGap: 'Rating gap to the opponent',
   blitz: 'Rapid or blitz',
   previousResult: "Last game's result",
   lossStreak: 'Losses in a row',
   sessionGame: 'Game number in the session',
   inCheck: 'In check',
+}
+
+// Which way a factor pushes, only where the notes below the chart say so.
+const FACTOR_HINT: Record<string, string> = {
+  winBefore: 'Riskiest when the game is unclear (20–45% or 65–85%), not when clearly won or lost',
+  opponentLoss: 'Risk jumps right after the opponent makes a mistake',
+  spent: 'Long thinks go with blunders',
 }
 
 export const BLUNDER_TITLE = 'Why do chess players blunder? What 8 million moves show'
@@ -593,19 +600,24 @@ export function BlunderPage({ r, curves }: { r: BlunderResearch; curves: Record<
 
       <div className="mt-10 grid gap-3 sm:grid-cols-3">
         <div className="rounded-2xl border border-zinc-800 bg-zinc-900 p-5">
-          <p className="text-sm text-zinc-400">Moves that are blunders</p>
+          <p className="text-sm text-zinc-400">How often players blunder</p>
           <p className="mt-2 text-3xl font-bold tabular-nums">{n1(r.data.blunderRate * 100)}%</p>
-          <p className="text-xs text-zinc-500">in games players asked to have analysed</p>
+          <p className="mt-1 text-xs text-zinc-500">of all moves are blunders: about one in {Math.round(1 / r.data.blunderRate)}</p>
         </div>
         <div className="rounded-2xl border border-zinc-800 bg-zinc-900 p-5">
-          <p className="text-sm text-zinc-400">Ranks a blunder above a safe move</p>
+          <p className="text-sm text-zinc-400">How well the model spots them</p>
           <p className="mt-2 text-3xl font-bold tabular-nums text-brand">{pct(r.test.model.auc)}</p>
-          <p className="text-xs text-zinc-500">of the time, on {n0(r.data.testPlayers)} players it never saw</p>
+          <p className="mt-1 text-xs text-zinc-500">
+            Given one blunder and one safe move by players it never saw, it picks the blunder {pct(r.test.model.auc)} of the time.
+            Guessing gets 50%.
+          </p>
         </div>
         <div className="rounded-2xl border border-zinc-800 bg-zinc-900 p-5">
-          <p className="text-sm text-zinc-400">With rating and position only</p>
+          <p className="text-sm text-zinc-400">Knowing only rating and position</p>
           <p className="mt-2 text-3xl font-bold tabular-nums">{pct(r.test.baseline.auc)}</p>
-          <p className="text-xs text-zinc-500">the clock, the move and the session add the rest</p>
+          <p className="mt-1 text-xs text-zinc-500">
+            The same test without the clock, the move number or the session. Adding them lifts it to {pct(r.test.model.auc)}.
+          </p>
         </div>
       </div>
 
@@ -638,12 +650,15 @@ export function BlunderPage({ r, curves }: { r: BlunderResearch; curves: Record<
 
       <Section
         title="What makes a blunder likely"
-        sub="How much each factor moves the model's prediction on average (mean absolute SHAP value), relative to the strongest."
+        sub="A longer bar means the factor changes the predicted chance of a blunder more. It shows how much a factor matters, not which way it pushes; where the direction is clear, it's written underneath."
       >
         <div className="space-y-2.5 rounded-2xl border border-zinc-800 bg-zinc-900 p-5">
           {imp.slice(0, 12).map(([k, v]) => (
             <div key={k} className="grid gap-1 text-sm sm:grid-cols-[17rem_minmax(0,1fr)] sm:items-center sm:gap-3">
-              <span className="text-zinc-300">{FACTOR[k] ?? k}</span>
+              <span className="text-zinc-300">
+                {FACTOR[k] ?? k}
+                {FACTOR_HINT[k] && <span className="block text-xs text-zinc-500">{FACTOR_HINT[k]}</span>}
+              </span>
               <div className="h-2.5 rounded-full bg-brand" style={{ width: `${Math.max(2, (v / top) * 100)}%`, opacity: 0.35 + 0.65 * (v / top) }} />
             </div>
           ))}
