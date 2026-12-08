@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { CartesianGrid, Cell, Line, LineChart, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { behaviour } from '../analytics/behaviour'
-import { progress, road, roundTarget, type RoadPart, type ProgressBlock } from '../analytics/road'
+import { outweighsTotal, progress, road, roundTarget, type RoadPart, type ProgressBlock } from '../analytics/road'
 import { personalRules, type PersonalRule } from '../analytics/rules'
 import { Fingerprint } from '../components/Fingerprint'
 import { Card, Segmented } from '../components/ui'
@@ -152,6 +152,7 @@ export function Path({ games, analysisHref, puzzlesHref, behaviourHref }: {
                 ))}
               </Section>
               <BarNote targetRating={targetRating} />
+              <OutweighsNote r={r} targetRating={targetRating} />
             </Card>
           ) : sel.id === 'decisive' && r ? (
             <Card title="Winning and losing positions">
@@ -261,6 +262,27 @@ function BarNote({ targetRating }: { targetRating: number }) {
     <p className="mt-4 text-xs text-zinc-500">
       Red bars are points between you and {targetRating}; green bars mean you're already ahead of players rated{' '}
       {about(targetRating)} there. The thin line is the 90% range.
+    </p>
+  )
+}
+
+/** Says why one kind of mistake can be worth more than all the mistakes together. */
+function OutweighsNote({ r, targetRating }: { r: RoadResult; targetRating: number }) {
+  const o = outweighsTotal(r)
+  if (!o || o.part.id === 'all') return null
+  const name = SKILL[o.part.id].name
+  const total = Math.max(0, round5(r.total.points))
+  const rest = round5(o.rest)
+  return (
+    <p className="mt-4 rounded-lg border border-zinc-800 bg-zinc-950/50 p-3 text-sm text-zinc-300">
+      <span className="text-zinc-100">{name}</span> alone is worth about {pointsText(o.part.points)}, more than the{' '}
+      {total} in all your mistakes together.{' '}
+      {rest < 0
+        ? `On your other moves you're already slightly ahead of players rated ${about(targetRating)}, worth about ${pointsText(rest)}, and that hides it in the total. `
+        : ''}
+      Each mistake a game is worth about {pointsText(r.perMistake)} here, so small differences in mistake rates
+      become big numbers: read these as which kind of mistake matters most, not exact amounts. {name} is the
+      biggest step on your path.
     </p>
   )
 }
