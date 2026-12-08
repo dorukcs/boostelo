@@ -13,6 +13,9 @@ import {
   openingFilesFor,
   ownCandidates,
   pickNear,
+  bandsNear,
+  ALL_BANDS,
+  unseenNear,
   SET_LABEL,
   TIME_TROUBLE_SECONDS,
   type Focus,
@@ -473,12 +476,16 @@ function PackSession({ games, profile, them, analysed, skillsHref, pack }: {
         const perFocus = Math.ceil((SESSION_SIZE - review.length) / focus.length)
         const groups: Puzzle[][] = []
         for (const f of focus) {
-          const files = [
-            ...f.sets.map((s) => `/puzzles/${s}.json`),
-            ...f.openings.flatMap((o) => openingFilesFor(o, index)).map((o) => `/puzzles/openings/${o.file}.json`),
+          const dirs = [
+            ...f.sets.map((s) => `/puzzles/${s}`),
+            ...f.openings.flatMap((o) => openingFilesFor(o, index)).map((o) => `/puzzles/openings/${o.file}`),
           ]
-          const lists = await Promise.all(files.map((p) => load<RawPuzzle[]>(p)))
-          const picked = pickNear(lists.flat(), rating, perFocus, seen, seed)
+          // Only the bands near the rating load; all of them once those have run out.
+          const read = async (bands: string[]) =>
+            (await Promise.all(dirs.flatMap((d) => bands.map((b) => load<RawPuzzle[]>(`${d}/${b}`))))).flat()
+          let list = await read(bandsNear(rating))
+          if (unseenNear(list, rating, seen) < perFocus) list = await read(ALL_BANDS)
+          const picked = pickNear(list, rating, perFocus, seen, seed)
           // Time trouble is trained against a clock: the pressure is the point.
           const seconds = f.skill === 'timeTrouble' ? TIME_TROUBLE_SECONDS : undefined
           const pk = f.skill ?? undefined

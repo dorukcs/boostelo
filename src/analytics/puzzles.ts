@@ -121,10 +121,35 @@ export function isSolution(fen: string, expected: string, played: string): boole
  * Lichess puzzles near the player's rating, not already seen, in a stable shuffled order so
  * the same session doesn't repeat itself. `seed` varies the order between visits.
  */
+/** Puzzle files come one per 200-point band, named by the band's lowest rating (scripts/build-puzzles.mjs). */
+const BAND_LOW = 400
+const BAND = 200
+const BANDS = 13
+const bandOf = (r: number) => Math.min(BANDS - 1, Math.max(0, Math.floor((r - BAND_LOW) / BAND)))
+const bandFile = (b: number) => `${BAND_LOW + b * BAND}.json`
+
+/** The band files covering `pickNear`'s window around a rating. */
+export function bandsNear(rating: number): string[] {
+  const out: string[] = []
+  for (let b = bandOf(rating - NEAR_BELOW); b <= bandOf(rating + NEAR_ABOVE); b++) out.push(bandFile(b))
+  return out
+}
+
+/** Every band file, for when the bands near the rating have run out. */
+export const ALL_BANDS = Array.from({ length: BANDS }, (_, b) => bandFile(b))
+
+/** Unseen puzzles within `pickNear`'s window. */
+export function unseenNear(list: RawPuzzle[], rating: number, seen: Set<string>): number {
+  return list.filter((p) => p[3] >= rating - NEAR_BELOW && p[3] <= rating + NEAR_ABOVE && !seen.has(`lichess:${p[0]}`)).length
+}
+
+const NEAR_BELOW = 150
+const NEAR_ABOVE = 250
+
 export function pickNear(list: RawPuzzle[], rating: number, count: number, seen: Set<string>, seed: number): RawPuzzle[] {
   // A little above the player's rating: puzzles should stretch them, not bore them.
-  const low = rating - 150
-  const high = rating + 250
+  const low = rating - NEAR_BELOW
+  const high = rating + NEAR_ABOVE
   let pool = list.filter((p) => p[3] >= low && p[3] <= high && !seen.has(`lichess:${p[0]}`))
   if (pool.length < count) {
     // Widen towards the nearest ratings rather than run out.
