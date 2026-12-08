@@ -242,7 +242,7 @@ Cloudflare serves `dist/` as static files, and unknown paths fall back to `index
    then a username box (the only script). Defending and clock rates are left out: stronger players face stronger opponents,
    and raw clock rates mix in other effects. The owner's call: the copy says "chess games", not "Lichess"; the source is
    named only in the method note and footer, since ratings are on Lichess's scale. The build also writes `dist/sitemap.xml`
-   with every page (public/sitemap.xml is only the base). Home and the footer link to `/guides/` with plain links (full page loads)
+   with every page (public/sitemap.xml is only the base). Home has two cards (Rating guides, the blunder write-up), the player and Compare headers a "Rating guides" link, and the footer one too: plain links (full page loads)
 
 Later (V1.1/V2): adaptive weekly plans, tactical themes, AI coach.
 
