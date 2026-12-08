@@ -28,7 +28,7 @@ export default function App() {
           ? `${route.a.username} vs ${route.b.username} · Compare — BoostElo chess`
           : route.page === 'privacy'
           ? 'Privacy — BoostElo'
-          : 'BoostElo — Discover what separates your chess from the next rating level'
+          : 'BoostElo – Free Chess Analysis & Personalised Coaching'
   }, [route])
   return (
     <>

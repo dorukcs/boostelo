@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Game } from '../types/game'
 import type { MoveFact } from './moves'
-import { outweighsTotal, ownWeight, progress, RATING_PER_SCORE, road, roundTarget, type Road, type RoadPart } from './road'
+import { outweighsTotal, ownWeight, progress, RATING_PER_SCORE, road, roundTarget, roundTo5, type Road, type RoadPart } from './road'
 import type { AnalysedGame, SkillTarget } from './weaknesses'
 
 /** A database pool erring at `rate` on every kind of move, converting `share` of won positions. */
@@ -105,5 +105,14 @@ describe('outweighsTotal', () => {
   })
   it('is null when every kind fits inside the total', () => {
     expect(outweighsTotal(make(150, [part('missed', 115), part('hanging', 25)]))).toBeNull()
+  })
+})
+
+describe('roundTo5', () => {
+  it('keeps the rounded sum', () => {
+    // 36 + 77 + 77 = 190, but each on its own rounds to 35 + 75 + 75 = 185: one spare five goes to a 77.
+    expect(roundTo5([36, 77, 77])).toEqual([35, 80, 75])
+    expect(roundTo5([36, 77, 77]).reduce((a, b) => a + b, 0)).toBe(190)
+    expect(roundTo5([12, 12, 12]).reduce((a, b) => a + b, 0)).toBe(35)
   })
 })

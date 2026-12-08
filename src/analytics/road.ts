@@ -276,3 +276,17 @@ export function outweighsTotal(r: Road): { part: RoadPart; rest: number } | null
   if (!part || part.points <= 0 || part.points - Math.max(r.total.points, 0) < 10) return null
   return { part, rest: r.total.points - part.points }
 }
+
+/** Rounds to multiples of 5 keeping the sum: each down to 5, then the spare fives to the largest remainders. */
+export function roundTo5(xs: number[]): number[] {
+  const total = Math.round(xs.reduce((a, b) => a + b, 0) / 5) * 5
+  const down = xs.map((x) => Math.floor(x / 5) * 5)
+  let spare = Math.round((total - down.reduce((a, b) => a + b, 0)) / 5)
+  const order = xs.map((x, i) => ({ i, rem: x - down[i] })).sort((a, b) => b.rem - a.rem)
+  for (const { i } of order) {
+    if (spare <= 0) break
+    down[i] += 5
+    spare--
+  }
+  return down
+}

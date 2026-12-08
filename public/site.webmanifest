@@ -1,7 +1,7 @@
 {
   "name": "BoostElo",
   "short_name": "BoostElo",
-  "description": "Discover what separates your chess from the next rating level. Free coaching from your own Chess.com and Lichess games.",
+  "description": "Discover your chess weaknesses, compare yourself with stronger players and train smarter. Free personalised analysis for Chess.com and Lichess.",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#09090b",

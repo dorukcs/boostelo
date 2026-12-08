@@ -51,7 +51,7 @@ Cloudflare serves `dist/` as static files, and unknown paths fall back to `index
   players, on either site), the
   `useProfile`/`useGames` hooks (session cache by platform/user/mode/count), `useAnalysedGames`
   and `useSkillProfile` (needs 20 analysed games) and formatting. Tabs run Overview · Analysis ·
-  Openings · Behaviour · Skills · Puzzles · Path (the owner's order; `/road` still opens Path).
+  Openings · Behaviour · Skills · Path · Puzzles (the owner's order; `/road` still opens Path).
 - `src/components/`, `src/pages/`: React with Tailwind v4 and Recharts. The dashboard is
   lazy-loaded (it brings the fetchers and chess.js), and Recharts loads only with the overview's
   rating chart, so the home page's main bundle is about 71 KB gzipped.
@@ -195,7 +195,7 @@ Cloudflare serves `dist/` as static files, and unknown paths fall back to `index
    each group against theirs. Training focus (`withHigherFocus`): clear weaknesses, then the biggest gap to
    stronger players, then leans, so the +200 gap always shapes puzzle picks
 
-12. ✅ Path tab (`pages/Path.tsx`, renamed from Road and moved last by the owner; `analytics/road.ts`, `analytics/rules.ts`, `components/Fingerprint.tsx`):
+12. ✅ Path tab (`pages/Path.tsx`, renamed from Road by the owner, second to last before Puzzles; `analytics/road.ts`, `analytics/rules.ts`, `components/Fingerprint.tsx`):
    "Path to {rating + 100|200|400, to the nearest 50}" (`roundTarget`: 1387 + 200 aims at 1600, a gap of 213; the buttons show the targets; localStorage `boostelo:road-gap` keeps the step; a target is greyed out with no pool there).
    Rating points per part: from the database pools at the player's level and at the target, in the player's own
    positions, one mistake a game is worth gap / (E_level − E_target) points; a part's points are the player's

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { CartesianGrid, Cell, Line, LineChart, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { behaviour } from '../analytics/behaviour'
-import { outweighsTotal, progress, road, roundTarget, type RoadPart, type ProgressBlock } from '../analytics/road'
+import { outweighsTotal, progress, road, roundTarget, roundTo5, type RoadPart, type ProgressBlock } from '../analytics/road'
 import { personalRules, type PersonalRule } from '../analytics/rules'
 import { Fingerprint } from '../components/Fingerprint'
 import { Card, Segmented } from '../components/ui'
@@ -299,6 +299,14 @@ function OutweighsNote({ r, targetRating }: { r: RoadResult; targetRating: numbe
   )
 }
 
+/** A phase's points as shown: the phases behind the target are rounded together (`roundTo5`), so
+ * the path, the phase's card and the pie all show the same figures and they add up. */
+function phaseShown(r: RoadResult, p: RoadPart): number {
+  if (p.points <= 0) return round5(p.points)
+  const behind = r.phases.filter((x) => x.points > 0)
+  return roundTo5(behind.map((x) => x.points))[behind.indexOf(p)]
+}
+
 /** One phase's stop: its points, the mistake rates behind them and how to train it. */
 function PhaseDetail({ p, colour, r, targetRating, puzzlesHref }: {
   p: RoadPart
@@ -311,14 +319,15 @@ function PhaseDetail({ p, colour, r, targetRating, puzzlesHref }: {
   if (!id) return null
   const copy = SKILL[id]
   const behind = p.points > 0
-  const level = Math.abs(round5(p.points)) < 5
+  const v = phaseShown(r, p)
+  const level = Math.abs(v) < 5
   const rank = [...r.phases].sort((a, b) => b.points - a.points).findIndex((x) => x.id === p.id)
   return (
     <Card title={copy.name}>
       <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
         <span className="h-3 w-3 shrink-0 self-center rounded-full" style={{ background: colour }} />
         <p className="text-2xl font-bold tabular-nums text-zinc-100">
-          {level ? 'About level' : behind ? `About ${pointsText(p.points)}` : `${pointsText(p.points)} ahead`}
+          {level ? 'About level' : behind ? `About ${pointsText(v)}` : `${pointsText(v)} ahead`}
         </p>
         <p className="text-sm text-zinc-400">
           {level
@@ -358,23 +367,31 @@ function PhaseDetail({ p, colour, r, targetRating, puzzlesHref }: {
 const PHASE_COLOUR = ['#338ced', '#d28e05', '#e24d8b']
 const REST_COLOUR = '#3f3f46'
 
-interface Slice { name: string; value: number; colour: string; note: string }
+interface Slice { name: string; value: number; colour: string }
 
 /** The gap to the target as a pie: each phase's points, and whatever the mistakes don't explain. */
 function GapPie({ r, targetRating }: { r: RoadResult; targetRating: number }) {
-  const slices: Slice[] = r.phases.flatMap((p, i) => {
-    const value = round5(p.points)
+  const [active, setActive] = useState<number | null>(null)
+  // Rounded to 5 so the slices add up to their rounded sum (largest remainders get the spare fives),
+  // which is the headline figure when every phase is behind.
+  const behind = r.phases.map((p, i) => ({ p, i })).filter(({ p }) => p.points > 0)
+  const values = roundTo5(behind.map(({ p }) => p.points))
+  const slices: Slice[] = behind.flatMap(({ p, i }, k) => {
+    const value = values[k]
     if (value <= 0) return []
     const id = p.id === 'all' ? null : p.id
-    return [{ name: id ? SKILL[id].name : 'Every move', value, colour: PHASE_COLOUR[i % PHASE_COLOUR.length], note: 'in your mistakes' }]
+    return [{ name: id ? SKILL[id].name : 'Every move', value, colour: PHASE_COLOUR[i % PHASE_COLOUR.length] }]
   })
   const inMistakes = slices.reduce((s, x) => s + x.value, 0)
   if (inMistakes <= 0) return null
   const rest = Math.round(r.gap - inMistakes)
-  if (rest > 0) slices.push({ name: 'Rest of the gap', value: rest, colour: REST_COLOUR, note: 'not in the mistakes we measure' })
+  if (rest > 0) slices.push({ name: 'Rest of the gap', value: rest, colour: REST_COLOUR })
   const whole = slices.reduce((s, x) => s + x.value, 0)
+  // Hovering or tapping a slice (or its legend row) shows it in the ring's centre, so no floating
+  // tooltip covers the total.
+  const on = active !== null ? slices[active] : null
   return (
-    <div className="mt-5 flex flex-col items-center gap-5 sm:flex-row sm:gap-8">
+    <div className="mt-5 flex flex-col items-center gap-5 sm:flex-row sm:gap-8" onMouseLeave={() => setActive(null)}>
       <div className="relative h-44 w-44 shrink-0">
         <ResponsiveContainer width="100%" height="100%">
           <PieChart>
@@ -389,35 +406,37 @@ function GapPie({ r, targetRating }: { r: RoadResult; targetRating: number }) {
               stroke="#18181b"
               strokeWidth={2}
               isAnimationActive={false}
+              onMouseEnter={(_, i) => setActive(i)}
+              onClick={(_, i) => setActive(i)}
             >
-              {slices.map((s) => (
-                <Cell key={s.name} fill={s.colour} />
+              {slices.map((s, i) => (
+                <Cell key={s.name} fill={s.colour} fillOpacity={active === null || active === i ? 1 : 0.35} className="cursor-pointer outline-none" />
               ))}
             </Pie>
-            <Tooltip
-              content={({ active, payload }) => {
-                const s = active && payload?.[0] ? (payload[0].payload as Slice) : null
-                if (!s) return null
-                return (
-                  <div className="rounded-md border border-zinc-700 bg-zinc-900 px-3 py-2 text-xs text-zinc-200 shadow">
-                    <p className="font-medium text-zinc-100">{s.name}</p>
-                    <p>
-                      {`${s.value} points`} {s.note} ({Math.round((s.value / whole) * 100)}%)
-                    </p>
-                  </div>
-                )
-              }}
-            />
           </PieChart>
         </ResponsiveContainer>
-        <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center">
-          <span className="text-xl font-semibold tabular-nums text-zinc-100">{whole}</span>
-          <span className="text-xs text-zinc-400">{rest > 0 ? `points to ${targetRating}` : 'points in mistakes'}</span>
+        <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center px-8 text-center">
+          {on ? (
+            <>
+              <span className="text-xl font-semibold tabular-nums text-zinc-100">{on.value}</span>
+              <span className="text-xs leading-tight text-zinc-300">{on.name}</span>
+              <span className="text-xs tabular-nums text-zinc-500">{Math.round((on.value / whole) * 100)}%</span>
+            </>
+          ) : (
+            <>
+              <span className="text-xl font-semibold tabular-nums text-zinc-100">{whole}</span>
+              <span className="text-xs text-zinc-400">{rest > 0 ? `points to ${targetRating}` : 'points in mistakes'}</span>
+            </>
+          )}
         </div>
       </div>
       <ul className="w-full space-y-2 text-sm sm:w-auto">
-        {slices.map((s) => (
-          <li key={s.name} className="flex items-center gap-3">
+        {slices.map((s, i) => (
+          <li
+            key={s.name}
+            onMouseEnter={() => setActive(i)}
+            className={`flex items-center gap-3 rounded px-1 transition ${active === i ? 'bg-zinc-800' : ''}`}
+          >
             <span className="h-3 w-3 shrink-0 rounded-sm" style={{ background: s.colour }} />
             <span className="flex-1 text-zinc-200">{s.name}</span>
             <span className="tabular-nums text-zinc-300">{`${s.value} points`}</span>
@@ -635,12 +654,13 @@ function pathStops(r: RoadResult | null, rules: number, targetRating: number, ra
     for (const { p, colour } of phases) {
       const id = p.id === 'all' ? null : p.id
       if (!id) continue
-      const level = Math.abs(round5(p.points)) < 5
+      const v = phaseShown(r, p)
+      const level = Math.abs(v) < 5
       stops.push({
         id,
         kind: 'phase',
         label: SKILL[id].name,
-        sub: `${level ? 'About level' : p.points > 0 ? `About ${pointsText(p.points)}` : `${pointsText(p.points)} ahead`} ±${round5((p.high - p.low) / 2)}`,
+        sub: `${level ? 'About level' : p.points > 0 ? `About ${pointsText(v)}` : `${pointsText(v)} ahead`} ±${round5((p.high - p.low) / 2)}`,
         colour: level || p.points > 0 ? colour : AHEAD,
         part: p,
       })

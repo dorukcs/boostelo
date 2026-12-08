@@ -10,7 +10,7 @@ export const COMPARE_DEFAULT_COUNT: GameCount = 100
 
 /** The dashboard's pages. The overview has no path segment, so older links still open it. */
 export type View = 'overview' | 'path' | 'skills' | 'behaviour' | 'puzzles' | 'openings' | 'analysis'
-export const VIEWS: View[] = ['overview', 'analysis', 'openings', 'behaviour', 'skills', 'puzzles', 'path']
+export const VIEWS: View[] = ['overview', 'analysis', 'openings', 'behaviour', 'skills', 'path', 'puzzles']
 /** Old page names that still open the page they became. */
 const VIEW_ALIASES = new Map<string, View>([['weaknesses', 'skills'], ['road', 'path']])
 
