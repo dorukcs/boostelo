@@ -202,7 +202,7 @@ Cloudflare serves `dist/` as static files, and unknown paths fall back to `index
    mistakes beyond the target's times that. The three phases add up to the total (use phases, not the pool's 'all'
    rate, which differs); kinds (hanging, missed, time trouble, rushed) overlap; converting/defending go through the
    Elo slope (`RATING_PER_SCORE` ≈ 695 per point of score). 90% ranges from Poisson counts. Drawn as diverging bars,
-   not pies, since strengths are negative. Personal rules from Behaviour findings graded clear or likely (stop after
+   plus a donut of the gap above them (phases behind the target, blue/yellow/magenta, validated as a set; grey "Rest of the gap"), since strengths are negative and a pie can only hold the parts behind. Personal rules from Behaviour findings graded clear or likely (stop after
    N games, after a loss, pace after a loss, save clock). Progress: mistakes per 100 moves in blocks of 20 analysed
    games against both levels in the same positions. Fingerprint: a 1200×630 canvas card (radar of `standing`,
    strongest skill, most to gain, road total), shared with `navigator.share` or downloaded; nothing leaves the device
