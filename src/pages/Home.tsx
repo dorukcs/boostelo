@@ -65,9 +65,27 @@ export function Home() {
         </div>
         <p className="pt-2 text-xs text-zinc-500">Free · No sign-up · Uses public game data only</p>
       </form>
-      <a href="/guides/" className="mt-10 text-sm text-zinc-400 hover:text-zinc-200">
-        What separates each rating from the next? <span className="text-brand">See the data →</span>
-      </a>
+      {/* Full page loads: the guides are static pages, not app routes. */}
+      <div className="mt-14 grid gap-3 sm:grid-cols-2">
+        <a
+          href="/guides/"
+          className="group rounded-xl border border-zinc-800 bg-zinc-900 p-5 transition-colors hover:border-brand/60"
+        >
+          <p className="text-xs font-semibold uppercase tracking-[0.14em] text-brand">Rating guides</p>
+          <p className="mt-2 font-semibold text-zinc-100">What separates each rating from the next?</p>
+          <p className="mt-1 text-sm text-zinc-400">Mistakes, blunders and what to practise, rating by rating.</p>
+          <p className="mt-3 text-sm font-semibold text-brand group-hover:text-brand-hover">Find your rating →</p>
+        </a>
+        <a
+          href="/guides/why-chess-players-blunder"
+          className="group rounded-xl border border-zinc-800 bg-zinc-900 p-5 transition-colors hover:border-brand/60"
+        >
+          <p className="text-xs font-semibold uppercase tracking-[0.14em] text-brand">Research</p>
+          <p className="mt-2 font-semibold text-zinc-100">Why do chess players blunder?</p>
+          <p className="mt-1 text-sm text-zinc-400">What 8 million moves show about when blunders happen.</p>
+          <p className="mt-3 text-sm font-semibold text-brand group-hover:text-brand-hover">Read it →</p>
+        </a>
+      </div>
     </main>
   )
 }

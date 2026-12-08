@@ -58,9 +58,15 @@ export default function Compare({ a, b, mode, count }: { a: PlayerRef; b: Player
       <header className="border-b border-zinc-800">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-4 sm:px-6">
           <Logo onClick={() => navigate('/')} />
-          <button onClick={() => navigate('/')} className="text-sm text-zinc-400 transition hover:text-zinc-100">
-            Change player
-          </button>
+          <div className="flex items-center gap-5">
+            {/* A full page load: the guides are static pages, not app routes. */}
+            <a href="/guides/" className="text-sm text-zinc-400 transition hover:text-zinc-100">
+              Rating guides
+            </a>
+            <button onClick={() => navigate('/')} className="text-sm text-zinc-400 transition hover:text-zinc-100">
+              Change player
+            </button>
+          </div>
         </div>
       </header>
       <main className="mx-auto max-w-6xl space-y-4 px-4 py-8 sm:px-6">
