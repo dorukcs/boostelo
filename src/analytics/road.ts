@@ -238,3 +238,15 @@ export function progress(analysed: AnalysedGame[], level: SkillTarget, target: S
 export function roundTarget(rating: number, step: number): number {
   return Math.round((rating + step) / 50) * 50
 }
+
+/**
+ * The kind of mistake worth more than the whole total, if any, and what the rest of the player's
+ * moves are worth against the target (negative: already ahead there). Kinds overlap the phases, so
+ * one can outweigh the total when the player is ahead of the target on their other moves; the page
+ * says so rather than leave the bigger number unexplained. Needs a gap of 10 points to count.
+ */
+export function outweighsTotal(r: Road): { part: RoadPart; rest: number } | null {
+  const part = [...r.kinds].sort((a, b) => b.points - a.points)[0]
+  if (!part || part.points <= 0 || part.points - Math.max(r.total.points, 0) < 10) return null
+  return { part, rest: r.total.points - part.points }
+}

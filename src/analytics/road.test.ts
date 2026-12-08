@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Game } from '../types/game'
 import type { MoveFact } from './moves'
-import { progress, RATING_PER_SCORE, road, roundTarget } from './road'
+import { outweighsTotal, progress, RATING_PER_SCORE, road, roundTarget, type Road, type RoadPart } from './road'
 import type { AnalysedGame, SkillTarget } from './weaknesses'
 
 /** A database pool erring at `rate` on every kind of move, converting `share` of won positions. */
@@ -74,5 +74,20 @@ describe('roundTarget', () => {
     expect(roundTarget(1403, 100)).toBe(1500)
     expect(roundTarget(1500, 400)).toBe(1900)
     expect(roundTarget(1474, 100)).toBe(1550)
+  })
+})
+
+describe('outweighsTotal', () => {
+  const part = (id: RoadPart['id'], points: number): RoadPart => ({ id, points, low: points, high: points, mine: 0, theirs: 0 })
+  const make = (total: number, kinds: RoadPart[]): Road => ({
+    games: 100, gap: 200, perMistake: 700, mistakes: { mine: 3, level: 3, target: 3 },
+    total: part('all', total), phases: [], kinds, decisive: [],
+  })
+  it('finds a kind bigger than the total and what the other moves are worth', () => {
+    const r = make(75, [part('hanging', 5), part('missed', 180), part('rushed', -35)])
+    expect(outweighsTotal(r)).toEqual({ part: r.kinds[1], rest: -105 })
+  })
+  it('is null when every kind fits inside the total', () => {
+    expect(outweighsTotal(make(150, [part('missed', 115), part('hanging', 25)]))).toBeNull()
   })
 })
