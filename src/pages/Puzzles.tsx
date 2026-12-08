@@ -24,11 +24,12 @@ import {
 import { UNKNOWN_OPENING } from '../analytics/openings'
 import { focusKind, type CategoryId, type CategoryResult, type SkillProfile } from '../analytics/weaknesses'
 import { Board } from '../components/Board'
-import { Card, Segmented } from '../components/ui'
+import { Card, Segmented, VerdictChip } from '../components/ui'
 import { Stockfish } from '../engine/stockfish'
 import { RESULT_COLOUR, shortDate } from '../lib/format'
 import { followLink } from '../lib/router'
 import { SKILL } from '../lib/skills'
+import { verdictLabel, verdictTone } from '../lib/verdict'
 import { MIN_PROFILE_GAMES, useAnalysedGames, useSkillProfile } from '../lib/useSkillProfile'
 import type { Game } from '../types/game'
 
@@ -116,9 +117,9 @@ type Mode = 'picked' | 'own'
 
 export function Puzzles({ games, analysisHref, skillsHref }: { games: Game[]; analysisHref: string; skillsHref: string }) {
   const params = new URLSearchParams(location.search)
-  // A link from a skill trains that skill alone: /puzzles?train=endgame.
+  // A link opens one pack: /puzzles?train=endgame, or the mix with train=mix. Without one, the packs.
   const asked = params.get('train')
-  const train = asked && asked in SKILL ? (asked as CategoryId) : null
+  const train: PackId | null = asked === 'mix' || (asked && asked in SKILL) ? (asked as PackId) : null
   // The page opens on the player's own mistakes; training links ask for the picked set.
   const [mode, setMode] = useState<Mode>(train || params.get('source') === 'picked' ? 'picked' : 'own')
   const { profile, analysed, base } = useSkillProfile(games)
@@ -165,23 +166,292 @@ function mainOpenings(games: Game[], n = 2): string[] {
   return [...counts.entries()].sort((a, b) => b[1] - a[1]).slice(0, n).map(([f]) => f)
 }
 
+/** A pack's practice: the skill's puzzle sets, or for repertoire the openings (weak ones first, else the main ones). */
+function packFocus(id: CategoryId, weakOpenings: string[], main: string[]): Focus | null {
+  if (id === 'repertoire') {
+    const openings = weakOpenings.length ? weakOpenings : main
+    return openings.length ? { skill: id, sets: [], openings } : null
+  }
+  return skillFocus(id, weakOpenings, main)
+}
+
+function weakOpeningsOf(profile: SkillProfile | null): string[] {
+  const weak = profile?.categories.find((c) => c.id === 'repertoire')
+  return weak?.verdict === 'weakness' ? weak.families.map((f) => f.name) : []
+}
+
+/** Packs in reading order: clear weaknesses, then leans against, level, leans for, strengths, too little data. */
+function packRank(c: CategoryResult | undefined): number {
+  if (!c || c.verdict === 'not-enough-data') return 5
+  const { tone, strength } = verdictTone(c)
+  if (tone === 'bad') return strength === 'clear' ? 0 : 1
+  if (tone === 'neutral') return 2
+  return strength === 'clear' ? 4 : 3
+}
+
+/** One line of evidence for a pack. `them` adds who the player is compared with. */
+function packLine(c: CategoryResult | undefined, them?: string): string {
+  if (!c || c.verdict === 'not-enough-data') return 'Too few examples in your games yet'
+  const vs = (x: string) => (them ? `${x} for ${them}` : x)
+  if (c.rate && c.baseline !== null) {
+    const what = c.id === 'hanging' ? 'Left a piece hanging on' : 'Mistakes on'
+    return `${what} ${c.rate.value.toFixed(1)}% of moves, ${vs(`vs ${c.baseline.toFixed(1)}%`)}`
+  }
+  if (c.outcome) {
+    const o = c.outcome
+    if (!o.games) return 'Too few examples in your games yet'
+    const theirs = o.opponentGames ? ` ${vs(`vs ${pct(o.opponentPoints / o.opponentGames)}`)}` : ''
+    return `Scored ${pct(o.points / o.games)} from ${c.id === 'converting' ? 'winning' : 'lost'} positions,${theirs}`
+  }
+  if (c.id === 'repertoire') {
+    const names = c.families.map((f) => f.name).join(', ')
+    if (c.verdict === 'weakness') return `Below what the rating gaps predict: ${names}`
+    if (c.verdict === 'strength') return `Above what the rating gaps predict: ${names}`
+    return 'Puzzles from the openings you play'
+  }
+  return ''
+}
+
+const pct = (x: number) => `${Math.round(x * 100)}%`
+
+/** Solved and missed puzzles per pack, counted from the first try of each puzzle. */
+const PACKS_KEY = 'boostelo:pack-progress'
+type PackProgress = Record<string, { solved: number; missed: number }>
+
+type PackId = CategoryId | 'mix'
+
+/** The Puzzles page with a pack open (`train=<pack>`), or the pack list without one. */
+function packHref(pack: PackId | null): string {
+  const params = new URLSearchParams(location.search)
+  params.delete('train')
+  if (pack) params.set('train', pack)
+  else params.set('source', 'picked')
+  const q = params.toString()
+  return `${location.pathname}${q ? `?${q}` : ''}`
+}
+
 function Picked({ games, profile, them, analysed, skillsHref, train }: {
   games: Game[]
   profile: SkillProfile | null
   them: string
   analysed: number
   skillsHref: string
-  train: CategoryId | null
+  train: PackId | null
+}) {
+  return train ? (
+    <PackSession games={games} profile={profile} them={them} analysed={analysed} skillsHref={skillsHref} pack={train} />
+  ) : (
+    <Packs games={games} profile={profile} them={them} analysed={analysed} />
+  )
+}
+
+interface Pack {
+  id: PackId
+  name: string
+  focus: Focus[]
+  c?: CategoryResult
+}
+
+function Packs({ games, profile, them, analysed }: { games: Game[]; profile: SkillProfile | null; them: string; analysed: number }) {
+  const rating = ratingOf(games)
+  const [open, setOpen] = useState<Pack | null>(null)
+  const { mix, packs } = useMemo(() => {
+    const weak = weakOpeningsOf(profile)
+    const main = mainOpenings(games)
+    const mixFocus = focusFor(profile, weak, main).slice(0, 3)
+    const byId = new Map(profile?.categories.map((c) => [c.id, c]))
+    const list: Pack[] = []
+    for (const id of Object.keys(SKILL) as CategoryId[]) {
+      const f = packFocus(id, weak, main)
+      if (f) list.push({ id, name: SKILL[id].name, focus: [f], c: byId.get(id) })
+    }
+    // A stable sort keeps the skills' own order within each verdict.
+    if (profile) list.sort((a, b) => packRank(a.c) - packRank(b.c))
+    return { mix: { id: 'mix', name: 'Your training mix', focus: mixFocus } as Pack, packs: list }
+  }, [profile, games])
+  const progress = readJson<PackProgress>(PACKS_KEY, {})
+  // Read once when the packs open: reviews fall due by the day.
+  const [due] = useState(() => dueReviews(readJson<Record<string, Review>>(REVIEWS_KEY, {}), Date.now(), SESSION_REVIEWS).length)
+
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => setOpen(mix)}
+        className="flex w-full items-center gap-4 rounded-xl border border-brand/40 bg-zinc-900 p-5 text-left transition-colors hover:border-brand"
+      >
+        <span className="min-w-0 flex-1">
+          <span className="block font-semibold text-zinc-100">Your training mix</span>
+          <span className="mt-0.5 block text-sm text-zinc-400">
+            {mixWords(mix.focus)}
+            {due > 0 && `, plus ${due} missed ${due === 1 ? 'puzzle' : 'puzzles'} due for review`}
+          </span>
+        </span>
+        <span className="shrink-0 rounded-lg bg-brand px-4 py-2 text-sm font-semibold text-zinc-950">Open</span>
+      </button>
+      {!profile && (
+        <p className="text-xs text-zinc-500">
+          Packs show how each skill compares once {MIN_PROFILE_GAMES} games are analysed ({analysed} so far).
+        </p>
+      )}
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+        {packs.map((p) => (
+          <PackCard key={p.id} pack={p} progress={progress[p.id]} onOpen={() => setOpen(p)} />
+        ))}
+      </div>
+      {open && (
+        <PackDialog
+          pack={open}
+          them={them}
+          rating={rating}
+          progress={open.id === 'mix' ? undefined : progress[open.id]}
+          due={open.id === 'mix' ? due : 0}
+          onClose={() => setOpen(null)}
+        />
+      )}
+    </>
+  )
+}
+
+function mixWords(focus: Focus[]): string {
+  const names = focus.map((f) => (f.skill ? SKILL[f.skill].name.toLowerCase() : 'general tactics'))
+  const list = names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}` : names[0]
+  return `${list[0].toUpperCase()}${list.slice(1)}`
+}
+
+function Chip({ c }: { c?: CategoryResult }) {
+  if (!c) return null
+  const { tone, strength } = verdictTone(c)
+  return (
+    <VerdictChip tone={tone} strength={strength}>
+      {verdictLabel(c)}
+    </VerdictChip>
+  )
+}
+
+function PackCard({ pack, progress, onOpen }: { pack: Pack; progress?: { solved: number; missed: number }; onOpen: () => void }) {
+  const done = progress ? progress.solved + progress.missed : 0
+  return (
+    <button
+      type="button"
+      onClick={onOpen}
+      className="flex min-h-28 flex-col items-start gap-2 rounded-xl border border-zinc-800 bg-zinc-900 p-3.5 text-left transition-colors hover:border-zinc-600"
+    >
+      <span className="text-sm font-semibold text-zinc-100">{pack.name}</span>
+      <Chip c={pack.c} />
+      <span className="mt-auto text-xs text-zinc-500">
+        {done ? `${progress!.solved} of ${done} solved` : 'Not started'}
+      </span>
+    </button>
+  )
+}
+
+function PackDialog({ pack, them, rating, progress, due, onClose }: {
+  pack: Pack
+  them: string
+  rating: number
+  progress?: { solved: number; missed: number }
+  due: number
+  onClose: () => void
+}) {
+  const ref = useRef<HTMLDialogElement>(null)
+  useEffect(() => {
+    const d = ref.current
+    if (d && !d.open) d.showModal()
+  }, [])
+  const href = packHref(pack.id)
+  const skill = pack.id === 'mix' ? null : SKILL[pack.id]
+  const f = pack.focus
+  const sets = [...new Set(f.flatMap((x) => x.sets))].map((s) => SET_LABEL[s])
+  const openings = [...new Set(f.flatMap((x) => x.openings))]
+  const timed = f.some((x) => x.skill === 'timeTrouble')
+  const done = progress ? progress.solved + progress.missed : 0
+  return (
+    <dialog
+      ref={ref}
+      onClose={onClose}
+      // A click on the backdrop lands on the dialog itself.
+      onClick={(e) => e.target === e.currentTarget && ref.current?.close()}
+      className="m-auto w-[calc(100%-2rem)] max-w-md rounded-xl border border-zinc-700 bg-zinc-900 p-0 text-zinc-100 backdrop:bg-black/70"
+    >
+      <div className="p-5">
+        <div className="flex items-start gap-3">
+          <div className="min-w-0 flex-1">
+            <h2 className="text-lg font-semibold">{pack.name}</h2>
+            {pack.c && (
+              <div className="mt-1.5">
+                <Chip c={pack.c} />
+              </div>
+            )}
+          </div>
+          <button
+            type="button"
+            aria-label="Close"
+            onClick={() => ref.current?.close()}
+            className="-mr-1 -mt-1 rounded-md px-2 py-1 text-xl leading-none text-zinc-500 hover:text-zinc-200"
+          >
+            ×
+          </button>
+        </div>
+        <div className="mt-3 space-y-2 text-sm text-zinc-300">
+          {pack.id === 'mix' ? (
+            <p>
+              The skills most worth training, mixed: {mixWords(f).toLowerCase()}
+              {due > 0 && `, starting with ${due} missed ${due === 1 ? 'puzzle' : 'puzzles'} due for review`}.
+            </p>
+          ) : (
+            <>
+              {pack.c && <p>{packLine(pack.c, them)}.</p>}
+              <p className="text-zinc-400">{skill!.about}</p>
+              <p className="text-zinc-400">
+                <span className="text-zinc-300">Tip: </span>
+                {skill!.tip}
+              </p>
+            </>
+          )}
+        </div>
+        <p className="mt-4 text-xs text-zinc-500">
+          {SESSION_SIZE} puzzles {rating >= TOP_PUZZLES ? 'from the hardest in the set' : `around your rating (${rating})`}
+          {timed && `, against a ${TIME_TROUBLE_SECONDS}-second clock`}.
+          {sets.length > 0 && ` Sets: ${sets.join(' · ')}.`}
+          {openings.length > 0 && ` Openings: ${openings.join(', ')}.`}
+          {done > 0 && ` You've solved ${progress!.solved} of ${done} here so far.`}
+        </p>
+        <div className="mt-5 flex items-center gap-3">
+          <a
+            href={href}
+            onClick={(e) => followLink(e, href)}
+            className="rounded-lg bg-brand px-4 py-2 text-sm font-semibold text-zinc-950 hover:bg-brand-hover"
+          >
+            {pack.id === 'mix' ? 'Start the mix' : 'Start pack'}
+          </a>
+          <button type="button" onClick={() => ref.current?.close()} className="text-sm text-zinc-400 hover:text-zinc-200">
+            Close
+          </button>
+        </div>
+      </div>
+    </dialog>
+  )
+}
+
+function PackSession({ games, profile, them, analysed, skillsHref, pack }: {
+  games: Game[]
+  profile: SkillProfile | null
+  them: string
+  analysed: number
+  skillsHref: string
+  pack: PackId
 }) {
   const rating = ratingOf(games)
-  const { focus, single } = useMemo(() => {
-    const weak = profile?.categories.find((c) => c.id === 'repertoire')
-    const weakOpenings = weak?.verdict === 'weakness' ? weak.families.map((f) => f.name) : []
-    const one = train && skillFocus(train, weakOpenings, mainOpenings(games))
-    if (one) return { focus: [one], single: true }
-    return { focus: focusFor(profile, weakOpenings, mainOpenings(games)).slice(0, 3), single: false }
-  }, [profile, games, train])
-  const mixHref = location.pathname + location.search.replace(/[?&]train=[^&]*/, '').replace(/^&/, '?')
+  const single = pack !== 'mix'
+  const focus = useMemo(() => {
+    const weak = weakOpeningsOf(profile)
+    const main = mainOpenings(games)
+    const one = single && packFocus(pack, weak, main)
+    return one ? [one] : focusFor(profile, weak, main).slice(0, 3)
+  }, [profile, games, pack, single])
+  const c = single ? profile?.categories.find((x) => x.id === pack) : undefined
+  const allHref = packHref(null)
 
   const [loaded, setLoaded] = useState<{ key: string; puzzles: Puzzle[] } | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -211,7 +481,8 @@ function Picked({ games, profile, them, analysed, skillsHref, train }: {
           const picked = pickNear(lists.flat(), rating, perFocus, seen, seed)
           // Time trouble is trained against a clock: the pressure is the point.
           const seconds = f.skill === 'timeTrouble' ? TIME_TROUBLE_SECONDS : undefined
-          groups.push(picked.map((raw) => ({ ...fromLichess(raw, reasonFor(f, profile, them)), seconds })))
+          const pk = f.skill ?? undefined
+          groups.push(picked.map((raw) => ({ ...fromLichess(raw, reasonFor(f, profile, them)), seconds, pack: pk })))
         }
         // Interleave the focuses, so a session isn't all one theme.
         const mixed: Puzzle[] = [...review]
@@ -232,40 +503,29 @@ function Picked({ games, profile, them, analysed, skillsHref, train }: {
   return (
     <>
       <Card>
-        <p className="text-sm text-zinc-300">
-          {single && <span className="text-zinc-100">Only one skill this session. </span>}
+        <a href={allHref} onClick={(e) => followLink(e, allHref)} className="text-sm text-brand hover:text-brand-hover">
+          ← All packs
+        </a>
+        <div className="mt-2 flex flex-wrap items-center gap-2">
+          <h2 className="text-lg font-semibold">{single ? SKILL[pack as CategoryId].name : 'Your training mix'}</h2>
+          <Chip c={c} />
+        </div>
+        <p className="mt-1 text-sm text-zinc-400">
           {rating >= TOP_PUZZLES
-            ? `With the hardest puzzles in the set (your rating, ${rating}, is above most of them), training `
-            : `Around your rating (${rating}), training `}
-          {focus.map((f, i) => (
-            <span key={i}>
-              {i > 0 && (i === focus.length - 1 ? ' and ' : ', ')}
-              <span className="text-zinc-100">
-                {f.skill ? SKILL[f.skill].name.toLowerCase() : 'general tactics'}
+            ? `The hardest puzzles in the set (your rating, ${rating}, is above most of them)`
+            : `Puzzles around your rating (${rating})`}
+          {single ? (c ? `. ${packLine(c, them)}.` : '.') : `: ${mixWords(focus).toLowerCase()}. `}
+          {!single &&
+            (profile ? (
+              <a href={skillsHref} onClick={(e) => followLink(e, skillsHref)} className="text-brand hover:text-brand-hover">
+                Why these?
+              </a>
+            ) : (
+              <span className="text-zinc-500">
+                Puzzles follow your weaknesses once {MIN_PROFILE_GAMES} games are analysed ({analysed} so far).
               </span>
-            </span>
-          ))}
-          .{' '}
-          {single ? (
-            <a href={mixHref} onClick={(e) => followLink(e, mixHref)} className="text-brand hover:text-brand-hover">
-              Back to your full mix
-            </a>
-          ) : profile ? (
-            <a href={skillsHref} onClick={(e) => followLink(e, skillsHref)} className="text-brand hover:text-brand-hover">
-              Why these?
-            </a>
-          ) : (
-            <span className="text-zinc-500">
-              Puzzles follow your weaknesses once {MIN_PROFILE_GAMES} games are analysed ({analysed} so far).
-            </span>
-          )}
+            ))}
         </p>
-        {focus.some((f) => f.sets.length) && (
-          <p className="mt-1 text-xs text-zinc-500">
-            Sets: {[...new Set(focus.flatMap((f) => f.sets))].map((s) => SET_LABEL[s]).join(' · ')}
-            {focus.some((f) => f.openings.length) && ` · Your openings: ${focus.flatMap((f) => f.openings).join(', ')}`}
-          </p>
-        )}
       </Card>
       {error ? (
         <Card>
@@ -277,7 +537,7 @@ function Picked({ games, profile, them, analysed, skillsHref, train }: {
         </Card>
       ) : puzzles.length === 0 ? (
         <Card>
-          <p className="py-10 text-center text-sm text-zinc-400">You've done every puzzle we have for these themes.</p>
+          <p className="py-10 text-center text-sm text-zinc-400">You've done every puzzle we have for this pack.</p>
         </Card>
       ) : (
         <Session key={`${key}:${round}`} puzzles={puzzles} onMore={() => setRound((r) => r + 1)} />
@@ -399,7 +659,15 @@ function Session({ puzzles, onMore }: { puzzles: Puzzle[]; onMore?: () => void }
     const id = puzzle.id
     setResults((r) => (r[id] ? r : { ...r, [id]: result }))
     const all = readJson<Record<string, Result>>(RESULTS_KEY, {})
-    if (!all[id]) writeJson(RESULTS_KEY, { ...all, [id]: result })
+    if (!all[id]) {
+      writeJson(RESULTS_KEY, { ...all, [id]: result })
+      if (puzzle.pack) {
+        const packs = readJson<PackProgress>(PACKS_KEY, {})
+        const p = packs[puzzle.pack] ?? { solved: 0, missed: 0 }
+        packs[puzzle.pack] = result === 'solved' ? { ...p, solved: p.solved + 1 } : { ...p, missed: p.missed + 1 }
+        writeJson(PACKS_KEY, packs)
+      }
+    }
     // Lichess puzzles missed now (or reviewed) are scheduled to come back.
     const reviews = readJson<Record<string, Review>>(REVIEWS_KEY, {})
     const next = nextReview(reviews[id], puzzle, result, Date.now())

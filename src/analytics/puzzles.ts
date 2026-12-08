@@ -76,6 +76,8 @@ export interface Puzzle {
   url: string
   /** A countdown in seconds, for time-trouble training; running out counts as a miss. */
   seconds?: number
+  /** The skill pack it was picked for, to count progress per pack. */
+  pack?: CategoryId
 }
 
 /** The clock on a time-trouble puzzle: quick tactics should take well under this. */
