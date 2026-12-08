@@ -244,7 +244,7 @@ function Picked({ games, profile, them, analysed, skillsHref, train }: {
   return train ? (
     <PackSession games={games} profile={profile} them={them} analysed={analysed} skillsHref={skillsHref} pack={train} />
   ) : (
-    <Packs games={games} profile={profile} them={them} analysed={analysed} />
+    <Packs games={games} profile={profile} analysed={analysed} />
   )
 }
 
@@ -255,7 +255,7 @@ interface Pack {
   c?: CategoryResult
 }
 
-function Packs({ games, profile, them, analysed }: { games: Game[]; profile: SkillProfile | null; them: string; analysed: number }) {
+function Packs({ games, profile, analysed }: { games: Game[]; profile: SkillProfile | null; analysed: number }) {
   const rating = ratingOf(games)
   const [open, setOpen] = useState<Pack | null>(null)
   const { mix, packs } = useMemo(() => {
@@ -305,7 +305,6 @@ function Packs({ games, profile, them, analysed }: { games: Game[]; profile: Ski
       {open && (
         <PackDialog
           pack={open}
-          them={them}
           rating={rating}
           progress={open.id === 'mix' ? undefined : progress[open.id]}
           due={open.id === 'mix' ? due : 0}
@@ -349,9 +348,8 @@ function PackCard({ pack, progress, onOpen }: { pack: Pack; progress?: { solved:
   )
 }
 
-function PackDialog({ pack, them, rating, progress, due, onClose }: {
+function PackDialog({ pack, rating, progress, due, onClose }: {
   pack: Pack
-  them: string
   rating: number
   progress?: { solved: number; missed: number }
   due: number
@@ -404,8 +402,7 @@ function PackDialog({ pack, them, rating, progress, due, onClose }: {
             </p>
           ) : (
             <>
-              {pack.c && <p>{packLine(pack.c, them)}.</p>}
-              <p className="text-zinc-400">{skill!.about}</p>
+              <p>{skill!.about}</p>
               <p className="text-zinc-400">
                 <span className="text-zinc-300">Tip: </span>
                 {skill!.tip}
