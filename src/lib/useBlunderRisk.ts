@@ -39,6 +39,9 @@ export interface BlunderRiskState {
   factorMoves: number
   /** The player's rating on Lichess's scale, which the model reads. */
   lichessRating: number | null
+  /** Beyond the database's ratings (too few players there): expected is then for the nearest
+   *  players it has, rated about `edge`, and the factors can't be compared. */
+  outside: { side: 'above' | 'below'; edge: number } | null
 }
 
 /**
@@ -100,6 +103,17 @@ export function useBlunderRisk(games: Game[], analysed: AnalysedGame[], enough: 
     return () => window.clearTimeout(timer)
   }, [model, ref, moves, timeClass, lichessRating])
 
+  const outside = useMemo(() => {
+    if (!ref || lichessRating === null) return null
+    const bands = Object.keys(ref.bands[timeClass]).map(Number)
+    if (!bands.length) return null
+    const lo = Math.min(...bands)
+    const hi = Math.max(...bands) + 100
+    if (lichessRating >= hi + 100) return { side: 'above' as const, edge: hi }
+    if (lichessRating < lo - 100) return { side: 'below' as const, edge: lo }
+    return null
+  }, [ref, lichessRating, timeClass])
+
   const current = factors && factors.for === moves ? factors : null
   return {
     status: failed ? 'failed' : !enough ? 'waiting' : risk ? 'ready' : 'loading',
@@ -107,5 +121,6 @@ export function useBlunderRisk(games: Game[], analysed: AnalysedGame[], enough: 
     factors: current?.list ?? null,
     factorMoves: current?.moves ?? 0,
     lichessRating,
+    outside,
   }
 }

@@ -655,7 +655,7 @@ const INFO_COLOUR = '#71717a'
  * then the parts that cut across them, the rules and the target with progress and the card. */
 function pathStops(r: RoadResult | null, rules: number, targetRating: number, rating: number): Stop[] {
   const stops: Stop[] = [
-    { id: 'start', kind: 'start', label: `You · ${rating}`, sub: r ? `Mistakes: about ${round5(Math.max(0, r.total.points))} points` : 'Your numbers', colour: '#00d58c' },
+    { id: 'start', kind: 'start', label: `You · ${rating}`, sub: r ? `${round5(Math.max(0, r.total.points))} points in mistakes` : 'Your numbers', colour: '#00d58c' },
   ]
   if (r) {
     const phases = r.phases.map((p, i) => ({ p, colour: PHASE_COLOUR[i % PHASE_COLOUR.length] }))
@@ -701,7 +701,8 @@ function PathMap({ stops, selected, onSelect }: { stops: Stop[]; selected: strin
   const n = stops.length
   const h = EDGE * 2 + (n - 1) * STEP
   const at = stops.map((_, i) => ({
-    x: i === 0 || i === n - 1 ? MAP_W / 2 : i % 2 ? 78 : MAP_W - 78,
+    // The two ends sit a little left of centre, so their labels fit on one line beside them.
+    x: i === 0 || i === n - 1 ? MAP_W / 2 - 30 : i % 2 ? 78 : MAP_W - 78,
     y: h - EDGE - i * STEP,
   }))
   const d = at
@@ -750,10 +751,15 @@ function PathMap({ stops, selected, onSelect }: { stops: Stop[]; selected: strin
                 tabIndex={-1}
                 onClick={() => onSelect(s.id)}
                 className={`absolute -translate-y-1/2 rounded px-1 text-left ${right ? '' : 'text-right'}`}
-                style={right ? { left: p.x + size / 2 + 10, top: p.y } : { right: MAP_W - p.x + size / 2 + 10, top: p.y }}
+                // Never past the map's edge: the second line wraps within what's left.
+                style={
+                  right
+                    ? { left: p.x + size / 2 + 10, top: p.y, maxWidth: MAP_W - (p.x + size / 2 + 10) }
+                    : { right: MAP_W - p.x + size / 2 + 10, top: p.y, maxWidth: p.x - size / 2 - 10 }
+                }
               >
                 <span className={`block whitespace-nowrap text-sm ${on ? 'font-semibold text-zinc-100' : 'text-zinc-200'}`}>{s.label}</span>
-                <span className="block whitespace-nowrap text-xs text-zinc-400">{s.sub}</span>
+                <span className="block text-xs text-zinc-400">{s.sub}</span>
               </button>
             </li>
           )
