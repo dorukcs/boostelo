@@ -24,6 +24,15 @@ import {
  * A skill's share of the road is then the player's mistakes in it beyond the target players' (in
  * the same positions), times that rate. The three phases split every move, so they add up to the
  * total; hanging pieces, missed chances and the clock cut across the phases, so they overlap.
+ * Anchoring: the player's rating comes from far more games than the ones analysed, so it says a lot
+ * about how many mistakes they make overall. Each count is pulled towards what players at their
+ * level make in the same positions, by the weight a precision-weighted average gives it: players'
+ * mistake rates sit about ±11% around their rating's (`PLAYER_SPREAD`, measured on 20 Lichess
+ * players) and a count of k mistakes is uncertain by about √k. With 20 games the estimate leans
+ * halfway towards the level; with 250 it is nearly all the player's own. Every part uses the same
+ * weight as the whole game, so the phases still add up to the total and the order of the parts
+ * doesn't change.
+ *
  * Converting and defending are results, not mistakes, and go through the rating formula: a score
  * difference of 0.01 a game is about 7 rating points near an even score. They overlap the mistakes
  * that cause them, so they're shown apart and never added to the total.
@@ -49,6 +58,8 @@ export interface Road {
   gap: number
   /** Rating points one mistake a game is worth at this level. */
   perMistake: number
+  /** How much the player's own mistakes count against their rating's typical rate (0 to 1). */
+  weight: number
   /** Mistakes a game: the player's, and players' at their level and at the target, in the same positions. */
   mistakes: { mine: number; level: number; target: number }
   /** Every move. */
@@ -64,6 +75,10 @@ export interface Road {
 const Z = 1.645
 /** Rating points per point of score a game, near an even score (the Elo curve's slope at 50%). */
 export const RATING_PER_SCORE = 400 / Math.LN10 / 0.25
+/** How far players' mistake rates sit around their rating's typical rate: ±0.11 as a share, from 20
+ * Lichess players (the spread around `engineErrorRatio`; it includes their own sampling noise, so the
+ * true spread is a little smaller and this pull a little weaker than it could be). */
+export const PLAYER_SPREAD = 0.11
 /** Below this many mistakes a game between the two levels, the exchange rate is too unsteady. */
 const MIN_STEP = 0.05
 
@@ -87,11 +102,20 @@ function count(analysed: AnalysedGame[], id: RoadId): Count {
   return { observed, mine }
 }
 
-function movePart(id: RoadId, c: Count, target: SkillTarget, n: number, perMistake: number): RoadPart | null {
+/** The weight on the player's own mistake count against their level's, for `observed` mistakes where
+ * players at their level would make `level`. */
+export function ownWeight(observed: number, level: number): number {
+  const between = (PLAYER_SPREAD * level) ** 2
+  return between / (between + Math.max(observed, 1))
+}
+
+function movePart(id: RoadId, c: Count, level: SkillTarget, target: SkillTarget, n: number, perMistake: number, w: number): RoadPart | null {
   const theirs = targetErrors(target, id, c.mine)
   if (theirs === null) return null
-  const spread = Z * Math.sqrt(Math.max(c.observed, 1))
-  const value = (k: number) => ((k - theirs) / n) * perMistake
+  const atLevel = targetErrors(level, id, c.mine) ?? c.observed
+  const anchored = atLevel + w * (c.observed - atLevel)
+  const spread = Z * Math.sqrt(w * Math.max(c.observed, 1))
+  const value = (k: number) => ((k - (c.observed - anchored) - theirs) / n) * perMistake
   return {
     id,
     points: value(c.observed),
@@ -154,13 +178,14 @@ export function road(analysed: AnalysedGame[], level: SkillTarget, target: Skill
   const step = (atLevel - atTarget) / n
   if (step < MIN_STEP) return null
   const perMistake = gap / step
+  const observed = counts.reduce((a, c) => a + c.observed, 0)
+  const w = ownWeight(observed, atLevel)
 
   const keep = (xs: (RoadPart | null)[]) => xs.filter((x): x is RoadPart => x !== null)
-  const phases = keep(phaseIds.map((id, i) => movePart(id, counts[i], target, n, perMistake)))
+  const phases = keep(phaseIds.map((id, i) => movePart(id, counts[i], level, target, n, perMistake, w)))
   if (phases.length < phaseIds.length) return null
-  const observed = counts.reduce((a, c) => a + c.observed, 0)
   const points = phases.reduce((a, p) => a + p.points, 0)
-  const spread = ((Z * Math.sqrt(Math.max(observed, 1))) / n) * perMistake
+  const spread = ((Z * Math.sqrt(w * Math.max(observed, 1))) / n) * perMistake
   const total: RoadPart = {
     id: 'all',
     points,
@@ -173,10 +198,11 @@ export function road(analysed: AnalysedGame[], level: SkillTarget, target: Skill
     games: n,
     gap,
     perMistake,
+    weight: w,
     mistakes: { mine: observed / n, level: atLevel / n, target: atTarget / n },
     total,
     phases,
-    kinds: keep((['hanging', 'missed', 'timeTrouble', 'rushed'] as const).map((id) => movePart(id, count(analysed, id), target, n, perMistake))),
+    kinds: keep((['hanging', 'missed', 'timeTrouble', 'rushed'] as const).map((id) => movePart(id, count(analysed, id), level, target, n, perMistake, w))),
     decisive: keep([decisivePart('converting', analysed, target), decisivePart('defending', analysed, target)]),
   }
 }
