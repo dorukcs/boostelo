@@ -196,7 +196,7 @@ Cloudflare serves `dist/` as static files, and unknown paths fall back to `index
    stronger players, then leans, so the +200 gap always shapes puzzle picks
 
 12. ✅ Road tab (`pages/Road.tsx`, `analytics/road.ts`, `analytics/rules.ts`, `components/Fingerprint.tsx`):
-   "Road to {rating + 100|200|400}" (localStorage `boostelo:road-gap`; a gap is greyed out with no pool there).
+   "Road to {rating + 100|200|400, to the nearest 50}" (`roundTarget`: 1387 + 200 aims at 1600, a gap of 213; the buttons show the targets; localStorage `boostelo:road-gap` keeps the step; a target is greyed out with no pool there).
    Rating points per part: from the database pools at the player's level and at the target, in the player's own
    positions, one mistake a game is worth gap / (E_level − E_target) points; a part's points are the player's
    mistakes beyond the target's times that. The three phases add up to the total (use phases, not the pool's 'all'
