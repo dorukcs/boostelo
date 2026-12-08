@@ -152,7 +152,7 @@ Cloudflare serves `dist/` as static files, and unknown paths fall back to `index
    100 moves, ≥ 4 points for converting/defending; `SLIGHT_RATE_GAP`, `SLIGHT_GAP`). Sessions: next game starts within 30 minutes
    (start estimated from both clocks). Clock shares count from each side's first reading, since
    Lichess arena berserk halves the clock. Time by phase reads only the newest 300 games.
-7. ✅ Puzzles tab (opens on "From your games"; training buttons add `source=picked`): "Picked for you" (Lichess puzzle database, CC0, built into public/puzzles by
+7. ✅ Puzzles tab (opens on "From your games"): "Picked for you" shows packs: "Your training mix" (the top three focus skills plus due reviews) on top, then one card per skill with its `VerdictChip`, weaknesses first, strengths and "Not enough data" last (`packRank`); a card opens a pop-up (native `<dialog>`: evidence, about, tip, sets) whose "Start pack" opens `?train=<skill>` (`train=mix` for the mix; `pickedHref` and `trainHref` link straight into a pack; "← All packs" goes back). Repertoire uses weak openings, else the main ones. Per-pack solved/missed counts in localStorage `boostelo:pack-progress`, counted from each puzzle's first try. (Lichess puzzle database, CC0, built into public/puzzles by
    scripts/build-puzzles.mjs from data/raw/, which git ignores; sets chosen from the skill
    profile, rating −150…+250, seen puzzles skipped via localStorage; time-trouble puzzles run against a 15 s clock, and running out counts as a miss) and "From your games"
    (costliest mistakes, kept only when Stockfish's best move beats the second by ≥15 win%).
