@@ -5,7 +5,9 @@
 //
 // It keeps well-tested puzzles (rating deviation ≤ 80, popularity ≥ 90%, 300+ plays) and, for
 // each training set and 200-point rating band, the most played ones. Output goes to
-// public/puzzles/: one file per set, one per opening family, and an index of the families.
+// public/puzzles/: a folder per set and per opening family (openings/<family>/), with one file per
+// band named by its lowest rating (400.json covers everything under 600, 2800.json everything from
+// 2800), so a session loads only the bands near the player's rating; and an index of the families.
 // Each puzzle is [id, fen, moves, rating]: the FEN is before the opponent's move, the first move
 // is the opponent's, and the solver plays every other move after it (Lichess's format).
 
@@ -23,8 +25,8 @@ const BAND = 200
 const MIN_RATING = 400
 const MAX_RATING = 3000
 /** Puzzles kept per set and band, and per opening family and band. */
-const PER_BAND = 120
-const PER_OPENING_BAND = 15
+const PER_BAND = 1200
+const PER_OPENING_BAND = 150
 /** Opening families need this many good puzzles to get a file. */
 const MIN_OPENING_PUZZLES = 200
 
@@ -116,24 +118,29 @@ for await (const line of lines) {
   }
 }
 
-const flatten = (bands) =>
-  [...bands.values()].flatMap((top) => top.result()).sort((a, b) => a[3] - b[3])
+const BANDS = Math.floor((MAX_RATING - MIN_RATING) / BAND)
+
+/** Writes one file per band (empty bands too, so the site never asks for a missing file); returns the total. */
+function writeBands(dir, bands) {
+  mkdirSync(dir, { recursive: true })
+  let n = 0
+  for (let b = 0; b < BANDS; b++) {
+    const list = (bands.get(b)?.result() ?? []).sort((x, y) => x[3] - y[3])
+    writeFileSync(`${dir}/${MIN_RATING + b * BAND}.json`, JSON.stringify(list))
+    n += list.length
+  }
+  return n
+}
 
 rmSync(OUT, { recursive: true, force: true })
 mkdirSync(`${OUT}/openings`, { recursive: true })
 const summary = {}
-for (const [name, bands] of Object.entries(sets)) {
-  const list = flatten(bands)
-  writeFileSync(`${OUT}/${name}.json`, JSON.stringify(list))
-  summary[name] = list.length
-}
+for (const [name, bands] of Object.entries(sets)) summary[name] = writeBands(`${OUT}/${name}`, bands)
 const index = []
 for (const [name, counts] of openingCounts) {
   if (counts < MIN_OPENING_PUZZLES) continue
-  const list = flatten(openings.get(name))
   const file = slug(name)
-  writeFileSync(`${OUT}/openings/${file}.json`, JSON.stringify(list))
-  index.push({ name, file, puzzles: list.length })
+  index.push({ name, file, puzzles: writeBands(`${OUT}/openings/${file}`, openings.get(name)) })
 }
 index.sort((a, b) => a.name.localeCompare(b.name))
 writeFileSync(`${OUT}/openings.json`, JSON.stringify(index))

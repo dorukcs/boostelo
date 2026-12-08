@@ -13,6 +13,7 @@ import {
   openingFilesFor,
   ownCandidates,
   pickNear,
+  bandsNear,
   type RawPuzzle,
 } from './puzzles'
 import type { AnalysedGame, CategoryResult, SkillProfile } from './weaknesses'
@@ -190,5 +191,15 @@ describe('reviewing missed puzzles', () => {
   it('keeps the clock of a missed time-trouble puzzle', () => {
     expect(nextReview(undefined, { ...puzzle, seconds: 15 }, 'failed', 0)!.seconds).toBe(15)
     expect(nextReview(undefined, puzzle, 'failed', 0)!).not.toHaveProperty('seconds')
+  })
+})
+
+describe('bandsNear', () => {
+  it('covers 150 below to 250 above the rating, clamped to the files there are', () => {
+    expect(bandsNear(1500)).toEqual(['1200.json', '1400.json', '1600.json'])
+    expect(bandsNear(1450)).toEqual(['1200.json', '1400.json', '1600.json'])
+    expect(bandsNear(1350)).toEqual(['1200.json', '1400.json', '1600.json'])
+    expect(bandsNear(300)).toEqual(['400.json'])
+    expect(bandsNear(3200)).toEqual(['2800.json'])
   })
 })
