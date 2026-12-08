@@ -17,8 +17,8 @@ import { SkillCard, Skills } from './Skills'
 
 // Recharts is most of the dashboard's code; the overview's chart loads it on its own.
 const RatingChart = lazy(() => import('../components/RatingChart').then((m) => ({ default: m.RatingChart })))
-// The road page's progress chart needs Recharts too.
-const Road = lazy(() => import('./Road').then((m) => ({ default: m.Road })))
+// The path page's progress chart needs Recharts too.
+const PathPage = lazy(() => import('./Path').then((m) => ({ default: m.Path })))
 
 const countLabel = (c: GameCount) => (c === 'all' ? 'All' : String(c))
 
@@ -92,9 +92,9 @@ export default function Dashboard({ platform, username, view, mode, count }: {
                       ? `Analysing all ${games.games.length.toLocaleString()} of ${possessive(profile.username)} ${active} games.`
                       : `Analysing ${possessive(profile.username)} last ${games.games.length.toLocaleString()} ${active} games.`}
                   </p>
-                  {view === 'road' ? (
+                  {view === 'path' ? (
                     <Suspense fallback={<Card><p className="py-12 text-center text-sm text-zinc-500">Loading…</p></Card>}>
-                      <Road
+                      <PathPage
                         games={games.games}
                         analysisHref={path({ view: 'analysis' })}
                         puzzlesHref={path({ view: 'puzzles' })}

@@ -6,7 +6,7 @@ import { Home } from './pages/Home'
 // The dashboard brings the fetchers, chess.js and the charts, so the home page loads without them.
 const VIEW_TITLE: Record<View, string> = {
   overview: 'Overview',
-  road: 'Road to your next rating',
+  path: 'Path to your next rating',
   skills: 'Skills',
   behaviour: 'Behaviour',
   puzzles: 'Puzzles',
