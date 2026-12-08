@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
+import { CartesianGrid, Cell, Line, LineChart, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { behaviour } from '../analytics/behaviour'
 import { progress, road, type RoadPart, type ProgressBlock } from '../analytics/road'
 import { personalRules, type PersonalRule } from '../analytics/rules'
@@ -192,6 +192,8 @@ function Breakdown({ r, rating, targetRating, site, puzzlesHref }: {
           : `Range ${round5(total.low)} to ${round5(total.high)}, from ${r.games} games.`}
       </p>
 
+      {!ahead && <GapPie r={r} targetRating={targetRating} />}
+
       <Section title="By phase" note="These add up to the total.">
         {r.phases.map((p) => (
           <PartRow key={p.id} p={p} scale={scale} puzzlesHref={puzzlesHref} unit="mistakes" />
@@ -214,6 +216,87 @@ function Breakdown({ r, rating, targetRating, site, puzzlesHref }: {
         {about(targetRating)} there. The thin line is the 90% range. Start from {rating}: fix the longest red bars first.
       </p>
     </Card>
+  )
+}
+
+/** Phase colours: blue, yellow and magenta from the dataviz palette's dark steps, which pass the
+ * colour-blind checks as a set on the card (no green, which means "ahead" on this page). */
+const PHASE_COLOUR = ['#338ced', '#d28e05', '#e24d8b']
+const REST_COLOUR = '#3f3f46'
+
+interface Slice { name: string; value: number; colour: string; note: string }
+
+/** The gap to the target as a pie: each phase's points, and whatever the mistakes don't explain. */
+function GapPie({ r, targetRating }: { r: NonNullable<ReturnType<typeof road>>; targetRating: number }) {
+  const slices: Slice[] = r.phases.flatMap((p, i) => {
+    const value = round5(p.points)
+    if (value <= 0) return []
+    const id = p.id === 'all' ? null : p.id
+    return [{ name: id ? SKILL[id].name : 'Every move', value, colour: PHASE_COLOUR[i % PHASE_COLOUR.length], note: 'in your mistakes' }]
+  })
+  const inMistakes = slices.reduce((s, x) => s + x.value, 0)
+  if (inMistakes <= 0) return null
+  const rest = round5(r.gap - inMistakes)
+  if (rest > 0) slices.push({ name: 'Rest of the gap', value: rest, colour: REST_COLOUR, note: 'not in the mistakes we measure' })
+  const whole = slices.reduce((s, x) => s + x.value, 0)
+  return (
+    <div className="mt-5 flex flex-col items-center gap-5 sm:flex-row sm:gap-8">
+      <div className="relative h-44 w-44 shrink-0">
+        <ResponsiveContainer width="100%" height="100%">
+          <PieChart>
+            <Pie
+              data={slices}
+              dataKey="value"
+              nameKey="name"
+              innerRadius="62%"
+              outerRadius="100%"
+              startAngle={90}
+              endAngle={-270}
+              stroke="#18181b"
+              strokeWidth={2}
+              isAnimationActive={false}
+            >
+              {slices.map((s) => (
+                <Cell key={s.name} fill={s.colour} />
+              ))}
+            </Pie>
+            <Tooltip
+              content={({ active, payload }) => {
+                const s = active && payload?.[0] ? (payload[0].payload as Slice) : null
+                if (!s) return null
+                return (
+                  <div className="rounded-md border border-zinc-700 bg-zinc-900 px-3 py-2 text-xs text-zinc-200 shadow">
+                    <p className="font-medium text-zinc-100">{s.name}</p>
+                    <p>
+                      {pointsText(s.value)} {s.note} ({Math.round((s.value / whole) * 100)}%)
+                    </p>
+                  </div>
+                )
+              }}
+            />
+          </PieChart>
+        </ResponsiveContainer>
+        <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center">
+          <span className="text-xl font-semibold tabular-nums text-zinc-100">{whole}</span>
+          <span className="text-xs text-zinc-400">{rest > 0 ? `points to ${targetRating}` : 'points in mistakes'}</span>
+        </div>
+      </div>
+      <ul className="w-full space-y-2 text-sm sm:w-auto">
+        {slices.map((s) => (
+          <li key={s.name} className="flex items-center gap-3">
+            <span className="h-3 w-3 shrink-0 rounded-sm" style={{ background: s.colour }} />
+            <span className="flex-1 text-zinc-200">{s.name}</span>
+            <span className="tabular-nums text-zinc-300">{pointsText(s.value)}</span>
+            <span className="w-10 text-right tabular-nums text-zinc-500">{Math.round((s.value / whole) * 100)}%</span>
+          </li>
+        ))}
+        {rest > 0 && (
+          <li className="pt-1 text-xs text-zinc-500">
+            The rest of the gap isn't in the mistakes we measure: results, the clock or your rating catching up.
+          </li>
+        )}
+      </ul>
+    </div>
   )
 }
 
