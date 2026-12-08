@@ -227,7 +227,9 @@ Cloudflare serves `dist/` as static files, and unknown paths fall back to `index
    games our engine analysed are scaled by `engineErrorRatio`; Chess.com ratings go through `chesscomToLichess`.
    Findings: actual against expected blunders overall and by clock, time spent, position, phase and session,
    graded like the rest of Behaviour (`grade`) but among themselves; factors (SHAP, the player's moves against
-   typical moves at the band, as ×odds); "blunders out of the blue" (the lowest-chance blunders)
+   typical moves at the band, as % riskier/safer); "blunders out of the blue" (the lowest-chance blunders). Short
+   by default (the owner found the full dump too much): the two totals, up to three more findings, three blunders;
+   the per-situation table and the factors open under "Show details"
 
 Later (V1.1/V2): adaptive weekly plans, tactical themes, AI coach.
 
