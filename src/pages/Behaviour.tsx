@@ -658,6 +658,8 @@ function BlunderBody({ s }: { s: BlunderRiskState }) {
       <p className="text-sm text-zinc-400">
         In {overall.moves.toLocaleString()} moves. Expected is what typical players at your rating would blunder in the
         same positions, on the same clock.
+        {s.outside &&
+          ` The Lichess database has few players rated ${s.outside.side === 'above' ? 'as high as' : 'as low as'} you, so expected is closer to players rated about ${s.outside.edge} there.`}
       </p>
 
       {listed.length > 0 && (
@@ -743,7 +745,13 @@ function RiskTable({ title, groups }: { title: string; groups: RiskGroup[] }) {
 
 /** SHAP: which factors make the player's moves riskier or safer than typical players' moves. */
 function Factors({ s }: { s: BlunderRiskState }) {
-  if (!s.factors) return s.risk ? <p className="text-xs text-zinc-500">Working out what makes your moves riskier…</p> : null
+  if (!s.factors) {
+    if (!s.risk) return null
+    // Worked out, but there's no band of typical players to set it against.
+    if (s.factorMoves > 0 || s.outside)
+      return <p className="text-xs text-zinc-500">The database has too few players at your rating to compare what makes your moves riskier.</p>
+    return <p className="text-xs text-zinc-500">Working out what makes your moves riskier…</p>
+  }
   // Only factors that move the odds by 5% or more are worth a line.
   const shown = s.factors.filter((f) => Math.abs(Math.exp(f.diff) - 1) >= 0.05)
   const max = Math.max(0.2, ...s.factors.map((f) => Math.abs(f.diff)))

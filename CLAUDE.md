@@ -229,7 +229,9 @@ Cloudflare serves `dist/` as static files, and unknown paths fall back to `index
    graded like the rest of Behaviour (`grade`) but among themselves; factors (SHAP, the player's moves against
    typical moves at the band, as % riskier/safer); "blunders out of the blue" (the lowest-chance blunders). Short
    by default (the owner found the full dump too much): the two totals, up to three more findings, three blunders;
-   the per-situation table and the factors open under "Show details"
+   the per-situation table and the factors open under "Show details". Reference bands cover rapid 600–2300 and
+   blitz 700–2600 (Lichess scale); beyond them the page says expected is closer to the nearest players the data
+   has, and the factors aren't compared (`outside` in `useBlunderRisk`)
 
 Later (V1.1/V2): adaptive weekly plans, tactical themes, AI coach.
 
