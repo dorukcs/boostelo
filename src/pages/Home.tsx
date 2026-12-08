@@ -65,6 +65,9 @@ export function Home() {
         </div>
         <p className="pt-2 text-xs text-zinc-500">Free · No sign-up · Uses public game data only</p>
       </form>
+      <a href="/guides/" className="mt-10 text-sm text-zinc-400 hover:text-zinc-200">
+        What separates each rating from the next? <span className="text-brand">See the data →</span>
+      </a>
     </main>
   )
 }

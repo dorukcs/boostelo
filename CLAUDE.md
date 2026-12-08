@@ -10,7 +10,7 @@ It's a portfolio project (data science and engineering) that should also attract
 npm run dev      # local site (Vite)
 npm test         # Vitest unit tests
 npm run lint     # oxlint
-npm run build    # type-check (tsc -b) and production build
+npm run build    # type-check (tsc -b), production build, then the static guides (npm run guides)
 npm run blunder-data  # training rows for the blunder model (then research/blunders/train.py)
 npm run deploy   # build, then upload to Cloudflare Workers (boostelo.app, www.boostelo.app)
 ```
@@ -232,6 +232,17 @@ Cloudflare serves `dist/` as static files, and unknown paths fall back to `index
    the per-situation table and the factors open under "Show details". Reference bands cover rapid 600–2300 and
    blitz 700–2600 (Lichess scale); beyond them the page says expected is closer to the nearest players the data
    has, and the factors aren't compared (`outside` in `useBlunderRisk`)
+
+14. ✅ Rating guides for search engines (`src/guides/`, `scripts/build-guides.tsx`): after `vite build`, React pages are
+   rendered to static HTML in `dist/guides/` with the site's own stylesheet: `/guides/` (index), `/guides/{rapid,blitz}/<band>`
+   (every 100-point band with 2,000+ analysed games there and 200 higher: rapid 500–2100, blitz 600–2400) and
+   `/guides/why-chess-players-blunder` (from `research/blunders/results.json`). Each band page compares the band with players
+   200 higher in the band's own positions (`guides/data.ts`, the same weighting as Skills), shows blunders per 100 moves from
+   the model's reference, converting, the two biggest gaps with tips, and tilt (after losses/wins, only when beyond 2 SE),
+   then a username box (the only script). Defending and clock rates are left out: stronger players face stronger opponents,
+   and raw clock rates mix in other effects. The owner's call: the copy says "chess games", not "Lichess"; the source is
+   named only in the method note and footer, since ratings are on Lichess's scale. The build also writes `dist/sitemap.xml`
+   with every page (public/sitemap.xml is only the base). Home and the footer link to `/guides/` with plain links (full page loads)
 
 Later (V1.1/V2): adaptive weekly plans, tactical themes, AI coach.
 
