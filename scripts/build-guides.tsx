@@ -89,6 +89,17 @@ for (const g of [...rapid, ...blitz]) {
 }
 for (const old of ['/guides/rapid/500', '/guides/blitz/600', '/guides/blitz/700'])
   if (!live.has(old)) redirects.push(`${old} /guides/ 301`)
+// A rating typed into the address that has no page of its own (every 50 from 0 to 3000) goes to the
+// nearest band's page, temporarily, so the target can move when the data does.
+const taken = new Set([...live, ...redirects.map((r) => r.split(' ')[0])])
+for (const list of [rapid, blitz]) {
+  for (let cc = 0; cc <= 3000; cc += 50) {
+    const path = `/guides/${list[0].timeClass}/${cc}`
+    if (taken.has(path)) continue
+    const near = list.reduce((a, b) => (Math.abs(b.cc - cc) < Math.abs(a.cc - cc) ? b : a))
+    redirects.push(`${path} ${bandPath(near.timeClass, near.cc)} 302`)
+  }
+}
 writeFileSync(`${DIST}/_redirects`, redirects.join('\n') + '\n')
 
 writeFileSync(
