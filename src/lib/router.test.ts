@@ -21,6 +21,8 @@ describe('parseRoute', () => {
 
   it('opens renamed pages under their new name', () => {
     expect(parseRoute('/lichess/abc/weaknesses', '')).toMatchObject({ view: 'skills' })
+    expect(parseRoute('/lichess/abc/road', '')).toMatchObject({ view: 'path' })
+    expect(parseRoute('/lichess/abc/path', '')).toMatchObject({ view: 'path' })
     expect(parseRoute('/lichess/abc/skills', '')).toMatchObject({ view: 'skills' })
   })
   it('falls back to defaults for unknown modes and counts', () => {

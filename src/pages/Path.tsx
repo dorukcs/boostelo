@@ -33,7 +33,7 @@ const pointsText = (x: number) => `${Math.abs(round5(x))} ${Math.abs(round5(x)) 
 const BEHIND = RESULT_COLOUR.loss
 const AHEAD = RESULT_COLOUR.win
 
-export function Road({ games, analysisHref, puzzlesHref, behaviourHref }: {
+export function Path({ games, analysisHref, puzzlesHref, behaviourHref }: {
   games: Game[]
   analysisHref: string
   puzzlesHref: string
@@ -74,17 +74,29 @@ export function Road({ games, analysisHref, puzzlesHref, behaviourHref }: {
   const blocks = enough && level && target ? progress(analysed, level, target) : []
   const rules = useMemo(() => personalRules(behaviour(games, phasesOf, enough ? analysed : null)), [games, analysed, enough])
 
-  if (!state.profile) return <NotReady state={state} analysisHref={analysisHref} title="Road to your next rating" />
+  const [stop, setStop] = useState<string | null>(null)
+  const choose = (id: string) => {
+    setStop(id)
+    // On a phone the details sit under the path, so bring them into view.
+    if (window.matchMedia('(max-width: 767px)').matches) {
+      requestAnimationFrame(() => document.getElementById('path-detail')?.scrollIntoView({ behavior: 'smooth', block: 'start' }))
+    }
+  }
+
+  if (!state.profile) return <NotReady state={state} analysisHref={analysisHref} title="Path to your next rating" />
   const site = PLATFORM_LABEL[games[0].platform]
   const targetRating = targetOf(chosen)
   const left = state.total - state.analysed
+
+  const stops = pathStops(r, rules.length, targetRating, rating)
+  const sel = stops.find((x) => x.id === stop) ?? stops.find((x) => x.kind === 'phase') ?? stops[0]
 
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h2 className="text-2xl font-bold tracking-tight text-zinc-100">
-            Road to <span className="text-brand">{targetRating}</span>
+            Path to <span className="text-brand">{targetRating}</span>
           </h2>
           <p className="mt-1 text-sm text-zinc-400">
             You're {rating} on {site}. Based on {state.analysed.toLocaleString()} games analysed by the engine
@@ -98,7 +110,7 @@ export function Road({ games, analysisHref, puzzlesHref, behaviourHref }: {
                 )
               </>
             )}
-            .
+            . Tap a stop on the path for its details.
           </p>
         </div>
         <Segmented
@@ -110,30 +122,71 @@ export function Road({ games, analysisHref, puzzlesHref, behaviourHref }: {
         />
       </div>
 
-      {r ? (
-        <Breakdown r={r} rating={rating} targetRating={targetRating} site={site} puzzlesHref={puzzlesHref} />
-      ) : (
-        <Card title="Where the points are">
-          <p className="text-sm text-zinc-400">{unavailable(bench)}</p>
-        </Card>
-      )}
-
-      <Rules rules={rules} games={games.length} behaviourHref={behaviourHref} />
-
-      {blocks.length >= 2 && pools ? (
-        <Progress blocks={blocks} levelName={about(pools.rating)} targetName={about(targetRating)} />
-      ) : (
-        <Card title="Progress">
-          <p className="text-sm text-zinc-400">
-            Progress needs at least {2 * 20} analysed games, in blocks of 20; {state.analysed} so far.
-          </p>
-        </Card>
-      )}
-
-      <Fingerprint games={games} profile={state.profile} them={state.base.them} road={r} targetRating={targetRating} />
+      <div className="grid gap-4 md:grid-cols-[340px_minmax(0,1fr)] md:items-start">
+        <div id="path-map" className="rounded-xl border border-zinc-800 bg-zinc-900 py-4">
+          <PathMap stops={stops} selected={sel.id} onSelect={choose} />
+        </div>
+        <div id="path-detail" className="scroll-mt-4 space-y-4 md:sticky md:top-4">
+          <button
+            type="button"
+            onClick={() => document.getElementById('path-map')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+            className="text-sm text-brand hover:text-brand-hover md:hidden"
+          >
+            ↑ Back to the path
+          </button>
+          {sel.id === 'start' ? (
+            r ? (
+              <Breakdown r={r} rating={rating} targetRating={targetRating} site={site} />
+            ) : (
+              <Card title={`You: ${rating}`}>
+                <p className="text-sm text-zinc-400">{unavailable(bench)}</p>
+              </Card>
+            )
+          ) : sel.kind === 'phase' && sel.part && r ? (
+            <PhaseDetail p={sel.part} colour={sel.colour} r={r} targetRating={targetRating} puzzlesHref={puzzlesHref} />
+          ) : sel.id === 'kinds' && r ? (
+            <Card title="Kinds of mistake">
+              <Section title="Across every phase" note="These cut across the phases, so they overlap.">
+                {r.kinds.map((p) => (
+                  <PartRow key={p.id} p={p} scale={scaleOf(r)} puzzlesHref={puzzlesHref} unit="mistakes" />
+                ))}
+              </Section>
+              <BarNote targetRating={targetRating} />
+            </Card>
+          ) : sel.id === 'decisive' && r ? (
+            <Card title="Winning and losing positions">
+              <Section title="Results from decisive positions" note="These follow from mistakes too, so they overlap the rest.">
+                {r.decisive.map((p) => (
+                  <PartRow key={p.id} p={p} scale={scaleOf(r)} puzzlesHref={puzzlesHref} unit="points" />
+                ))}
+              </Section>
+              <BarNote targetRating={targetRating} />
+            </Card>
+          ) : sel.id === 'rules' ? (
+            <Rules rules={rules} games={games.length} behaviourHref={behaviourHref} />
+          ) : (
+            <>
+              {blocks.length >= 2 && pools ? (
+                <Progress blocks={blocks} levelName={about(pools.rating)} targetName={about(targetRating)} />
+              ) : (
+                <Card title="Progress">
+                  <p className="text-sm text-zinc-400">
+                    Progress needs at least {2 * 20} analysed games, in blocks of 20; {state.analysed} so far.
+                  </p>
+                </Card>
+              )}
+              <Fingerprint games={games} profile={state.profile} them={state.base.them} road={r} targetRating={targetRating} />
+            </>
+          )}
+        </div>
+      </div>
 
       <Card title="How to read this">
         <ul className="space-y-2 text-sm text-zinc-400">
+          <li>
+            The path runs from your rating at the bottom to {targetRating} at the top. The phase stops are in order of
+            how many points they hold, biggest first; the stops after them cut across the phases.
+          </li>
           <li>
             The points come from the Lichess open database. In your own positions, players rated {about(rating)} and
             players rated {about(targetRating)} on {site} make different numbers of mistakes a game; the {targetRating - rating} points
@@ -165,19 +218,16 @@ function unavailable(bench: BenchmarkState): string {
  * Breakdown
  * ---------------------------------------------------------------------------------------------- */
 
-function Breakdown({ r, rating, targetRating, site, puzzlesHref }: {
-  r: NonNullable<ReturnType<typeof road>>
+function Breakdown({ r, rating, targetRating, site }: {
+  r: RoadResult
   rating: number
   targetRating: number
   site: string
-  puzzlesHref: string
 }) {
-  const all = [...r.phases, ...r.kinds, ...r.decisive]
-  const scale = Math.max(r.gap, ...all.map((p) => Math.abs(p.high)), ...all.map((p) => Math.abs(p.low)))
   const total = r.total
   const ahead = total.high < 0
   return (
-    <Card title="Where the points are">
+    <Card title={`You: ${rating}`}>
       <p className="text-sm text-zinc-300">
         Players rated {about(targetRating)} on {site} make{' '}
         <span className="text-zinc-100">{r.mistakes.target.toFixed(1)} mistakes a game</span> in positions like yours;
@@ -194,30 +244,77 @@ function Breakdown({ r, rating, targetRating, site, puzzlesHref }: {
           ? 'The rest of the gap is in results from decisive positions, the clock or things the engine doesn\'t measure.'
           : `Range ${round5(total.low)} to ${round5(total.high)}, from ${r.games} games.`}
       </p>
-
       {!ahead && <GapPie r={r} targetRating={targetRating} />}
+    </Card>
+  )
+}
 
-      <Section title="By phase" note="These add up to the total.">
-        {r.phases.map((p) => (
-          <PartRow key={p.id} p={p} scale={scale} puzzlesHref={puzzlesHref} unit="mistakes" />
-        ))}
-      </Section>
-      <Section title="By kind of mistake" note="These cut across the phases, so they overlap.">
-        {r.kinds.map((p) => (
-          <PartRow key={p.id} p={p} scale={scale} puzzlesHref={puzzlesHref} unit="mistakes" />
-        ))}
-      </Section>
-      {r.decisive.length > 0 && (
-        <Section title="Results from decisive positions" note="These follow from mistakes too, so they overlap the rest.">
-          {r.decisive.map((p) => (
-            <PartRow key={p.id} p={p} scale={scale} puzzlesHref={puzzlesHref} unit="points" />
-          ))}
-        </Section>
-      )}
-      <p className="mt-4 text-xs text-zinc-500">
-        Red bars are points between you and {targetRating}; green bars mean you're already ahead of players rated{' '}
-        {about(targetRating)} there. The thin line is the 90% range. Start from {rating}: fix the longest red bars first.
+type RoadResult = NonNullable<ReturnType<typeof road>>
+
+const scaleOf = (r: RoadResult) => {
+  const all = [...r.phases, ...r.kinds, ...r.decisive]
+  return Math.max(r.gap, ...all.map((p) => Math.abs(p.high)), ...all.map((p) => Math.abs(p.low)))
+}
+
+function BarNote({ targetRating }: { targetRating: number }) {
+  return (
+    <p className="mt-4 text-xs text-zinc-500">
+      Red bars are points between you and {targetRating}; green bars mean you're already ahead of players rated{' '}
+      {about(targetRating)} there. The thin line is the 90% range.
+    </p>
+  )
+}
+
+/** One phase's stop: its points, the mistake rates behind them and how to train it. */
+function PhaseDetail({ p, colour, r, targetRating, puzzlesHref }: {
+  p: RoadPart
+  colour: string
+  r: RoadResult
+  targetRating: number
+  puzzlesHref: string
+}) {
+  const id = p.id === 'all' ? null : p.id
+  if (!id) return null
+  const copy = SKILL[id]
+  const behind = p.points > 0
+  const level = Math.abs(round5(p.points)) < 5
+  const rank = [...r.phases].sort((a, b) => b.points - a.points).findIndex((x) => x.id === p.id)
+  return (
+    <Card title={copy.name}>
+      <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+        <span className="h-3 w-3 shrink-0 self-center rounded-full" style={{ background: colour }} />
+        <p className="text-2xl font-bold tabular-nums text-zinc-100">
+          {level ? 'About level' : behind ? `About ${pointsText(p.points)}` : `${pointsText(p.points)} ahead`}
+        </p>
+        <p className="text-sm text-zinc-400">
+          {level
+            ? `with players rated ${about(targetRating)}`
+            : behind
+              ? `of the ${r.gap} to ${targetRating}${rank === 0 ? ', your biggest leak' : ''}`
+              : `of players rated ${about(targetRating)}: a strength`}
+        </p>
+      </div>
+      <p className="mt-1 text-xs text-zinc-500">
+        Range {round5(p.low)} to {round5(p.high)}, from {r.games} games.
       </p>
+      <p className="mt-4 text-sm text-zinc-300">
+        You make <span className="text-zinc-100">{p.mine.toFixed(2)} mistakes a game</span> here; players rated{' '}
+        {about(targetRating)} would make {p.theirs.toFixed(2)} in the same positions.
+      </p>
+      <p className="mt-2 text-sm text-zinc-400">{copy.about}</p>
+      <p className="mt-4 rounded-lg border border-zinc-800 bg-zinc-950/50 p-3 text-sm text-zinc-300">
+        <span className="text-zinc-500">Tip: </span>
+        {copy.tip}
+      </p>
+      {behind && !level && (
+        <a
+          href={trainHref(puzzlesHref, id)}
+          onClick={(e) => followLink(e, trainHref(puzzlesHref, id))}
+          className="mt-4 inline-block rounded-lg bg-brand px-4 py-2 text-sm font-semibold text-zinc-950 hover:bg-brand-hover"
+        >
+          Train {copy.name.toLowerCase()}
+        </a>
+      )}
     </Card>
   )
 }
@@ -230,7 +327,7 @@ const REST_COLOUR = '#3f3f46'
 interface Slice { name: string; value: number; colour: string; note: string }
 
 /** The gap to the target as a pie: each phase's points, and whatever the mistakes don't explain. */
-function GapPie({ r, targetRating }: { r: NonNullable<ReturnType<typeof road>>; targetRating: number }) {
+function GapPie({ r, targetRating }: { r: RoadResult; targetRating: number }) {
   const slices: Slice[] = r.phases.flatMap((p, i) => {
     const value = round5(p.points)
     if (value <= 0) return []
@@ -474,5 +571,131 @@ function Progress({ blocks, levelName, targetName }: { blocks: ProgressBlock[]; 
         </ResponsiveContainer>
       </div>
     </Card>
+  )
+}
+
+/* ------------------------------------------------------------------------------------------------
+ * The path
+ * ---------------------------------------------------------------------------------------------- */
+
+interface Stop {
+  id: string
+  kind: 'start' | 'phase' | 'info' | 'target'
+  label: string
+  sub: string
+  colour: string
+  part?: RoadPart
+}
+
+const INFO_COLOUR = '#71717a'
+
+/** The stops from the player's rating (first) to the target (last): the phases biggest leak first,
+ * then the parts that cut across them, the rules and the target with progress and the card. */
+function pathStops(r: RoadResult | null, rules: number, targetRating: number, rating: number): Stop[] {
+  const stops: Stop[] = [
+    { id: 'start', kind: 'start', label: `You · ${rating}`, sub: r ? `${pointsText(Math.max(0, r.total.points))} in mistakes` : 'Your numbers', colour: '#00d58c' },
+  ]
+  if (r) {
+    const phases = r.phases.map((p, i) => ({ p, colour: PHASE_COLOUR[i % PHASE_COLOUR.length] }))
+    phases.sort((a, b) => b.p.points - a.p.points)
+    for (const { p, colour } of phases) {
+      const id = p.id === 'all' ? null : p.id
+      if (!id) continue
+      const level = Math.abs(round5(p.points)) < 5
+      stops.push({
+        id,
+        kind: 'phase',
+        label: SKILL[id].name,
+        sub: level ? 'About level' : p.points > 0 ? `About ${pointsText(p.points)}` : `${pointsText(p.points)} ahead`,
+        colour: level || p.points > 0 ? colour : AHEAD,
+        part: p,
+      })
+    }
+    const worst = [...r.kinds].sort((a, b) => b.points - a.points)[0]
+    if (worst) {
+      const id = worst.id === 'all' ? null : worst.id
+      stops.push({
+        id: 'kinds',
+        kind: 'info',
+        label: 'Kinds of mistake',
+        sub: id && round5(worst.points) >= 5 ? `Most: ${SKILL[id].name.toLowerCase()}` : 'None stands out',
+        colour: INFO_COLOUR,
+      })
+    }
+    if (r.decisive.length) stops.push({ id: 'decisive', kind: 'info', label: 'Won and lost positions', sub: 'Converting, defending', colour: INFO_COLOUR })
+  }
+  stops.push({ id: 'rules', kind: 'info', label: 'Your rules', sub: rules ? `${rules} ${rules === 1 ? 'rule' : 'rules'}` : 'None stands out', colour: INFO_COLOUR })
+  stops.push({ id: 'target', kind: 'target', label: `${targetRating}`, sub: 'Progress, your card', colour: '#00d58c' })
+  return stops
+}
+
+const MAP_W = 320
+const STEP = 84
+const EDGE = 40
+
+/** A winding path drawn bottom to top, one button per stop. */
+function PathMap({ stops, selected, onSelect }: { stops: Stop[]; selected: string; onSelect: (id: string) => void }) {
+  const n = stops.length
+  const h = EDGE * 2 + (n - 1) * STEP
+  const at = stops.map((_, i) => ({
+    x: i === 0 || i === n - 1 ? MAP_W / 2 : i % 2 ? 78 : MAP_W - 78,
+    y: h - EDGE - i * STEP,
+  }))
+  const d = at
+    .map((p, i) => {
+      if (i === 0) return `M ${p.x} ${p.y}`
+      const q = at[i - 1]
+      return `C ${q.x} ${q.y - STEP / 2}, ${p.x} ${p.y + STEP / 2}, ${p.x} ${p.y}`
+    })
+    .join(' ')
+  return (
+    <div className="relative mx-auto" style={{ width: MAP_W, height: h }}>
+      <svg width={MAP_W} height={h} className="absolute inset-0" aria-hidden="true">
+        <path d={d} fill="none" stroke="#27272a" strokeWidth={20} strokeLinecap="round" />
+        <path d={d} fill="none" stroke="#52525b" strokeWidth={2} strokeDasharray="6 9" strokeLinecap="round" />
+      </svg>
+      <ol className="contents">
+        {stops.map((s, i) => {
+          const p = at[i]
+          const end = s.kind === 'start' || s.kind === 'target'
+          const size = end ? 40 : 30
+          const on = s.id === selected
+          const right = p.x <= MAP_W / 2
+          return (
+            <li key={s.id} className="contents">
+              <button
+                type="button"
+                onClick={() => onSelect(s.id)}
+                aria-pressed={on}
+                aria-label={`${s.label}: ${s.sub}`}
+                className={`absolute flex -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border-[3px] transition hover:scale-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-100 ${
+                  on ? 'scale-110 ring-2 ring-zinc-100 ring-offset-2 ring-offset-zinc-900' : ''
+                }`}
+                style={{
+                  left: p.x,
+                  top: p.y,
+                  width: size,
+                  height: size,
+                  background: s.kind === 'target' ? '#18181b' : s.colour,
+                  borderColor: s.kind === 'target' ? s.colour : '#18181b',
+                }}
+              >
+                {s.kind === 'target' && <span className="text-lg leading-none text-brand">♛</span>}
+              </button>
+              <button
+                type="button"
+                tabIndex={-1}
+                onClick={() => onSelect(s.id)}
+                className={`absolute -translate-y-1/2 rounded px-1 text-left ${right ? '' : 'text-right'}`}
+                style={right ? { left: p.x + size / 2 + 10, top: p.y } : { right: MAP_W - p.x + size / 2 + 10, top: p.y }}
+              >
+                <span className={`block whitespace-nowrap text-sm ${on ? 'font-semibold text-zinc-100' : 'text-zinc-200'}`}>{s.label}</span>
+                <span className="block whitespace-nowrap text-xs text-zinc-400">{s.sub}</span>
+              </button>
+            </li>
+          )
+        })}
+      </ol>
+    </div>
   )
 }

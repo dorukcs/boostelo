@@ -46,12 +46,12 @@ Cloudflare serves `dist/` as static files, and unknown paths fall back to `index
   moved accuracy by under a point. Compare defaults to 100 games per player. Results from the 50k
   settings were kept (same `ANALYSIS_VERSION`), since they're as good. `cache.ts` keeps results in IndexedDB keyed by game
   id and `ANALYSIS_VERSION` (bump it when search settings change).
-- `src/lib/`: a tiny router (`/privacy`, `/:platform/:username[/road|/skills|/behaviour|/puzzles|/openings|/analysis]?mode=rapid|blitz&games=N|all`;
+- `src/lib/`: a tiny router (`/privacy`, `/:platform/:username[/path|/skills|/behaviour|/puzzles|/openings|/analysis]?mode=rapid|blitz&games=N|all`;
   the overview has no page segment, so old links still work; `/:p1/:u1/compare/:p2/:u2?mode&games` compares two
   players, on either site), the
   `useProfile`/`useGames` hooks (session cache by platform/user/mode/count), `useAnalysedGames`
-  and `useSkillProfile` (needs 20 analysed games) and formatting. Tabs run Overview · Road · Analysis ·
-  Openings · Behaviour · Skills · Puzzles (the owner's order; Road's place was Claude's pick, not yet confirmed).
+  and `useSkillProfile` (needs 20 analysed games) and formatting. Tabs run Overview · Analysis ·
+  Openings · Behaviour · Skills · Puzzles · Path (the owner's order; `/road` still opens Path).
 - `src/components/`, `src/pages/`: React with Tailwind v4 and Recharts. The dashboard is
   lazy-loaded (it brings the fetchers and chess.js), and Recharts loads only with the overview's
   rating chart, so the home page's main bundle is about 71 KB gzipped.
@@ -195,8 +195,8 @@ Cloudflare serves `dist/` as static files, and unknown paths fall back to `index
    each group against theirs. Training focus (`withHigherFocus`): clear weaknesses, then the biggest gap to
    stronger players, then leans, so the +200 gap always shapes puzzle picks
 
-12. ✅ Road tab (`pages/Road.tsx`, `analytics/road.ts`, `analytics/rules.ts`, `components/Fingerprint.tsx`):
-   "Road to {rating + 100|200|400, to the nearest 50}" (`roundTarget`: 1387 + 200 aims at 1600, a gap of 213; the buttons show the targets; localStorage `boostelo:road-gap` keeps the step; a target is greyed out with no pool there).
+12. ✅ Path tab (`pages/Path.tsx`, renamed from Road and moved last by the owner; `analytics/road.ts`, `analytics/rules.ts`, `components/Fingerprint.tsx`):
+   "Path to {rating + 100|200|400, to the nearest 50}" (`roundTarget`: 1387 + 200 aims at 1600, a gap of 213; the buttons show the targets; localStorage `boostelo:road-gap` keeps the step; a target is greyed out with no pool there).
    Rating points per part: from the database pools at the player's level and at the target, in the player's own
    positions, one mistake a game is worth gap / (E_level − E_target) points; a part's points are the player's
    mistakes beyond the target's times that. The three phases add up to the total (use phases, not the pool's 'all'
@@ -205,6 +205,10 @@ Cloudflare serves `dist/` as static files, and unknown paths fall back to `index
    plus a donut of the gap above them (phases behind the target, blue/yellow/magenta, validated as a set; grey "Rest of the gap"), since strengths are negative and a pie can only hold the parts behind. Personal rules from Behaviour findings graded clear or likely (stop after
    N games, after a loss, pace after a loss, save clock). Progress: mistakes per 100 moves in blocks of 20 analysed
    games against both levels in the same positions. Fingerprint: a 1200×630 canvas card (radar of `standing`,
+   Design (the owner's pick of two rendered concepts): a winding path drawn bottom to top, one button per stop: You
+   (summary and the donut), the phases biggest leak first (points, rates, tip, Train button), kinds of mistake,
+   won and lost positions, your rules, the target (progress chart and fingerprint). Clicking a stop shows its
+   details beside the path (sticky on desktop) or under it on phones, which scroll to them.
    strongest skill, most to gain, road total), shared with `navigator.share` or downloaded; nothing leaves the device
 
 Later (V1.1/V2): adaptive weekly plans, tactical themes, rating-band

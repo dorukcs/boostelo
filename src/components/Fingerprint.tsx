@@ -36,7 +36,7 @@ function cardData(games: Game[], profile: SkillProfile, them: string, road: Road
     skills,
     best: ranked[0] && ranked[0].value! > 0.05 ? ranked[0].name : null,
     worst: ranked.at(-1) && ranked.at(-1)!.value! < -0.05 ? ranked.at(-1)!.name : null,
-    road: mistakes !== null ? `Road to ${targetRating}: about ${mistakes} points are in my mistakes` : null,
+    road: mistakes !== null ? `Path to ${targetRating}: about ${mistakes} points are in my mistakes` : null,
   }
 }
 
