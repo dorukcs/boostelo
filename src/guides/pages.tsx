@@ -6,7 +6,7 @@ import type { ReactNode } from 'react'
 import { SKILL } from '../lib/skills'
 import type { TimeClass } from '../types/game'
 import type { BandGuide, SkillGap } from './data'
-import { bandPath, n0, n1, pct, TC } from './text'
+import { bandPath, chesscomLabel, n0, n1, pct, TC } from './text'
 
 const LEVEL = '#a1a1aa'
 const TARGET = '#00d58c'
@@ -298,7 +298,7 @@ export function BandPage({ g, bands, other, curve }: {
     <>
       <div className="pt-12 sm:pt-16">
         <Eyebrow>
-          {TC[g.timeClass]} · Rated {g.rating}–{g.rating + 99} · about Chess.com {g.chesscom}
+          {TC[g.timeClass]} · about Chess.com {chesscomLabel(g.chesscom)} · Lichess {g.rating}–{g.rating + 99}
         </Eyebrow>
         <h1 className="mt-3 text-[clamp(2rem,6vw,3.25rem)] font-bold leading-[1.08] tracking-tight text-balance">
           {TC[g.timeClass]} chess at {g.rating}: what <span className="text-brand">{g.target}s</span> do better
@@ -495,7 +495,7 @@ export function IndexPage({ rapid, blitz, curves }: {
           ['blitz', blitz],
         ] as const
       ).map(([tc, list]) => (
-        <Section key={tc} title={`${TC[tc]}`} sub={`Mistakes a game at each rating, and how many fewer players 200 points higher make.`}>
+        <Section key={tc} title={`${TC[tc]}`} sub="Mistakes a game at each rating, and how many fewer players 200 points higher make. Chess.com ratings are converted from Lichess ones and are rough, give or take about 100.">
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
             {list.map((g) => (
               <a
@@ -503,12 +503,13 @@ export function IndexPage({ rapid, blitz, curves }: {
                 href={bandPath(tc, g.rating)}
                 className="rounded-2xl border border-zinc-800 bg-zinc-900 p-4 transition-colors hover:border-brand/60"
               >
-                <p className="text-2xl font-bold tabular-nums">{g.rating}</p>
-                <p className="text-xs text-zinc-500">about Chess.com {g.chesscom}</p>
+                <p className="text-xs text-zinc-500">Chess.com</p>
+                <p className="text-2xl font-bold tabular-nums">{chesscomLabel(g.chesscom)}</p>
+                <p className="text-xs text-zinc-400">Lichess {g.rating}</p>
                 <p className="mt-3 text-sm text-zinc-300">
                   {n1((g.all.level * g.movesPerGame) / 100)} mistakes a game
                 </p>
-                <p className="text-sm text-brand">−{g.all.perGame.toFixed(1)} at {g.target}</p>
+                <p className="text-sm text-brand">−{g.all.perGame.toFixed(1)} at 200 higher</p>
               </a>
             ))}
           </div>
