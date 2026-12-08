@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Game } from '../types/game'
 import type { MoveFact } from './moves'
-import { outweighsTotal, progress, RATING_PER_SCORE, road, roundTarget, type Road, type RoadPart } from './road'
+import { outweighsTotal, ownWeight, progress, RATING_PER_SCORE, road, roundTarget, type Road, type RoadPart } from './road'
 import type { AnalysedGame, SkillTarget } from './weaknesses'
 
 /** A database pool erring at `rate` on every kind of move, converting `share` of won positions. */
@@ -47,6 +47,22 @@ describe('road', () => {
   it('needs the two levels to differ', () => {
     expect(road(player(50, 4), pool(0.1), pool(0.1), 200)).toBeNull()
   })
+  it('leans on the rating with few games and on the games with many', () => {
+    // 6 mistakes a game where the level makes 4: 20 games are pulled further towards the level than 250.
+    const few = road(player(20, 6), pool(0.1), pool(0.08), 200)!
+    const many = road(player(250, 6), pool(0.1), pool(0.08), 200)!
+    const raw = ((6 - 3.2) / 0.8) * 200
+    expect(few.total.points).toBeLessThan(many.total.points)
+    expect(many.total.points).toBeLessThan(raw)
+    expect(few.weight).toBeCloseTo(ownWeight(120, 80))
+    // A player exactly at their level isn't moved at all.
+    expect(road(player(20, 4), pool(0.1), pool(0.08), 200)!.total.points).toBeCloseTo(200)
+  })
+  it('weights a count by how sure it is', () => {
+    // 340 mistakes where the level makes 340 (100 games): 80% own; 68 (20 games): under half.
+    expect(ownWeight(340, 340)).toBeCloseTo(0.8, 1)
+    expect(ownWeight(68, 68)).toBeLessThan(0.5)
+  })
   it('turns results from won positions into rating through the Elo slope', () => {
     // Half the games reach a won position and are drawn; the target players convert 80%.
     const games = player(40, 4, 'draw')
@@ -80,7 +96,7 @@ describe('roundTarget', () => {
 describe('outweighsTotal', () => {
   const part = (id: RoadPart['id'], points: number): RoadPart => ({ id, points, low: points, high: points, mine: 0, theirs: 0 })
   const make = (total: number, kinds: RoadPart[]): Road => ({
-    games: 100, gap: 200, perMistake: 700, mistakes: { mine: 3, level: 3, target: 3 },
+    games: 100, gap: 200, perMistake: 700, weight: 1, mistakes: { mine: 3, level: 3, target: 3 },
     total: part('all', total), phases: [], kinds, decisive: [],
   })
   it('finds a kind bigger than the total and what the other moves are worth', () => {

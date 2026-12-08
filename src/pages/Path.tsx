@@ -200,8 +200,13 @@ export function Path({ games, analysisHref, puzzlesHref, behaviourHref }: {
             mistakes, so those overlap and don't add up.
           </li>
           <li>
-            Ranges are 90%, from how many games you've played; the exchange rate itself is an estimate too. Treat
-            the points as a guide to where your rating is, not a promise.
+            Your rating comes from far more games than the ones analysed here, so each number is pulled towards what
+            a typical player rated {about(rating)} makes, less as more games are analysed (players' mistake rates
+            sit about 11% either side of their rating's). That keeps the numbers from jumping with every few games.
+          </li>
+          <li>
+            Ranges (±) are 90%, from how many games you've played; the exchange rate itself is an estimate too.
+            Treat the points as a guide to where your rating is, not a promise.
           </li>
         </ul>
       </Card>
@@ -245,6 +250,13 @@ function Breakdown({ r, rating, targetRating, site }: {
           ? 'The rest of the gap is in results from decisive positions, the clock or things the engine doesn\'t measure.'
           : `Range ${round5(total.low)} to ${round5(total.high)}, from ${r.games} games.`}
       </p>
+      {r.weight < 0.95 && (
+        <p className="mt-1 text-xs text-zinc-500">
+          With {r.games} games, the points lean {Math.round((1 - r.weight) * 100)}% towards a typical player rated{' '}
+          {about(rating)}, since your rating comes from far more games. More analysed games make them more your own
+          and steadier.
+        </p>
+      )}
       {!ahead && <GapPie r={r} targetRating={targetRating} />}
     </Card>
   )
@@ -615,7 +627,7 @@ const INFO_COLOUR = '#71717a'
  * then the parts that cut across them, the rules and the target with progress and the card. */
 function pathStops(r: RoadResult | null, rules: number, targetRating: number, rating: number): Stop[] {
   const stops: Stop[] = [
-    { id: 'start', kind: 'start', label: `You · ${rating}`, sub: r ? `${pointsText(Math.max(0, r.total.points))} in mistakes` : 'Your numbers', colour: '#00d58c' },
+    { id: 'start', kind: 'start', label: `You · ${rating}`, sub: r ? `Mistakes: ${round5(Math.max(0, r.total.points))} ±${round5((r.total.high - r.total.low) / 2)}` : 'Your numbers', colour: '#00d58c' },
   ]
   if (r) {
     const phases = r.phases.map((p, i) => ({ p, colour: PHASE_COLOUR[i % PHASE_COLOUR.length] }))
@@ -628,7 +640,7 @@ function pathStops(r: RoadResult | null, rules: number, targetRating: number, ra
         id,
         kind: 'phase',
         label: SKILL[id].name,
-        sub: level ? 'About level' : p.points > 0 ? `About ${pointsText(p.points)}` : `${pointsText(p.points)} ahead`,
+        sub: `${level ? 'About level' : p.points > 0 ? `About ${pointsText(p.points)}` : `${pointsText(p.points)} ahead`} ±${round5((p.high - p.low) / 2)}`,
         colour: level || p.points > 0 ? colour : AHEAD,
         part: p,
       })
