@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Game } from '../types/game'
 import type { MoveFact } from './moves'
-import { progress, RATING_PER_SCORE, road } from './road'
+import { progress, RATING_PER_SCORE, road, roundTarget } from './road'
 import type { AnalysedGame, SkillTarget } from './weaknesses'
 
 /** A database pool erring at `rate` on every kind of move, converting `share` of won positions. */
@@ -64,5 +64,15 @@ describe('progress', () => {
     expect(blocks[0].mine).toBeCloseTo(10)
     expect(blocks[0].level).toBeCloseTo(10)
     expect(blocks[0].target).toBeCloseTo(8)
+  })
+})
+
+describe('roundTarget', () => {
+  it('aims at the nearest 50', () => {
+    expect(roundTarget(1387, 200)).toBe(1600)
+    expect(roundTarget(1412, 200)).toBe(1600)
+    expect(roundTarget(1403, 100)).toBe(1500)
+    expect(roundTarget(1500, 400)).toBe(1900)
+    expect(roundTarget(1474, 100)).toBe(1550)
   })
 })

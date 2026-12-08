@@ -232,3 +232,9 @@ export function progress(analysed: AnalysedGame[], level: SkillTarget, target: S
   }
   return out
 }
+
+/** The target for a step: rating + step to the nearest 50, so 1387 + 200 aims at 1600 (a gap of
+ * 213) and 1412 + 200 at 1600 too (188). Rounding moves it at most 25 points. */
+export function roundTarget(rating: number, step: number): number {
+  return Math.round((rating + step) / 50) * 50
+}

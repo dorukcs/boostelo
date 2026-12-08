@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { CartesianGrid, Cell, Line, LineChart, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { behaviour } from '../analytics/behaviour'
-import { progress, road, type RoadPart, type ProgressBlock } from '../analytics/road'
+import { progress, road, roundTarget, type RoadPart, type ProgressBlock } from '../analytics/road'
 import { personalRules, type PersonalRule } from '../analytics/rules'
 import { Fingerprint } from '../components/Fingerprint'
 import { Card, Segmented } from '../components/ui'
@@ -54,7 +54,11 @@ export function Road({ games, analysisHref, puzzlesHref, behaviourHref }: {
       // Private browsing: the choice lasts this visit.
     }
   }
-  const benches = { 100: useBenchmark(games, 100), 200: useBenchmark(games, 200), 400: useBenchmark(games, 400) }
+  // Targets are round numbers: the rating plus the step, to the nearest 50 (1387 + 200 aims at 1600).
+  const rating = games[0]?.ratingAfter ?? 0
+  const targetOf = (g: Gap) => roundTarget(rating, g)
+  const gapOf = (g: Gap) => targetOf(g) - rating
+  const benches = { 100: useBenchmark(games, gapOf(100)), 200: useBenchmark(games, gapOf(200)), 400: useBenchmark(games, gapOf(400)) }
   const usable = (g: Gap) => benches[g].kind === 'ready' && !!(benches[g].kind === 'ready' && benches[g].bench.targetPool)
   const chosen = usable(gap) ? gap : (GAPS.filter(usable).at(-1) ?? gap)
   const bench = benches[chosen]
@@ -66,14 +70,13 @@ export function Road({ games, analysisHref, puzzlesHref, behaviourHref }: {
   // Cheap to rebuild: a few passes over the analysed moves.
   const level = pools && skillTarget(pools.levelPool)
   const target = pools?.targetPool && skillTarget(pools.targetPool)
-  const r = enough && level && target ? road(analysed, level, target, chosen) : null
+  const r = enough && level && target ? road(analysed, level, target, gapOf(chosen)) : null
   const blocks = enough && level && target ? progress(analysed, level, target) : []
   const rules = useMemo(() => personalRules(behaviour(games, phasesOf, enough ? analysed : null)), [games, analysed, enough])
 
   if (!state.profile) return <NotReady state={state} analysisHref={analysisHref} title="Road to your next rating" />
   const site = PLATFORM_LABEL[games[0].platform]
-  const rating = games[0].ratingAfter
-  const targetRating = rating + chosen
+  const targetRating = targetOf(chosen)
   const left = state.total - state.analysed
 
   return (
@@ -103,7 +106,7 @@ export function Road({ games, analysisHref, puzzlesHref, behaviourHref }: {
           size="sm"
           value={String(chosen)}
           onChange={(v) => setGap(Number(v) as Gap)}
-          options={GAPS.map((g) => ({ id: String(g), label: `+${g}`, disabled: !usable(g) }))}
+          options={GAPS.map((g) => ({ id: String(g), label: String(targetOf(g)), disabled: !usable(g) }))}
         />
       </div>
 
@@ -133,7 +136,7 @@ export function Road({ games, analysisHref, puzzlesHref, behaviourHref }: {
         <ul className="space-y-2 text-sm text-zinc-400">
           <li>
             The points come from the Lichess open database. In your own positions, players rated {about(rating)} and
-            players rated {about(targetRating)} on {site} make different numbers of mistakes a game; the {chosen} points
+            players rated {about(targetRating)} on {site} make different numbers of mistakes a game; the {targetRating - rating} points
             between them are worth that difference. Each skill's share is your extra mistakes in it, beyond the
             stronger players', at that rate.
           </li>
@@ -236,7 +239,7 @@ function GapPie({ r, targetRating }: { r: NonNullable<ReturnType<typeof road>>; 
   })
   const inMistakes = slices.reduce((s, x) => s + x.value, 0)
   if (inMistakes <= 0) return null
-  const rest = round5(r.gap - inMistakes)
+  const rest = Math.round(r.gap - inMistakes)
   if (rest > 0) slices.push({ name: 'Rest of the gap', value: rest, colour: REST_COLOUR, note: 'not in the mistakes we measure' })
   const whole = slices.reduce((s, x) => s + x.value, 0)
   return (
@@ -268,7 +271,7 @@ function GapPie({ r, targetRating }: { r: NonNullable<ReturnType<typeof road>>; 
                   <div className="rounded-md border border-zinc-700 bg-zinc-900 px-3 py-2 text-xs text-zinc-200 shadow">
                     <p className="font-medium text-zinc-100">{s.name}</p>
                     <p>
-                      {pointsText(s.value)} {s.note} ({Math.round((s.value / whole) * 100)}%)
+                      {`${s.value} points`} {s.note} ({Math.round((s.value / whole) * 100)}%)
                     </p>
                   </div>
                 )
@@ -286,7 +289,7 @@ function GapPie({ r, targetRating }: { r: NonNullable<ReturnType<typeof road>>; 
           <li key={s.name} className="flex items-center gap-3">
             <span className="h-3 w-3 shrink-0 rounded-sm" style={{ background: s.colour }} />
             <span className="flex-1 text-zinc-200">{s.name}</span>
-            <span className="tabular-nums text-zinc-300">{pointsText(s.value)}</span>
+            <span className="tabular-nums text-zinc-300">{`${s.value} points`}</span>
             <span className="w-10 text-right tabular-nums text-zinc-500">{Math.round((s.value / whole) * 100)}%</span>
           </li>
         ))}
