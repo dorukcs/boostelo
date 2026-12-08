@@ -31,3 +31,8 @@ public/engine
 
 # Large downloads (e.g. the Lichess puzzle database); only derived files are committed
 data/raw/
+
+# Training data for the blunder-risk model, and its Python environment
+data/blunders/
+research/.venv/
+research/blunders/train.log

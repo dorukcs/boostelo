@@ -11,6 +11,7 @@ npm run dev      # local site (Vite)
 npm test         # Vitest unit tests
 npm run lint     # oxlint
 npm run build    # type-check (tsc -b) and production build
+npm run blunder-data  # training rows for the blunder model (then research/blunders/train.py)
 npm run deploy   # build, then upload to Cloudflare Workers (boostelo.app, www.boostelo.app)
 ```
 
@@ -29,7 +30,7 @@ Cloudflare serves `dist/` as static files, and unknown paths fall back to `index
   totals and rating.
 - `src/analytics/`: pure statistics functions with tests (`benchmarks.ts` for the rating-band comparisons, `overview.ts`, `openings.ts`,
   `accuracy.ts` for Lichess's win%/accuracy/judgement formulas, `positions.ts` for replays and
-  game phases, `moves.ts` for per-move facts, `weaknesses.ts` for the skill profile, `behaviour.ts` for the
+  game phases, `moves.ts` for per-move facts, `weaknesses.ts` for the skill profile, `blunderRisk.ts` for blunder risk, `behaviour.ts` for the
   behaviour page).
 - `src/engine/`: Stockfish 19 lite single-threaded (no cross-origin isolation needed), copied
   from `node_modules/stockfish` into `public/engine` by `scripts/copy-engine.mjs` before dev and
@@ -211,8 +212,24 @@ Cloudflare serves `dist/` as static files, and unknown paths fall back to `index
    details beside the path (sticky on desktop) or under it on phones, which scroll to them.
    strongest skill, most to gain, road total), shared with `navigator.share` or downloaded; nothing leaves the device
 
-Later (V1.1/V2): adaptive weekly plans, tactical themes, rating-band
-benchmarks from the Lichess open database, ML (blunder prediction, SHAP), AI coach.
+13. ✅ Blunder risk ("When do you blunder?", the sixth Behaviour question; the owner chose Behaviour over Skills,
+   since it's about when, not what): an XGBoost model of the chance a typical Lichess player at the rating
+   blunders (Lichess's judgement) on each move, from 21 features known before the move (`analytics/blunderFeatures.ts`,
+   shared by the training-data script and the site so they mean the same; the order is the model's). Data:
+   `npm run blunder-data` (`scripts/build-blunder-data.ts`, reading `scripts/lichessDb.ts` like the benchmarks;
+   a local `data/raw/lichess-<month>-head.pgn.zst` is read instead of streaming, since long downloads drop) writes
+   `data/blunders/`; `research/blunders/train.py` (venv in `research/.venv`, needs `brew install libomp`) splits
+   by player, reports against a rating/position/game-type baseline in `research/blunders/README.md`, and writes
+   `public/blunders/model.json` (flat trees), `reference.json` (typical players' rate and mean SHAP per game type
+   and 100-point band) and the test fixture. The browser evaluator and TreeSHAP (`analytics/blunderModel.ts`, flat
+   buffers) match XGBoost's margins and SHAP to 4 and 3 decimals (`blunderModel.test.ts`). Trees are capped at 400
+   so SHAP takes about 1 ms a move; the page averages SHAP over 1,000 moves in 12 ms slices. Expected blunders in
+   games our engine analysed are scaled by `engineErrorRatio`; Chess.com ratings go through `chesscomToLichess`.
+   Findings: actual against expected blunders overall and by clock, time spent, position, phase and session,
+   graded like the rest of Behaviour (`grade`) but among themselves; factors (SHAP, the player's moves against
+   typical moves at the band, as ×odds); "blunders out of the blue" (the lowest-chance blunders)
+
+Later (V1.1/V2): adaptive weekly plans, tactical themes, AI coach.
 
 ## Licence
 
