@@ -43,6 +43,17 @@ function rapidToLichess(chesscom: number): number {
   return RAPID_FIT_TOP + 0.8082 * (chesscom - RAPID_FIT_TOP_CHESSCOM)
 }
 
+/** A Lichess rating on Chess.com's scale: the Chess.com rating whose Lichess equivalent is closest. */
+export function lichessToChesscom(lichess: number, timeClass: TimeClass): number {
+  let best = lichess
+  let err = Infinity
+  for (let r = 100; r <= 3400; r += 5) {
+    const e = Math.abs(chesscomToLichess(r, timeClass) - lichess)
+    if (e < err) [best, err] = [r, e]
+  }
+  return best
+}
+
 /** A Chess.com rating in the time class, on Lichess's scale. */
 export function chesscomToLichess(rating: number, timeClass: TimeClass): number {
   return Math.round(timeClass === 'blitz' ? interpolate(BLITZ, rating) : rapidToLichess(rating))

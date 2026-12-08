@@ -4,7 +4,7 @@
  * the same database files the site compares players with (public/benchmarks, public/blunders).
  */
 import { rates, type BenchmarkData, type EngineBand, type Moments } from '../analytics/benchmarks'
-import { chesscomToLichess } from '../analytics/ratingScale'
+import { lichessToChesscom } from '../analytics/ratingScale'
 import type { CategoryId } from '../analytics/weaknesses'
 import type { TimeClass } from '../types/game'
 
@@ -58,8 +58,10 @@ export interface BandGuide {
   /** Mistakes per 100 moves by clock left, at the band. */
   clock: { label: string; rate: number; moves: number }[]
   tilt: Tilt[]
-  /** About where the band sits on Chess.com's scale. */
-  chesscom: number
+  /** About where the band, and the band 200 higher, sit on Chess.com's scale: the ratings the
+   *  guides show (the data's own Lichess ratings only as a second line). */
+  cc: number
+  ccTarget: number
 }
 
 const sum = (xs: number[] | undefined) => (xs ?? []).reduce((a, b) => a + b, 0)
@@ -89,16 +91,8 @@ function mean(m: Moments | undefined): { mean: number; se: number; n: number } |
   return { mean: mu, se: Math.sqrt(Math.max(0, ss / n - mu * mu) / n), n }
 }
 
-/** The Chess.com rating whose Lichess equivalent is closest to `lichess`. */
-function toChesscom(lichess: number, timeClass: TimeClass): number {
-  let best = lichess
-  let err = Infinity
-  for (let r = 100; r <= 3200; r += 5) {
-    const e = Math.abs(chesscomToLichess(r, timeClass) - lichess)
-    if (e < err) [best, err] = [r, e]
-  }
-  return Math.round(best / 50) * 50
-}
+/** A Lichess band (its lowest rating) on Chess.com's scale, from its middle, to the nearest 50. */
+export const ccOf = (band: number, timeClass: TimeClass) => Math.round(lichessToChesscom(band + 50, timeClass) / 50) * 50
 
 export const PHASES: CategoryId[] = ['opening', 'middlegame', 'endgame']
 export const KINDS: CategoryId[] = ['hanging', 'missed', 'timeTrouble', 'rushed']
@@ -143,9 +137,13 @@ export function bandGuide(data: BenchmarkData, ref: BlunderReference, timeClass:
     blunders: br && bt && br.moves >= 5000 && bt.moves >= 5000 ? { level: br.blunderRate * 100, target: bt.blunderRate * 100 } : null,
     clock,
     tilt,
-    chesscom: toChesscom(rating + 50, timeClass),
+    cc: ccOf(rating, timeClass),
+    ccTarget: ccOf(rating + GUIDE_GAP, timeClass),
   }
 }
+
+/** The conversion stops at Chess.com 100, so bands at or below it can't be told apart. */
+const MIN_CC = 150
 
 /** Every band with a page, lowest first. */
 export function guideBands(data: BenchmarkData, ref: BlunderReference, timeClass: TimeClass): BandGuide[] {
@@ -153,13 +151,14 @@ export function guideBands(data: BenchmarkData, ref: BlunderReference, timeClass
     .map(Number)
     .sort((a, b) => a - b)
     .map((r) => bandGuide(data, ref, timeClass, r))
-    .filter((g): g is BandGuide => g !== null)
+    .filter((g): g is BandGuide => g !== null && g.cc >= MIN_CC)
 }
 
-/** Blunders per 100 moves for every band of a game type with enough moves, for the curve. */
+/** Blunders per 100 moves for every band of a game type with enough moves, for the curve, by
+ *  Chess.com rating (`rating`). */
 export function blunderCurve(ref: BlunderReference, timeClass: TimeClass): { rating: number; rate: number }[] {
   return Object.entries(ref.bands[timeClass] ?? {})
-    .filter(([, b]) => b.moves >= 5000)
-    .map(([r, b]) => ({ rating: Number(r), rate: b.blunderRate * 100 }))
+    .filter(([r, b]) => b.moves >= 5000 && ccOf(Number(r), timeClass) >= MIN_CC)
+    .map(([r, b]) => ({ rating: ccOf(Number(r), timeClass), rate: b.blunderRate * 100 }))
     .sort((a, b) => a.rating - b.rating)
 }

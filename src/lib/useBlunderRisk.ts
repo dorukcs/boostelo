@@ -11,7 +11,7 @@ import {
   type RiskFactor,
   type RiskReference,
 } from '../analytics/blunderRisk'
-import { chesscomToLichess } from '../analytics/ratingScale'
+import { chesscomToLichess, lichessToChesscom } from '../analytics/ratingScale'
 import type { AnalysedGame } from '../analytics/weaknesses'
 import type { Game } from '../types/game'
 
@@ -40,7 +40,7 @@ export interface BlunderRiskState {
   /** The player's rating on Lichess's scale, which the model reads. */
   lichessRating: number | null
   /** Beyond the database's ratings (too few players there): expected is then for the nearest
-   *  players it has, rated about `edge`, and the factors can't be compared. */
+   *  players it has, rated about `edge` on the player's own site, and the factors can't be compared. */
   outside: { side: 'above' | 'below'; edge: number } | null
 }
 
@@ -109,10 +109,12 @@ export function useBlunderRisk(games: Game[], analysed: AnalysedGame[], enough: 
     if (!bands.length) return null
     const lo = Math.min(...bands)
     const hi = Math.max(...bands) + 100
-    if (lichessRating >= hi + 100) return { side: 'above' as const, edge: hi }
-    if (lichessRating < lo - 100) return { side: 'below' as const, edge: lo }
+    // The edge in the player's own site's terms, so a Chess.com player never reads a Lichess rating.
+    const own = (r: number) => (platform === 'chesscom' ? Math.round(lichessToChesscom(r, timeClass) / 50) * 50 : r)
+    if (lichessRating >= hi + 100) return { side: 'above' as const, edge: own(hi) }
+    if (lichessRating < lo - 100) return { side: 'below' as const, edge: own(lo) }
     return null
-  }, [ref, lichessRating, timeClass])
+  }, [ref, lichessRating, timeClass, platform])
 
   const current = factors && factors.for === moves ? factors : null
   return {

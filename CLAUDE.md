@@ -234,8 +234,12 @@ Cloudflare serves `dist/` as static files, and unknown paths fall back to `index
    has, and the factors aren't compared (`outside` in `useBlunderRisk`)
 
 14. ✅ Rating guides for search engines (`src/guides/`, `scripts/build-guides.tsx`): after `vite build`, React pages are
-   rendered to static HTML in `dist/guides/` with the site's own stylesheet: `/guides/` (index), `/guides/{rapid,blitz}/<band>`
-   (every 100-point band with 2,000+ analysed games there and 200 higher: rapid 500–2100, blitz 600–2400) and
+   rendered to static HTML in `dist/guides/` with the site's own stylesheet: `/guides/` (index), `/guides/{rapid,blitz}/<Chess.com rating>`
+   (every Lichess 100-point band with 2,000+ analysed games there and 200 higher, and a Chess.com equivalent of 150 or more:
+   rapid Chess.com 200–1900, blitz 150–2550). The owner's rule: every rating a visitor reads on the guides is Chess.com's
+   (`ccOf`: `lichessToChesscom` of the band's middle, to the nearest 50), in titles, addresses, labels and chart axes; the
+   Lichess band shows only as a second line. The gap to the next level is 200 on Lichess, so it varies on Chess.com
+   ("Where the 250 points are"). The first, Lichess-numbered addresses redirect to the new ones (`dist/_redirects`) and
    `/guides/why-chess-players-blunder` (from `research/blunders/results.json`). Each band page compares the band with players
    200 higher in the band's own positions (`guides/data.ts`, the same weighting as Skills), shows blunders per 100 moves from
    the model's reference, converting, the two biggest gaps with tips, and tilt (after losses/wins, only when beyond 2 SE),
