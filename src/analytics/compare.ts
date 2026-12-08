@@ -57,9 +57,11 @@ const MIN_SHARED_GAP = 0.1
 
 const describeGap = (c: CategoryResult): string => {
   if (c.rate && c.baseline !== null) {
-    const d = c.rate.value - c.baseline
-    if (Math.abs(d) < 0.05) return 'as many mistakes as their opponents'
-    return `${Math.abs(d).toFixed(1)} pts ${d > 0 ? 'more' : 'fewer'} mistakes than their opponents`
+    // Described as a ratio, the way `standing` ranks it, with the rates beside it.
+    const rates = `(${c.rate.value.toFixed(1)} vs ${c.baseline.toFixed(1)} per 100 moves)`
+    const pct = c.baseline > 0 ? Math.round((c.rate.value / c.baseline - 1) * 100) : 0
+    if (Math.abs(pct) < 3) return `about as many mistakes as their opponents ${rates}`
+    return `${Math.abs(pct)}% ${pct > 0 ? 'more' : 'fewer'} mistakes than their opponents ${rates}`
   }
   if (c.outcome) {
     const mine = Math.round((c.outcome.points / Math.max(1, c.outcome.games)) * 100)

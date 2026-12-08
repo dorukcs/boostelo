@@ -302,6 +302,9 @@ function Own({ games, analysisHref }: { games: Game[]; analysisHref: string }) {
     let engine: Stockfish | null = null
     const update = (f: (s: { found: Puzzle[]; checked: number }) => { found: Puzzle[]; checked: number }) =>
       setScan((s) => ({ ids, ...f(s.ids === ids ? s : { found: [], checked: 0 }) }))
+    // Each run starts from nothing: with every check cached the loop finishes before the first
+    // await, so a re-run (React's dev double effect, a remount) would otherwise add them twice.
+    update(() => ({ found: [], checked: 0 }))
     void (async () => {
       const checks = readJson<Record<string, boolean>>(CHECKS_KEY, {})
       for (const [i, c] of candidates.entries()) {
@@ -318,7 +321,7 @@ function Own({ games, analysisHref }: { games: Game[]; analysisHref: string }) {
         if (cancelled) break
         if (clear) {
           const reason = `Your game vs ${c.game.opponentName}, ${shortDate(c.game.endedAt)}`
-          update((s) => ({ ...s, found: [...s.found, fromOwn(c, reason)] }))
+          update((s) => (s.found.some((p) => p.id === id) ? s : { ...s, found: [...s.found, fromOwn(c, reason)] }))
         }
         update((s) => ({ ...s, checked: i + 1 }))
       }
