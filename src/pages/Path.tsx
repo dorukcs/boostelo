@@ -214,8 +214,10 @@ export function Path({ games, analysisHref, puzzlesHref, behaviourHref }: {
             sit about 11% either side of their rating's). That keeps the numbers from jumping with every few games.
           </li>
           <li>
-            Ranges (±) are 90%, from how many games you've played; the exchange rate itself is an estimate too.
-            Treat the points as a guide to where your rating is, not a promise.
+            The ranges are 90%. They're wide because players a few hundred points apart differ by only a fraction
+            of a mistake a game, so a small uncertainty in your own count is a lot of rating points. Four times the
+            games makes them about half as wide. The exchange rate itself is an estimate too, so treat the points as a
+            guide, not a promise.
           </li>
         </ul>
       </Card>
@@ -234,6 +236,9 @@ function unavailable(bench: BenchmarkState): string {
   if (!bench.bench.targetPool) return 'The Lichess database BoostElo compares with has too few games from players at these targets, so there is no path to price from here.'
   return "The comparison data can't price the gap to this target: the two ratings make about the same number of mistakes in your positions."
 }
+
+/** Why the ranges are wide, said where they're shown. */
+const RANGE_NOTE = 'More games narrow it.'
 
 /* ------------------------------------------------------------------------------------------------
  * Breakdown
@@ -263,7 +268,7 @@ function Breakdown({ r, rating, targetRating, site }: {
       <p className="text-xs text-zinc-500">
         {ahead
           ? 'The rest of the gap is in results from decisive positions, the clock or things the engine doesn\'t measure.'
-          : `Range ${round5(total.low)} to ${round5(total.high)}, from ${r.games} games.`}
+          : `Likely between ${round5(total.low)} and ${round5(total.high)}, from ${r.games} games. ${RANGE_NOTE}`}
       </p>
       {r.weight < 0.95 && (
         <p className="mt-1 text-xs text-zinc-500">
@@ -353,7 +358,7 @@ function PhaseDetail({ p, colour, r, targetRating, puzzlesHref }: {
         </p>
       </div>
       <p className="mt-1 text-xs text-zinc-500">
-        Range {round5(p.low)} to {round5(p.high)}, from {r.games} games.
+        Likely between {round5(p.low)} and {round5(p.high)}, from {r.games} games. {RANGE_NOTE}
       </p>
       <p className="mt-4 text-sm text-zinc-300">
         You make <span className="text-zinc-100">{p.mine.toFixed(2)} mistakes a game</span> here; players rated{' '}
@@ -661,7 +666,7 @@ const INFO_COLOUR = '#71717a'
  * then the parts that cut across them, the rules and the target with progress and the card. */
 function pathStops(r: RoadResult | null, rules: number, targetRating: number, rating: number): Stop[] {
   const stops: Stop[] = [
-    { id: 'start', kind: 'start', label: `You · ${rating}`, sub: r ? `Mistakes: ${round5(Math.max(0, r.total.points))} ±${round5((r.total.high - r.total.low) / 2)}` : 'Your numbers', colour: '#00d58c' },
+    { id: 'start', kind: 'start', label: `You · ${rating}`, sub: r ? `Mistakes: about ${round5(Math.max(0, r.total.points))} points` : 'Your numbers', colour: '#00d58c' },
   ]
   if (r) {
     const phases = r.phases.map((p, i) => ({ p, colour: PHASE_COLOUR[i % PHASE_COLOUR.length] }))
@@ -675,7 +680,7 @@ function pathStops(r: RoadResult | null, rules: number, targetRating: number, ra
         id,
         kind: 'phase',
         label: SKILL[id].name,
-        sub: `${level ? 'About level' : p.points > 0 ? `About ${pointsText(v)}` : `${pointsText(v)} ahead`} ±${round5((p.high - p.low) / 2)}`,
+        sub: level ? 'About level' : p.points > 0 ? `About ${pointsText(v)}` : `${pointsText(v)} ahead`,
         colour: level || p.points > 0 ? colour : AHEAD,
         part: p,
       })
