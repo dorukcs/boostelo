@@ -192,9 +192,9 @@ function blunderFinding(g: RiskGroup): Finding | null {
   const spent = /^Under /.test(g.label)
     ? `on moves played in ${g.label.toLowerCase()}`
     : /\u00a0s/.test(g.label)
-      ? `on moves you take ${g.label} over`
+      ? `when you spend ${g.label} on a move`
       : null
-  const where = BLUNDER_WHERE[g.label] ?? spent ?? `(${g.label.toLowerCase()})`
+  const where = g.label === 'All moves' ? 'overall' : (BLUNDER_WHERE[g.label] ?? spent ?? `(${g.label.toLowerCase()})`)
   const counts = `${g.blunders} against ${g.expected.toFixed(1)}`
   const text =
     g.ratio >= 1
@@ -644,9 +644,13 @@ function BlunderBody({ s }: { s: BlunderRiskState }) {
   if (s.status === 'failed') return <p className="text-sm text-zinc-400">The blunder model couldn't be loaded.</p>
   if (!s.risk) return <p className="text-sm text-zinc-400">Working it out…</p>
   const { overall, sections, calm } = s.risk
-  const findings = blunderFindings(s)
+  // The top finding is the answer above, and the overall one is in the boxes.
+  const listed = blunderFindings(s)
+    .slice(1)
+    .filter((f) => !f.text.includes(' overall '))
+    .slice(0, 3)
   return (
-    <div className="max-w-2xl space-y-5">
+    <div className="space-y-5">
       <div className="grid grid-cols-2 gap-3 sm:max-w-sm">
         <Stat label="Your blunders" value={overall.blunders.toLocaleString()} />
         <Stat label="Expected at your rating" value={overall.expected.toFixed(0)} />
@@ -656,9 +660,9 @@ function BlunderBody({ s }: { s: BlunderRiskState }) {
         same positions, on the same clock.
       </p>
 
-      {findings.length > 1 && (
+      {listed.length > 0 && (
         <ul className="space-y-2">
-          {findings.slice(1, 4).map((f) => (
+          {listed.map((f) => (
             <li key={f.text} className="flex flex-col items-start gap-1 text-sm text-zinc-300 sm:flex-row sm:items-baseline sm:gap-3">
               <VerdictChip
                 tone={f.test.effect >= 0 ? 'good' : 'bad'}
@@ -684,7 +688,7 @@ function BlunderBody({ s }: { s: BlunderRiskState }) {
         {details ? 'Hide details' : 'Show details: every situation, and what makes your moves riskier'}
       </button>
       {details && (
-        <div className="space-y-6">
+        <div className="max-w-2xl space-y-6">
           <div className="space-y-4">
             {sections.map((x) => (
               <RiskTable key={x.title} title={x.title} groups={x.groups} />
