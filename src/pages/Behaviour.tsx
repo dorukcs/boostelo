@@ -189,13 +189,27 @@ const times = (r: number) => `${r.toFixed(r < 10 ? 1 : 0)}×`
 /** "1.6× as many blunders as expected ... (14 against 8.7)". */
 function blunderFinding(g: RiskGroup): Finding | null {
   if (!g.test || g.ratio === null) return null
-  const where = BLUNDER_WHERE[g.label] ?? (g.label.includes(' s') ? `when you take ${g.label.toLowerCase()} over a move` : `(${g.label.toLowerCase()})`)
+  const spent = /^Under /.test(g.label)
+    ? `on moves played in ${g.label.toLowerCase()}`
+    : /\u00a0s/.test(g.label)
+      ? `on moves you take ${g.label} over`
+      : null
+  const where = BLUNDER_WHERE[g.label] ?? spent ?? `(${g.label.toLowerCase()})`
   const counts = `${g.blunders} against ${g.expected.toFixed(1)}`
   const text =
     g.ratio >= 1
       ? `You blunder ${times(g.ratio)} as often as expected ${where} (${counts}).`
       : `You blunder ${Math.round((1 - g.ratio) * 100)}% less often than expected ${where} (${counts}).`
   return { text, test: g.test }
+}
+
+/** Every graded finding, the surest first. */
+function blunderFindings(s: BlunderRiskState): Finding[] {
+  if (!s.risk) return []
+  return [s.risk.overall, ...s.risk.sections.flatMap((x) => x.groups)]
+    .map(blunderFinding)
+    .filter((f): f is Finding => f !== null && f.test.level !== null)
+    .sort((a, b) => LEVEL_RANK[a.test.level!] - LEVEL_RANK[b.test.level!] || a.test.p - b.test.p)
 }
 
 function blunderAnswer(s: BlunderRiskState, engineNote: string): Answer {
@@ -207,7 +221,8 @@ function blunderAnswer(s: BlunderRiskState, engineNote: string): Answer {
     o.ratio === null
       ? 'Not enough moves yet.'
       : `You blunder about as often as typical players at your rating would in the same positions (${o.blunders} against ${o.expected.toFixed(1)} expected).`
-  return answer([blunderFinding(o), ...s.risk.sections.flatMap((x) => x.groups.map(blunderFinding))], fallback)
+  // The other findings are listed in the body, so the answer carries only the top one.
+  return { ...answer(blunderFindings(s), fallback), more: [] }
 }
 
 /* ------------------------------------------------------------------------------------------------
@@ -620,88 +635,133 @@ function ClockBody({ b, who: w, engineNote }: { b: BehaviourData; who: Who; engi
 
 const per100 = (n: number, moves: number) => (moves ? (n / moves) * 100 : 0)
 
+/**
+ * Short by default: the totals, what stands out, and three blunders to look at. The breakdown by
+ * situation and the factors behind the risk open on request.
+ */
 function BlunderBody({ s }: { s: BlunderRiskState }) {
+  const [details, setDetails] = useState(false)
   if (s.status === 'failed') return <p className="text-sm text-zinc-400">The blunder model couldn't be loaded.</p>
   if (!s.risk) return <p className="text-sm text-zinc-400">Working it out…</p>
   const { overall, sections, calm } = s.risk
-  const groups = [overall, ...sections.flatMap((x) => x.groups)]
-  const max = Math.max(2, ...groups.map((g) => Math.max(per100(g.blunders, g.moves), per100(g.expected, g.moves))))
+  const findings = blunderFindings(s)
   return (
-    <div className="max-w-2xl space-y-6">
-      <p className="text-sm text-zinc-300">
-        In {overall.moves.toLocaleString()} moves you blundered {overall.blunders} times. Typical players at your rating
-        would be expected to blunder {overall.expected.toFixed(1)} times in the same positions, on the same clock.
-      </p>
-      <div className="space-y-5">
-        <RiskRows groups={[overall]} max={max} />
-        {sections.map((x) => (
-          <div key={x.title}>
-            <h4 className="mb-2 text-xs font-medium uppercase tracking-wide text-zinc-500">{x.title}</h4>
-            <RiskRows groups={x.groups} max={max} />
-          </div>
-        ))}
-        <Note>Blunders per 100 moves: yours, and what typical players at your rating would make in the same moves.</Note>
+    <div className="max-w-2xl space-y-5">
+      <div className="grid grid-cols-2 gap-3 sm:max-w-sm">
+        <Stat label="Your blunders" value={overall.blunders.toLocaleString()} />
+        <Stat label="Expected at your rating" value={overall.expected.toFixed(0)} />
       </div>
-      <Factors s={s} />
-      {calm.length > 0 && <Calm moves={calm} />}
+      <p className="text-sm text-zinc-400">
+        In {overall.moves.toLocaleString()} moves. Expected is what typical players at your rating would blunder in the
+        same positions, on the same clock.
+      </p>
+
+      {findings.length > 1 && (
+        <ul className="space-y-2">
+          {findings.slice(1, 4).map((f) => (
+            <li key={f.text} className="flex flex-col items-start gap-1 text-sm text-zinc-300 sm:flex-row sm:items-baseline sm:gap-3">
+              <VerdictChip
+                tone={f.test.effect >= 0 ? 'good' : 'bad'}
+                strength={f.test.level === 'clear' ? 'clear' : 'slight'}
+                className="sm:w-32"
+              >
+                {levelLabel(f.test.level!, f.test.effect >= 0 ? 'good' : 'bad')}
+              </VerdictChip>
+              <span className="min-w-0">{f.text}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      {calm.length > 0 && <Calm moves={calm.slice(0, 3)} />}
+
+      <button
+        type="button"
+        onClick={() => setDetails(!details)}
+        aria-expanded={details}
+        className="flex items-center gap-1.5 text-sm text-brand hover:text-brand-hover"
+      >
+        {details ? 'Hide details' : 'Show details: every situation, and what makes your moves riskier'}
+      </button>
+      {details && (
+        <div className="space-y-6">
+          <div className="space-y-4">
+            {sections.map((x) => (
+              <RiskTable key={x.title} title={x.title} groups={x.groups} />
+            ))}
+            <Note>Blunders per 100 moves: yours, and expected for typical players at your rating in the same moves.</Note>
+          </div>
+          <Factors s={s} />
+        </div>
+      )}
     </div>
   )
 }
 
-function RiskRows({ groups, max }: { groups: RiskGroup[]; max: number }) {
+const Stat = ({ label, value }: { label: string; value: string }) => (
+  <div className="rounded-lg bg-zinc-800/50 px-3 py-2">
+    <div className="text-xs text-zinc-500">{label}</div>
+    <div className="text-xl font-semibold tabular-nums text-zinc-100">{value}</div>
+  </div>
+)
+
+/** One compact row per situation: moves, your rate, the expected rate, coloured by the verdict. */
+function RiskTable({ title, groups }: { title: string; groups: RiskGroup[] }) {
   return (
-    <div className="space-y-3">
-      {groups.map((g) => (
-        <div key={g.label} className="grid gap-x-3 gap-y-1 text-sm sm:grid-cols-[10rem_minmax(0,1fr)]">
-          <span className="text-zinc-300">
-            {g.label} <span className="text-xs text-zinc-500">· {g.moves.toLocaleString()} moves</span>
-          </span>
-          {g.ratio === null || g.expected < 3 ? (
-            <span className="text-xs text-zinc-500">Too few moves</span>
-          ) : (
-            <div className="space-y-1">
-              <Bar label="You" value={per100(g.blunders, g.moves)} max={max} colour={markColour(g.test)} text={per100(g.blunders, g.moves).toFixed(1)} />
-              <Bar label="Expected" value={per100(g.expected, g.moves)} max={max} colour="#3f3f46" text={per100(g.expected, g.moves).toFixed(1)} />
-            </div>
-          )}
-        </div>
-      ))}
-    </div>
+    <table className="w-full table-fixed text-sm">
+      <thead>
+        <tr className="text-xs text-zinc-500">
+          <th className="pb-1 text-left font-medium">{title}</th>
+          <th className="w-16 pb-1 text-right font-normal">You</th>
+          <th className="w-20 pb-1 text-right font-normal">Expected</th>
+        </tr>
+      </thead>
+      <tbody className="tabular-nums">
+        {groups.map((g) => {
+          const few = g.ratio === null || g.expected < 3
+          const c = markColour(g.test)
+          return (
+            <tr key={g.label} className="border-t border-zinc-800/70">
+              <td className="py-1.5 text-zinc-300">
+                {g.label} <span className="text-xs text-zinc-500">· {g.moves.toLocaleString()}</span>
+              </td>
+              <td className="py-1.5 text-right font-medium" style={{ color: few || c === GREY ? '#d4d4d8' : c }}>
+                {few ? '–' : per100(g.blunders, g.moves).toFixed(1)}
+              </td>
+              <td className="py-1.5 text-right text-zinc-400">{few ? '–' : per100(g.expected, g.moves).toFixed(1)}</td>
+            </tr>
+          )
+        })}
+      </tbody>
+    </table>
   )
 }
 
 /** SHAP: which factors make the player's moves riskier or safer than typical players' moves. */
 function Factors({ s }: { s: BlunderRiskState }) {
-  if (!s.factors) {
-    return s.factorMoves === 0 && s.risk ? <p className="text-xs text-zinc-500">Working out what drives your risk…</p> : null
-  }
-  const shown = s.factors.some((f) => Math.abs(f.diff) >= 0.02) ? s.factors : []
+  if (!s.factors) return s.risk ? <p className="text-xs text-zinc-500">Working out what makes your moves riskier…</p> : null
+  // Only factors that move the odds by 5% or more are worth a line.
+  const shown = s.factors.filter((f) => Math.abs(Math.exp(f.diff) - 1) >= 0.05)
   const max = Math.max(0.2, ...s.factors.map((f) => Math.abs(f.diff)))
   return (
     <div>
       <h4 className="mb-1 text-sm font-medium text-zinc-100">What makes your moves riskier</h4>
       <p className="mb-3 text-xs text-zinc-500">
-        How each factor changes the model's blunder chance for your moves, compared with typical players' moves at your
-        rating. This is about the situations you get into, such as being short of time, not how well you handle them:
-        that's the comparison above.
+        The situations you get into, against typical players' moves at your rating. Not how you handle them: that's the
+        table above.
       </p>
       {shown.length === 0 ? (
         <p className="text-sm text-zinc-300">Your moves are about as risky as typical players' on every count.</p>
       ) : (
         <div className="space-y-2">
-          <div className="flex justify-between text-xs text-zinc-500">
-            <span>← Safer than typical</span>
-            <span>Riskier →</span>
-          </div>
           {shown.map((f) => (
             <FactorRow key={f.id} f={f} max={max} />
           ))}
         </div>
       )}
       <Note>
-        From SHAP values of {s.factorMoves.toLocaleString()} of your moves. "×1.3 odds" means the factor raises the odds
-        of a blunder by about 30% against typical players' moves. Longer thinks go with more blunders for everyone,
-        because hard positions take longer, not because thinking causes mistakes.
+        From SHAP values of {s.factorMoves.toLocaleString()} of your moves. Longer thinks go with more blunders for
+        everyone, because hard positions take longer, not because thinking causes mistakes.
       </Note>
     </div>
   )
@@ -710,9 +770,10 @@ function Factors({ s }: { s: BlunderRiskState }) {
 function FactorRow({ f, max }: { f: RiskFactor; max: number }) {
   const w = `${(Math.min(Math.abs(f.diff), max) / max) * 50}%`
   const riskier = f.diff > 0
+  const pctText = `${Math.round(Math.abs(Math.exp(f.diff) - 1) * 100)}% ${riskier ? 'riskier' : 'safer'}`
   return (
-    <div className="grid grid-cols-[minmax(0,1fr)_4.5rem] items-center gap-x-3 gap-y-1 text-sm sm:grid-cols-[14rem_minmax(0,1fr)_4.5rem]">
-      <span className="text-zinc-300 sm:order-none">{f.label}</span>
+    <div className="grid grid-cols-[minmax(0,1fr)_5.5rem] items-center gap-x-3 gap-y-1 text-sm sm:grid-cols-[14rem_minmax(0,1fr)_5.5rem]">
+      <span className="text-zinc-300">{f.label}</span>
       <div className="relative order-last col-span-2 h-3 sm:order-none sm:col-span-1" aria-hidden>
         <div className="absolute inset-y-0 left-1/2 w-px bg-zinc-600" />
         <div
@@ -720,7 +781,7 @@ function FactorRow({ f, max }: { f: RiskFactor; max: number }) {
           style={{ background: riskier ? RESULT_COLOUR.loss : RESULT_COLOUR.win, width: w, ...(riskier ? { left: '50%' } : { right: '50%' }) }}
         />
       </div>
-      <span className="text-right text-xs tabular-nums text-zinc-400">×{Math.exp(f.diff).toFixed(2)} odds</span>
+      <span className="text-right text-xs tabular-nums text-zinc-400">{pctText}</span>
     </div>
   )
 }
@@ -729,18 +790,15 @@ function FactorRow({ f, max }: { f: RiskFactor; max: number }) {
 function Calm({ moves }: { moves: RiskMove[] }) {
   return (
     <div>
-      <h4 className="mb-1 text-sm font-medium text-zinc-100">Blunders out of the blue</h4>
-      <p className="mb-2 text-xs text-zinc-500">
-        Your blunders in the calmest positions, where typical players at your rating rarely go wrong.
-      </p>
-      <ul className="divide-y divide-zinc-800/70 text-sm">
+      <h4 className="text-sm font-medium text-zinc-100">Blunders out of the blue</h4>
+      <p className="mb-1 text-xs text-zinc-500">In calm positions, where players at your rating rarely go wrong.</p>
+      <ul className="text-sm">
         {moves.map((m) => (
-          <li key={`${m.game.id}:${m.fact.ply}`} className="flex items-baseline justify-between gap-3 py-1.5">
+          <li key={`${m.game.id}:${m.fact.ply}`} className="flex items-baseline gap-2 py-1">
             <a href={moveUrl(m.game, m.fact.ply)} target="_blank" rel="noreferrer" className="text-brand hover:text-brand-hover">
               {moveLabel(m.fact.ply, m.fact.san)}
             </a>
-            <span className="min-w-0 flex-1 truncate text-xs text-zinc-500">vs {m.game.opponentName}</span>
-            <span className="text-xs tabular-nums text-zinc-400">{(m.expected * 100).toFixed(1)}% chance</span>
+            <span className="min-w-0 truncate text-xs text-zinc-500">vs {m.game.opponentName}</span>
           </li>
         ))}
       </ul>

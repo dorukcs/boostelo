@@ -127,9 +127,9 @@ export function blunderRisk(moves: RiskMove[], timeClass: TimeClass): BlunderRis
     {
       title: 'By time spent on the move',
       groups: [
-        by(`Under ${quick} s`, (m) => m.fact.spent !== null && m.fact.spent < quick),
-        by(`${quick}–${slow} s`, (m) => m.fact.spent !== null && m.fact.spent >= quick && m.fact.spent < slow),
-        by(`${slow} s or more`, (m) => m.fact.spent !== null && m.fact.spent >= slow),
+        by(`Under ${quick}\u00a0s`, (m) => m.fact.spent !== null && m.fact.spent < quick),
+        by(`${quick}–${slow}\u00a0s`, (m) => m.fact.spent !== null && m.fact.spent >= quick && m.fact.spent < slow),
+        by(`${slow}\u00a0s or more`, (m) => m.fact.spent !== null && m.fact.spent >= slow),
       ],
     },
     { title: 'By position', groups: BALANCES.map((b) => by(b.label, (m) => b.test(m.fact.before))) },
