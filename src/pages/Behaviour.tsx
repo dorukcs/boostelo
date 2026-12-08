@@ -659,7 +659,7 @@ function BlunderBody({ s }: { s: BlunderRiskState }) {
         In {overall.moves.toLocaleString()} moves. Expected is what typical players at your rating would blunder in the
         same positions, on the same clock.
         {s.outside &&
-          ` The Lichess database has few players rated ${s.outside.side === 'above' ? 'as high as' : 'as low as'} you, so expected is closer to players rated about ${s.outside.edge} there.`}
+          ` The database has few players rated ${s.outside.side === 'above' ? 'as high as' : 'as low as'} you, so expected is closer to players rated about ${s.outside.edge}.`}
       </p>
 
       {listed.length > 0 && (

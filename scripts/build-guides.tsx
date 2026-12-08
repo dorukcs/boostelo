@@ -58,7 +58,7 @@ urls.push(
   page(
     '/guides/',
     'What separates each chess rating from the next level',
-    `Mistakes, blunders and what to practise at every rating from ${rapid[0].rating} to ${blitz.at(-1)!.rating}, from analysed chess games.`,
+    `Mistakes, blunders and what to practise at every Chess.com rating from ${Math.min(rapid[0].cc, blitz[0].cc)} to ${Math.max(rapid.at(-1)!.cc, blitz.at(-1)!.cc)}, from analysed chess games.`,
     <IndexPage rapid={rapid} blitz={blitz} curves={curves} />,
   ),
 )
@@ -67,17 +67,29 @@ for (const [list, other] of [
   [rapid, blitz],
   [blitz, rapid],
 ] as const) {
-  const bands = list.map((g) => g.rating)
-  const otherBands = other.map((g) => g.rating)
+  const bands = list.map((g) => g.cc)
+  const otherBands = other.map((g) => g.cc)
   for (const g of list) {
     urls.push(
-      page(bandPath(g.timeClass, g.rating), bandTitle(g), bandDescription(g), (
+      page(bandPath(g.timeClass, g.cc), bandTitle(g), bandDescription(g), (
         <BandPage g={g} bands={bands} other={otherBands} curve={curves[g.timeClass]} />
       )),
     )
   }
 }
 urls.push(`${SITE}/privacy`)
+
+// The first guides (live for a few hours) used Lichess ratings in their addresses: send each old
+// address to its band's page, unless the new Chess.com addresses reuse it.
+const live = new Set(urls.map((u) => u.slice(SITE.length)))
+const redirects: string[] = []
+for (const g of [...rapid, ...blitz]) {
+  const old = `/guides/${g.timeClass}/${g.rating}`
+  if (!live.has(old)) redirects.push(`${old} ${bandPath(g.timeClass, g.cc)} 301`)
+}
+for (const old of ['/guides/rapid/500', '/guides/blitz/600', '/guides/blitz/700'])
+  if (!live.has(old)) redirects.push(`${old} /guides/ 301`)
+writeFileSync(`${DIST}/_redirects`, redirects.join('\n') + '\n')
 
 writeFileSync(
   `${DIST}/sitemap.xml`,

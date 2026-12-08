@@ -6,7 +6,7 @@ import type { ReactNode } from 'react'
 import { SKILL } from '../lib/skills'
 import type { TimeClass } from '../types/game'
 import type { BandGuide, SkillGap } from './data'
-import { bandPath, chesscomLabel, n0, n1, pct, TC } from './text'
+import { bandPath, n0, n1, pct, TC } from './text'
 
 const LEVEL = '#a1a1aa'
 const TARGET = '#00d58c'
@@ -192,7 +192,7 @@ function GapRows({ rows, g }: { rows: SkillGap[]; g: BandGuide }) {
             <span className="text-lg font-semibold tabular-nums text-zinc-100">
               {r.perGame >= 0.005 ? `+${r.perGame.toFixed(2)}` : '≈ 0'}
             </span>
-            <span className="block text-xs text-zinc-500">{g.rating}s a game</span>
+            <span className="block text-xs text-zinc-500">{g.cc}s a game</span>
           </div>
         </div>
       ))}
@@ -267,11 +267,11 @@ function Stat({ label, level, target, g, format }: { label: string; level: numbe
           <p className="text-3xl font-bold tabular-nums" style={{ color: '#e4e4e7' }}>
             {format(level)}
           </p>
-          <p className="text-xs text-zinc-500">{g.rating}s</p>
+          <p className="text-xs text-zinc-500">{g.cc}s</p>
         </div>
         <div>
           <p className="text-3xl font-bold tabular-nums text-brand">{format(target)}</p>
-          <p className="text-xs text-zinc-500">{g.target}s</p>
+          <p className="text-xs text-zinc-500">{g.ccTarget}s</p>
         </div>
       </div>
     </div>
@@ -284,6 +284,7 @@ function Stat({ label, level, target, g, format }: { label: string; level: numbe
 
 export function BandPage({ g, bands, other, curve }: {
   g: BandGuide
+  /** Chess.com ratings of this game type's pages, and of the other game type's. */
   bands: number[]
   other: number[]
   curve: { rating: number; rate: number }[]
@@ -293,20 +294,22 @@ export function BandPage({ g, bands, other, curve }: {
   const rows = [...g.phases, ...g.kinds].sort((a, b) => b.perGame - a.perGame)
   const top = rows.filter((r) => r.perGame > 0).slice(0, 2)
   const otherTc: TimeClass = g.timeClass === 'rapid' ? 'blitz' : 'rapid'
+  // The other game type's page nearest the same Chess.com rating.
+  const near = other.length ? other.reduce((a, b) => (Math.abs(b - g.cc) < Math.abs(a - g.cc) ? b : a)) : null
   const tilt = g.tilt.filter((t) => Math.abs(t.mean) >= 2 * t.se && Math.abs(t.mean) >= 0.5 && !t.label.startsWith('Against'))
   return (
     <>
       <div className="pt-12 sm:pt-16">
         <Eyebrow>
-          {TC[g.timeClass]} · about Chess.com {chesscomLabel(g.chesscom)} · Lichess {g.rating}–{g.rating + 99}
+          {TC[g.timeClass]} · Chess.com ratings · Lichess {g.rating}–{g.rating + 99}
         </Eyebrow>
         <h1 className="mt-3 text-[clamp(2rem,6vw,3.25rem)] font-bold leading-[1.08] tracking-tight text-balance">
-          {TC[g.timeClass]} chess at {g.rating}: what <span className="text-brand">{g.target}s</span> do better
+          {TC[g.timeClass]} chess at {g.cc}: what <span className="text-brand">{g.ccTarget}s</span> do better
         </h1>
         <p className="mt-5 max-w-2xl text-lg text-zinc-400">
-          We compared {n0(g.games)} {g.timeClass} games by players rated {g.rating}–{g.rating + 99} with{' '}
-          {n0(g.targetGames)} by players rated {g.target}–{g.target + 99}, in the same kinds of positions. Players 200 points
-          higher make <span className="text-zinc-100">{pct(fewer)} fewer mistakes</span>: about{' '}
+          We compared {n0(g.games)} {g.timeClass} games by players rated about {g.cc} on Chess.com with{' '}
+          {n0(g.targetGames)} by players rated about {g.ccTarget}, in the same kinds of positions. The {g.ccTarget}s make{' '}
+          <span className="text-zinc-100">{pct(fewer)} fewer mistakes</span>: about{' '}
           {g.all.perGame.toFixed(1)} fewer a game.
         </p>
       </div>
@@ -320,11 +323,11 @@ export function BandPage({ g, bands, other, curve }: {
       </div>
 
       <Section
-        title="Where the 200 points are"
-        sub={`Mistakes by phase and by kind, with the ${g.target}s measured in the ${g.rating}s' own positions. The right-hand number is how many more mistakes a game the ${g.rating}s make.`}
+        title={`Where the ${g.ccTarget - g.cc} points are`}
+        sub={`Mistakes by phase and by kind, with the ${g.ccTarget}s measured in the ${g.cc}s' own positions. The right-hand number is how many more mistakes a game the ${g.cc}s make.`}
       >
         <div className="mb-4">
-          <Legend level={`Players rated ${g.rating}`} target={`Players rated ${g.target}`} />
+          <Legend level={`Players rated ${g.cc}`} target={`Players rated ${g.ccTarget}`} />
         </div>
         <GapRows rows={rows} g={g} />
         <p className="mt-3 text-xs text-zinc-500">
@@ -334,7 +337,7 @@ export function BandPage({ g, bands, other, curve }: {
       </Section>
 
       {top.length > 0 && (
-        <Section title="What to practise first" sub={`The two biggest gaps between ${g.rating} and ${g.target}, in mistakes a game.`}>
+        <Section title="What to practise first" sub={`The two biggest gaps between ${g.cc} and ${g.ccTarget}, in mistakes a game.`}>
           <div className="grid gap-3 sm:grid-cols-2">
             {top.map((r, i) => (
               <div key={r.id} className="rounded-2xl border border-zinc-800 bg-zinc-900 p-5">
@@ -343,7 +346,7 @@ export function BandPage({ g, bands, other, curve }: {
                   <h3 className="font-semibold">{GAP_NAME[r.id]}</h3>
                 </div>
                 <p className="mt-3 text-sm text-zinc-400">
-                  {r.perGame.toFixed(2)} more mistakes a game than {g.target}s ({n1(r.level)} against {n1(r.target)}{' '}
+                  {r.perGame.toFixed(2)} more mistakes a game than {g.ccTarget}s ({n1(r.level)} against {n1(r.target)}{' '}
                   {GAP_UNIT[r.id] ?? 'per 100 moves'}).
                 </p>
                 <p className="mt-3 text-sm text-zinc-300">{SKILL[r.id as keyof typeof SKILL].tip}</p>
@@ -362,8 +365,8 @@ export function BandPage({ g, bands, other, curve }: {
             <BlunderCurve
               lines={[{ name: g.timeClass, colour: '#52525b', points: curve }]}
               marks={[
-                { rating: g.rating, colour: LEVEL, label: String(g.rating) },
-                { rating: g.target, colour: TARGET, label: String(g.target) },
+                { rating: g.cc, colour: LEVEL, label: String(g.cc) },
+                { rating: g.ccTarget, colour: TARGET, label: String(g.ccTarget) },
               ]}
             />
           </div>
@@ -376,7 +379,7 @@ export function BandPage({ g, bands, other, curve }: {
       {tilt.length > 0 && (
         <Section
           title="Results and mood"
-          sub={`How players rated ${g.rating} scored against what the ratings predicted, in percentage points. These are associations, not causes.`}
+          sub={`How players rated ${g.cc} scored against what the ratings predicted, in percentage points. These are associations, not causes.`}
         >
           <div className="grid gap-3 sm:grid-cols-2">
             {tilt.map((t) => (
@@ -395,7 +398,7 @@ export function BandPage({ g, bands, other, curve }: {
 
       <Cta
         mode={g.timeClass}
-        title={`Are you making the mistakes of a ${g.rating} or a ${g.target}?`}
+        title={`Are you making the mistakes of a ${g.cc} or a ${g.ccTarget}?`}
         sub="BoostElo reads your own Chess.com or Lichess games, runs Stockfish in your browser and shows where you stand against players at your rating and 200 higher."
       />
 
@@ -405,17 +408,17 @@ export function BandPage({ g, bands, other, curve }: {
             <a
               key={r}
               href={bandPath(g.timeClass, r)}
-              className={`rounded-lg border px-3 py-1.5 text-sm tabular-nums ${r === g.rating ? 'border-brand bg-brand/10 text-brand' : 'border-zinc-800 text-zinc-300 hover:border-zinc-600'}`}
+              className={`rounded-lg border px-3 py-1.5 text-sm tabular-nums ${r === g.cc ? 'border-brand bg-brand/10 text-brand' : 'border-zinc-800 text-zinc-300 hover:border-zinc-600'}`}
             >
               {r}
             </a>
           ))}
         </div>
-        {other.includes(g.rating) && (
+        {near !== null && (
           <p className="mt-4 text-sm text-zinc-400">
             Play {otherTc} instead?{' '}
-            <a href={bandPath(otherTc, g.rating)} className="text-brand hover:text-brand-hover">
-              {TC[otherTc]} at {g.rating} →
+            <a href={bandPath(otherTc, near)} className="text-brand hover:text-brand-hover">
+              {TC[otherTc]} at {near} →
             </a>
           </p>
         )}
@@ -434,8 +437,9 @@ function Method() {
         Games from the Lichess open database (November 2026) that Lichess had analysed with Stockfish. A mistake is a move that
         loses 10 or more points of winning chances, Lichess's own formula. To compare like with like, the stronger players'
         mistake rates are measured in each band of winning chances and weighted the way the lower band's own moves fall, so
-        neither side gets easier positions. Ratings are Lichess's; Chess.com equivalents come from published comparisons of
-        players on both sites and are rough, give or take about 100. People ask Lichess to analyse their messier games more
+        neither side gets easier positions. The games are grouped by Lichess rating in 100-point bands; the ratings shown are
+        the Chess.com equivalents, from published comparisons of players on both sites, rounded to 50 and rough, give or
+        take about 100. Players 200 points apart on Lichess are a little more apart on Chess.com, so the gaps vary. People ask Lichess to analyse their messier games more
         often, so the rates run a little higher than in all games.
       </p>
     </section>
@@ -463,7 +467,7 @@ export function IndexPage({ rapid, blitz, curves }: {
         </h1>
         <p className="mt-5 max-w-2xl text-lg text-zinc-400">
           Over {n0(games)} analysed chess games, split into 100-point rating bands. Pick your rating to see how many mistakes players
-          there make, where players 200 points higher do better, and what to practise first.
+          there make, where players at the next level do better, and what to practise first.
         </p>
       </div>
 
@@ -485,7 +489,7 @@ export function IndexPage({ rapid, blitz, curves }: {
             { name: 'blitz', colour: BLITZ, points: curves.blitz },
           ]}
         />
-        <p className="text-center text-xs text-zinc-500">Blunders per 100 moves, by rating</p>
+        <p className="text-center text-xs text-zinc-500">Blunders per 100 moves, by Chess.com rating</p>
         </div>
       </a>
 
@@ -495,21 +499,23 @@ export function IndexPage({ rapid, blitz, curves }: {
           ['blitz', blitz],
         ] as const
       ).map(([tc, list]) => (
-        <Section key={tc} title={`${TC[tc]}`} sub="Mistakes a game at each rating, and how many fewer players 200 points higher make. Chess.com ratings are converted from Lichess ones and are rough, give or take about 100.">
+        <Section key={tc} title={`${TC[tc]}`} sub="Chess.com ratings, with mistakes a game and how many fewer the next level makes. They're converted from the Lichess games the data comes from, so they're rough, give or take about 100.">
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
             {list.map((g) => (
               <a
-                key={g.rating}
-                href={bandPath(tc, g.rating)}
+                key={g.cc}
+                href={bandPath(tc, g.cc)}
                 className="rounded-2xl border border-zinc-800 bg-zinc-900 p-4 transition-colors hover:border-brand/60"
               >
                 <p className="text-xs text-zinc-500">Chess.com</p>
-                <p className="text-2xl font-bold tabular-nums">{chesscomLabel(g.chesscom)}</p>
+                <p className="text-2xl font-bold tabular-nums">{g.cc}</p>
                 <p className="text-xs text-zinc-400">Lichess {g.rating}</p>
                 <p className="mt-3 text-sm text-zinc-300">
                   {n1((g.all.level * g.movesPerGame) / 100)} mistakes a game
                 </p>
-                <p className="text-sm text-brand">−{g.all.perGame.toFixed(1)} at 200 higher</p>
+                <p className="text-sm text-brand">
+                  −{g.all.perGame.toFixed(1)} at {g.ccTarget}
+                </p>
               </a>
             ))}
           </div>
@@ -603,7 +609,7 @@ export function BlunderPage({ r, curves }: { r: BlunderResearch; curves: Record<
         </div>
       </div>
 
-      <Section title="Fewer blunders at every rating step" sub="Blunders per 100 moves, by rating. A blunder throws away 15 or more points of winning chances.">
+      <Section title="Fewer blunders at every rating step" sub="Blunders per 100 moves, by Chess.com rating. A blunder throws away 15 or more points of winning chances.">
         <div className="rounded-2xl border border-zinc-800 bg-zinc-900 p-4 sm:p-6">
           <TcLegend />
           <BlunderCurve
