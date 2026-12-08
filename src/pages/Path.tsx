@@ -214,10 +214,9 @@ export function Path({ games, analysisHref, puzzlesHref, behaviourHref }: {
             sit about 11% either side of their rating's). That keeps the numbers from jumping with every few games.
           </li>
           <li>
-            The ranges are 90%. They're wide because players a few hundred points apart differ by only a fraction
-            of a mistake a game, so a small uncertainty in your own count is a lot of rating points. Four times the
-            games makes them about half as wide. The exchange rate itself is an estimate too, so treat the points as a
-            guide, not a promise.
+            The points are estimates: players a few hundred points apart differ by only a fraction of a mistake a
+            game, so treat them as a guide to where your rating is, not a promise. More analysed games make them
+            steadier.
           </li>
         </ul>
       </Card>
@@ -236,9 +235,6 @@ function unavailable(bench: BenchmarkState): string {
   if (!bench.bench.targetPool) return 'The Lichess database BoostElo compares with has too few games from players at these targets, so there is no path to price from here.'
   return "The comparison data can't price the gap to this target: the two ratings make about the same number of mistakes in your positions."
 }
-
-/** Why the ranges are wide, said where they're shown. */
-const RANGE_NOTE = 'More games narrow it.'
 
 /* ------------------------------------------------------------------------------------------------
  * Breakdown
@@ -265,11 +261,11 @@ function Breakdown({ r, rating, targetRating, site }: {
           ? `You already make fewer mistakes than players rated ${about(targetRating)}.`
           : `Your mistakes account for about ${pointsText(total.points)} of the ${r.gap} to ${targetRating}.`}
       </p>
-      <p className="text-xs text-zinc-500">
-        {ahead
-          ? 'The rest of the gap is in results from decisive positions, the clock or things the engine doesn\'t measure.'
-          : `Likely between ${round5(total.low)} and ${round5(total.high)}, from ${r.games} games. ${RANGE_NOTE}`}
-      </p>
+      {ahead && (
+        <p className="text-xs text-zinc-500">
+          The rest of the gap is in results from decisive positions, the clock or things the engine doesn't measure.
+        </p>
+      )}
       {r.weight < 0.95 && (
         <p className="mt-1 text-xs text-zinc-500">
           With {r.games} games, the points lean {Math.round((1 - r.weight) * 100)}% towards a typical player rated{' '}
@@ -286,14 +282,14 @@ type RoadResult = NonNullable<ReturnType<typeof road>>
 
 const scaleOf = (r: RoadResult) => {
   const all = [...r.phases, ...r.kinds, ...r.decisive]
-  return Math.max(r.gap, ...all.map((p) => Math.abs(p.high)), ...all.map((p) => Math.abs(p.low)))
+  return Math.max(r.gap, ...all.map((p) => Math.abs(p.points)))
 }
 
 function BarNote({ targetRating }: { targetRating: number }) {
   return (
     <p className="mt-4 text-xs text-zinc-500">
       Red bars are points between you and {targetRating}; green bars mean you're already ahead of players rated{' '}
-      {about(targetRating)} there. The thin line is the 90% range.
+      {about(targetRating)} there.
     </p>
   )
 }
@@ -357,9 +353,6 @@ function PhaseDetail({ p, colour, r, targetRating, puzzlesHref }: {
               : `of players rated ${about(targetRating)}: a strength`}
         </p>
       </div>
-      <p className="mt-1 text-xs text-zinc-500">
-        Likely between {round5(p.low)} and {round5(p.high)}, from {r.games} games. {RANGE_NOTE}
-      </p>
       <p className="mt-4 text-sm text-zinc-300">
         You make <span className="text-zinc-100">{p.mine.toFixed(2)} mistakes a game</span> here; players rated{' '}
         {about(targetRating)} would make {p.theirs.toFixed(2)} in the same positions.
@@ -512,10 +505,6 @@ function PartRow({ p, scale, puzzlesHref, unit }: { p: RoadPart; scale: number; 
       </div>
       <div className="relative order-last col-span-2 h-5 sm:order-none sm:col-span-1" title={detail}>
         <div className="absolute inset-y-0 left-1/2 w-px bg-zinc-600" />
-        <div
-          className="absolute top-1/2 h-px -translate-y-1/2 bg-zinc-500"
-          style={{ left: `${pos(p.low)}%`, width: `${Math.max(0, pos(p.high) - pos(p.low))}%` }}
-        />
         <div
           className="absolute top-1/2 h-2.5 -translate-y-1/2 rounded-sm"
           style={{ left: `${left}%`, width: `${Math.max(width, 0.5)}%`, background: behind ? BEHIND : AHEAD }}
