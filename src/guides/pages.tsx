@@ -83,12 +83,14 @@ export function Section({ title, sub, children }: { title: string; sub?: ReactNo
 
 /** The call to action: a username box that opens the player's dashboard. */
 /** `view` opens that dashboard page (skills, behaviour) instead of the overview. */
-export function Cta({ mode, title, sub, view }: { mode: TimeClass; title: string; sub: string; view?: string }) {
+/** A username box. `mode` is the game type it opens; with `chooseMode` the visitor picks rapid or blitz, starting from `mode`. */
+export function Cta({ mode, title, sub, view, chooseMode }: { mode: TimeClass; title: string; sub: string; view?: string; chooseMode?: boolean }) {
   return (
     <section className="mt-16 overflow-hidden rounded-2xl border border-brand/30 bg-zinc-900 p-6 sm:p-8">
       <h2 className="text-2xl font-bold tracking-tight text-balance">{title}</h2>
       <p className="mt-2 max-w-xl text-zinc-400">{sub}</p>
       <form data-cta data-mode={mode} data-view={view} className="mt-6 space-y-3">
+        <div className="flex flex-wrap gap-2">
         <div className="inline-flex rounded-lg border border-zinc-800 bg-zinc-950 p-1 text-sm">
           {[
             ['chesscom', 'Chess.com'],
@@ -102,6 +104,23 @@ export function Cta({ mode, title, sub, view }: { mode: TimeClass; title: string
               {label}
             </label>
           ))}
+        </div>
+        {chooseMode && (
+        <div className="inline-flex rounded-lg border border-zinc-800 bg-zinc-950 p-1 text-sm">
+          {[
+            ['rapid', 'Rapid'],
+            ['blitz', 'Blitz'],
+          ].map(([id, label]) => (
+            <label
+              key={id}
+              className="cursor-pointer rounded-md px-3 py-1.5 text-zinc-400 has-checked:bg-brand has-checked:font-semibold has-checked:text-zinc-950"
+            >
+              <input type="radio" name="tc" value={id} defaultChecked={id === mode} className="sr-only" />
+              {label}
+            </label>
+          ))}
+        </div>
+        )}
         </div>
         <div className="flex flex-col gap-2 sm:flex-row">
           <input
@@ -127,7 +146,7 @@ export function Cta({ mode, title, sub, view }: { mode: TimeClass; title: string
 // The back link returns to the page the visitor came from on this site, else to its fallback.
 export const BACK_SCRIPT = `var r=document.referrer;if(r&&r.indexOf(location.origin+'/')===0&&r!==location.href&&history.length>1)document.querySelectorAll('a[data-back]').forEach(function(a){a.addEventListener('click',function(e){e.preventDefault();history.back()})})`
 
-export const CTA_SCRIPT = `document.querySelectorAll('form[data-cta]').forEach(function(f){f.addEventListener('submit',function(e){e.preventDefault();var u=f.username.value.trim();if(!u){f.username.focus();return}location.href='/'+f.platform.value+'/'+encodeURIComponent(u)+(f.dataset.view?'/'+f.dataset.view:'')+'?mode='+f.dataset.mode})})`
+export const CTA_SCRIPT = `document.querySelectorAll('form[data-cta]').forEach(function(f){f.addEventListener('submit',function(e){e.preventDefault();var u=f.username.value.trim();if(!u){f.username.focus();return}location.href='/'+f.platform.value+'/'+encodeURIComponent(u)+(f.dataset.view?'/'+f.dataset.view:'')+'?mode='+(f.elements.tc?f.elements.tc.value:f.dataset.mode)})})`
 
 /* ------------------------------------------------------------------------------------------------
  * Charts
@@ -482,7 +501,7 @@ export function IndexPage({ rapid, blitz, curves }: {
           What separates each rating from the <span className="text-brand">next level</span>
         </h1>
         <p className="mt-5 max-w-2xl text-lg text-zinc-400">
-          Over {n0(games)} analysed chess games, split into 100-point rating bands. Pick your rating to see how many mistakes players
+          Over {n0(games)} analysed chess games, split into 100-point Lichess rating bands, shown with approximate Chess.com ratings. Pick your rating to see how many mistakes players
           there make, where players at the next level do better, and what to practise first.
         </p>
       </div>
@@ -494,7 +513,7 @@ export function IndexPage({ rapid, blitz, curves }: {
         <div>
           <Eyebrow>Research</Eyebrow>
           <h2 className="mt-2 text-2xl font-bold tracking-tight">Why do chess players blunder?</h2>
-          <p className="mt-2 text-zinc-400">We trained a model on 8 million moves to see what makes a blunder likely before it happens.</p>
+          <p className="mt-2 text-zinc-400">We trained a model on 8 million moves to see which situations make a blunder likely.</p>
           <p className="mt-4 text-sm font-semibold text-brand group-hover:text-brand-hover">Read it →</p>
         </div>
         <div>
@@ -553,8 +572,9 @@ export function IndexPage({ rapid, blitz, curves }: {
 
       <Cta
         mode="rapid"
+        chooseMode
         title="Where do you stand?"
-        sub="Enter your Chess.com or Lichess username: BoostElo compares your own games with players at your rating and 200 higher."
+        sub="Enter your Chess.com or Lichess username and pick rapid or blitz: BoostElo compares your own games with players at your rating and 200 Lichess points higher."
       />
       <Method />
     </>
@@ -606,7 +626,7 @@ const FACTOR_HINT: Record<string, string> = {
 
 export const BLUNDER_TITLE = 'Why do chess players blunder? What 8 million moves show'
 export const BLUNDER_DESCRIPTION =
-  'A model trained on 8 million chess moves predicts blunders before they happen. Position, move number and a sudden tactical turn matter most; tilt barely shows.'
+  'A model trained on 8 million chess moves shows which situations make a blunder likely, from what is known when each move is played. Position, move number and a sudden tactical turn matter most; tilt barely shows.'
 
 export function BlunderPage({ r, curves }: { r: BlunderResearch; curves: Record<TimeClass, { rating: number; rate: number }[]> }) {
   const imp = Object.entries(r.shapImportance).sort((a, b) => b[1] - a[1])
@@ -622,8 +642,9 @@ export function BlunderPage({ r, curves }: { r: BlunderResearch; curves: Record<
         </h1>
         <p className="mt-5 max-w-2xl text-lg text-zinc-400">
           We trained a machine-learning model on {n0(r.data.moves)} moves by {n0(r.data.players)} players, using only what
-          is known before each move: the position, the clock, the players and their session. It spots the moves where a blunder is
-          coming far better than rating and position alone, and it shows which situations raise the risk.
+          is known when each move is played: the position, the clock, how long the player took on the move, the players and their
+          session. It tells blunders from safe moves far
+          better than rating and position alone, and it shows which situations raise the risk.
         </p>
       </div>
 
@@ -662,7 +683,7 @@ export function BlunderPage({ r, curves }: { r: BlunderResearch; curves: Record<
         </div>
       </Section>
 
-      <Section title="The middlegame is where games are thrown away" sub="Share of moves that are blunders, by phase.">
+      <Section title="The middlegame is where games are thrown away" sub={`Share of moves that are blunders, by phase, in the held-out test set: ${n0(r.data.testMoves)} moves by ${n0(r.data.testPlayers)} players the model never saw in training, so the counts add up to less than the ${n0(r.data.moves)} in all.`}>
         <div className="grid gap-3 sm:grid-cols-3">
           {phases.map(({ p, observed, moves }) => (
             <div key={p} className="rounded-2xl border border-zinc-800 bg-zinc-900 p-5">
@@ -731,7 +752,9 @@ export function BlunderPage({ r, curves }: { r: BlunderResearch; curves: Record<
         <p className="mt-2">
           XGBoost with 398 trees, trained on rapid and blitz games from the Lichess open database (November 2026) that Lichess had
           analysed. Players were split so that no one appears in both the training and the test data. A blunder is Lichess's own
-          judgement. On held-out players with 300 or more moves, the blunders the model expected and the ones they made correlate
+          judgement. The inputs are what is known when the move is played: the position before it, both clocks, the time the
+          player took on this move, the ratings, the game type and the session so far. The time taken is only known once the move
+          is made, so the model explains blunders rather than warning before one. On held-out players with 300 or more moves, the blunders the model expected and the ones they made correlate
           at {r.players.correlationActualExpected.toFixed(2)}. The full write-up and code are{' '}
           <a href="https://github.com/dorukcs/boostelo/tree/main/research/blunders" className="text-brand hover:text-brand-hover">
             on GitHub

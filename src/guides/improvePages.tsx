@@ -281,7 +281,7 @@ function Plans({ tc, plans }: { tc: TimeClass; plans: Plan[] }) {
   return (
     <Section
       title="Your training plan, by rating"
-      sub={`For each range: the three biggest gaps to players 200 Lichess points higher, in extra mistakes a game, measured in the same positions${tc === 'blitz' ? ', with the clock first, since it decides so many blitz games' : ''}.`}
+      sub={`For each range: the three biggest gaps to players 200 Lichess points higher, in extra mistakes a game, with the stronger players' rates weighted to the same mix of winning chances${tc === 'blitz' ? ', with the clock first, since it decides so many blitz games' : ''}.`}
     >
       <div className="grid gap-3 sm:grid-cols-2">
         {plans.map((p) => (
@@ -332,7 +332,7 @@ function Plans({ tc, plans }: { tc: TimeClass; plans: Plan[] }) {
 function Guides({ tc, bands }: { tc: TimeClass; bands: { cc: number; target: number }[] }) {
   const other: TimeClass = tc === 'rapid' ? 'blitz' : 'rapid'
   return (
-    <Section title={`${tc === 'rapid' ? 'Rapid' : 'Blitz'} guides for every rating`} sub="What players at each rating do, and what players 200 Lichess points higher do better, in their own positions. Each guide compares the first rating with the second.">
+    <Section title={`${tc === 'rapid' ? 'Rapid' : 'Blitz'} guides for every rating`} sub="What players at each rating do, and what players 200 Lichess points higher do better, with both weighted to the same mix of winning chances. Each guide compares the first rating with the second.">
       <div className="flex flex-wrap gap-2">
         {bands.map((b) => (
           <a key={b.cc} href={bandPath(tc, b.cc)} className="rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-1.5 text-sm tabular-nums text-zinc-300 hover:border-brand hover:text-zinc-100">
@@ -368,7 +368,7 @@ function Method({ tc, rows, games, records, plans }: { tc: TimeClass; rows: Impr
         or more points of winning chances, Lichess's own formula; time trouble is under 10% of the starting clock. Scores against
         expected come from the rating gap with each opponent, in percentage points. The ratings shown are Chess.com equivalents of
         the Lichess bands, from published comparisons of players on both sites, rounded to 50 and give or take about 100. Training
-        plans compare each band with the band 200 Lichess points higher, in the lower band's own mix of positions; on Chess.com's
+        plans compare each band with the band 200 Lichess points higher, with the stronger band's mistake rate in each band of winning chances (under 10%, 10–25%, 25–40%, 40–60%, 60–75%, 75–90%, over 90%) weighted to the lower band's own mix of them, so neither group is flattered by reaching easier or harder positions more often; on Chess.com's
         scale the stronger group is about {Math.min(...plans.map((p) => p.targetLow))} to{' '}
         {Math.max(...plans.map((p) => p.targetHigh))}, depending on the range.
       </p>
@@ -475,15 +475,16 @@ export function RapidPage(p: ImproveProps) {
 
       {losses && (
         <Section
-          title="Tilt is real in rapid"
-          sub={`After two losses in a row, rapid players score ${n1(Math.abs(losses.mean))} percentage points below what their ratings predict.${p.otherLosses ? ` In blitz the same dip is ${n1(Math.abs(p.otherLosses.mean))}.` : ''}`}
+          title="Rapid players scored worse after two straight losses"
+          sub={`After two losses in a row, rapid players scored ${n1(Math.abs(losses.mean))} percentage points below what their ratings predict.${p.otherLosses ? ` In blitz the same dip is ${n1(Math.abs(p.otherLosses.mean))}.` : ''}`}
         >
           <Figure caption={`Score against the score expected from the rating gap, in percentage points, after the previous game's result. Every rapid rating band together; the thin line is a 95% interval; both report pages use the same ±3-point scale. ${n0(tilt.reduce((a, t) => a + t.n, 0))} results, one per player in each game.`}>
             <Diverging rows={tilt} max={Math.max(3, ...tilt.map((t) => Math.abs(t.mean) + 2 * t.se))} />
           </Figure>
           <p className="mt-4 max-w-2xl text-sm leading-relaxed text-zinc-400">
-            The simplest rule there is: after two losses in a row, take a break before the next rapid game. These are averages, and
-            players who are improving also win more in a row, so the gap isn't all tilt. BoostElo's Behaviour page tests it in
+            This is an association, not proof of tilt: players on a bad run may be out of form, tired or facing tougher opponents
+            than their rating suggests, and these are averages across many players. Still, a break after two losses in a row costs
+            little and is worth trying. BoostElo's Behaviour page tests it in
             your own games.
           </p>
         </Section>
@@ -491,7 +492,7 @@ export function RapidPage(p: ImproveProps) {
 
       <Converting tc="rapid" rows={rows} />
       <Plans tc="rapid" plans={p.plans} />
-      <Cta mode="rapid" view="skills" title="Which of these is costing you points?" sub="Enter your Chess.com or Lichess username: BoostElo analyses your own rapid games in your browser and compares every skill with players at your rating and 200 Lichess points higher." />
+      <Cta mode="rapid" view="skills" title="Which of these is costing you points?" sub="Enter your Chess.com or Lichess username: BoostElo analyses your own rapid games in your browser and compares every skill with players at your rating and 200 Lichess points higher, at the same winning chances." />
       <Guides tc="rapid" bands={p.bands} />
       <Method tc="rapid" rows={rows} games={games} records={p.records} plans={p.plans} />
     </>
