@@ -13,6 +13,7 @@ import {
   BLUNDER_PATH,
   BLUNDER_TITLE,
   BlunderPage,
+  BACK_SCRIPT,
   CTA_SCRIPT,
   IndexPage,
   Shell,
@@ -39,7 +40,7 @@ function page(path: string, title: string, description: string, body: ReactNode)
 <meta property="og:type" content="article" /><meta property="og:site_name" content="BoostElo" /><meta property="og:title" content="${esc(title)}" />
 <meta property="og:description" content="${esc(description)}" /><meta property="og:url" content="${url}" /><meta property="og:image" content="${SITE}/icon-512.png" />
 <meta name="twitter:card" content="summary" /><meta name="theme-color" content="#09090b" />${icons}${css}</head>
-<body class="bg-zinc-950">${renderToStaticMarkup(<Shell>{body}</Shell>)}<script>${CTA_SCRIPT}</script></body></html>`
+<body class="bg-zinc-950">${renderToStaticMarkup(<Shell back={path === '/guides/' ? '/' : '/guides/'}>{body}</Shell>)}<script>${BACK_SCRIPT};${CTA_SCRIPT}</script></body></html>`
   // /guides/ is a folder index; every other page is a .html file, served without the extension.
   const file = path.endsWith('/') ? `${DIST}${path}index.html` : `${DIST}${path}.html`
   mkdirSync(dirname(file), { recursive: true })
