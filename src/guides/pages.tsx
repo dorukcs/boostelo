@@ -19,7 +19,8 @@ export const BLUNDER_PATH = '/guides/why-chess-players-blunder'
  * Shell
  * ---------------------------------------------------------------------------------------------- */
 
-export function Shell({ children }: { children: ReactNode }) {
+/** `back` is where the back link goes when the visitor didn't come from another BoostElo page. */
+export function Shell({ children, back }: { children: ReactNode; back: string }) {
   return (
     <div className="min-h-screen bg-zinc-950 text-zinc-100">
       <header className="border-b border-zinc-900">
@@ -40,7 +41,12 @@ export function Shell({ children }: { children: ReactNode }) {
           </nav>
         </div>
       </header>
-      <main className="mx-auto max-w-4xl px-5 pb-20">{children}</main>
+      <main className="mx-auto max-w-4xl px-5 pb-20">
+        <a href={back} data-back className="mt-6 inline-flex items-center gap-1 text-sm text-zinc-400 hover:text-zinc-100">
+          ← Back
+        </a>
+        {children}
+      </main>
       <footer className="border-t border-zinc-900">
         <div className="mx-auto max-w-4xl px-5 py-8 text-xs leading-relaxed text-zinc-500">
           Data from the{' '}
@@ -117,6 +123,9 @@ export function Cta({ mode, title, sub }: { mode: TimeClass; title: string; sub:
 }
 
 /** The script behind `Cta`: the only JavaScript on the guide pages. */
+// The back link returns to the page the visitor came from on this site, else to its fallback.
+export const BACK_SCRIPT = `var r=document.referrer;if(r&&r.indexOf(location.origin+'/')===0&&r!==location.href&&history.length>1)document.querySelectorAll('a[data-back]').forEach(function(a){a.addEventListener('click',function(e){e.preventDefault();history.back()})})`
+
 export const CTA_SCRIPT = `document.querySelectorAll('form[data-cta]').forEach(function(f){f.addEventListener('submit',function(e){e.preventDefault();var u=f.username.value.trim();if(!u){f.username.focus();return}location.href='/'+f.platform.value+'/'+encodeURIComponent(u)+'?mode='+f.dataset.mode})})`
 
 /* ------------------------------------------------------------------------------------------------
@@ -299,7 +308,7 @@ export function BandPage({ g, bands, other, curve }: {
   const tilt = g.tilt.filter((t) => Math.abs(t.mean) >= 2 * t.se && Math.abs(t.mean) >= 0.5 && !t.label.startsWith('Against'))
   return (
     <>
-      <div className="pt-12 sm:pt-16">
+      <div className="pt-6 sm:pt-8">
         <Eyebrow>
           {TC[g.timeClass]} · Chess.com ratings · Lichess {g.rating}–{g.rating + 99}
         </Eyebrow>
@@ -460,7 +469,7 @@ export function IndexPage({ rapid, blitz, curves }: {
   const games = Math.floor(sides / 2 / 10_000) * 10_000
   return (
     <>
-      <div className="pt-12 sm:pt-16">
+      <div className="pt-6 sm:pt-8">
         <Eyebrow>Chess by the numbers</Eyebrow>
         <h1 className="mt-3 text-[clamp(2rem,6vw,3.25rem)] font-bold leading-[1.08] tracking-tight text-balance">
           What separates each rating from the <span className="text-brand">next level</span>
@@ -586,7 +595,7 @@ export function BlunderPage({ r, curves }: { r: BlunderResearch; curves: Record<
   const maxPhase = Math.max(...phases.map((p) => p.observed))
   return (
     <>
-      <div className="pt-12 sm:pt-16">
+      <div className="pt-6 sm:pt-8">
         <Eyebrow>Research · {n0(r.data.moves)} moves</Eyebrow>
         <h1 className="mt-3 text-[clamp(2rem,6vw,3.25rem)] font-bold leading-[1.08] tracking-tight text-balance">
           Why do chess players <span className="text-brand">blunder</span>?
