@@ -40,6 +40,15 @@ export function useProfile(platform: Platform, username: string): Loadable<{ pro
   return cached ? { kind: 'ready', profile: cached } : state
 }
 
+/**
+ * Puts a saved example player's profile and games in the session caches, so the dashboard shows them
+ * without fetching (lib/examples.ts).
+ */
+export function seedPlayer(platform: Platform, username: string, mode: TimeClass, count: GameCount, profile: Profile, fetched: FetchedGames): void {
+  profileCache.set(`${platform}/${username.toLowerCase()}`, profile)
+  gamesCache.set(`${platform}/${username.toLowerCase()}/${mode}/${count}`, fetched)
+}
+
 export type GamesState =
   | { kind: 'loading'; progress: FetchProgress | null }
   | { kind: 'error'; message: string }

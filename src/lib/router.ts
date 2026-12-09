@@ -22,6 +22,8 @@ export interface PlayerRef {
 export type Route =
   | { page: 'home' }
   | { page: 'privacy' }
+  /** A saved example player's dashboard: /example/<slug>[/<view>]. */
+  | { page: 'example'; slug: string; view: View }
   | { page: 'compare'; a: PlayerRef; b: PlayerRef; mode: TimeClass | null; count: GameCount }
   | {
       page: 'dashboard'
@@ -43,6 +45,10 @@ function parseCount(value: string | null, fallback = DEFAULT_COUNT): GameCount {
 export function parseRoute(pathname: string, search: string): Route {
   const [platform, username, view, platformB, usernameB] = pathname.split('/').filter(Boolean)
   if (platform === 'privacy' && !username) return { page: 'privacy' }
+  if (platform === 'example' && username && /^[a-z0-9-]+$/.test(username)) {
+    // The page is the third segment, like a player's dashboard.
+    return { page: 'example', slug: username, view: VIEWS.includes(view as View) ? (view as View) : (VIEW_ALIASES.get(view) ?? 'overview') }
+  }
   // /lichess/alice/compare/chesscom/bob: two players, either platform.
   if (
     view === 'compare' &&
@@ -87,6 +93,11 @@ export function dashboardPath(
   const query = params.toString()
   const page = view && view !== 'overview' ? `/${view}` : ''
   return `/${platform}/${encodeURIComponent(username)}${page}${query ? `?${query}` : ''}`
+}
+
+/** A saved example's dashboard page. */
+export function examplePath(slug: string, view: View = 'overview'): string {
+  return `/example/${slug}${view === 'overview' ? '' : `/${view}`}`
 }
 
 export function comparePath(a: PlayerRef, b: PlayerRef, { mode, count }: { mode?: TimeClass | null; count?: GameCount } = {}): string {

@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { Logo, Segmented } from '../components/ui'
-import { dashboardPath, DEFAULT_COUNT, GAME_COUNTS, navigate, type GameCount } from '../lib/router'
+import { EXAMPLES } from '../lib/examples'
+import { dashboardPath, DEFAULT_COUNT, examplePath, followLink, GAME_COUNTS, navigate, type GameCount } from '../lib/router'
 import type { Platform } from '../types/game'
 
 export function Home() {
@@ -65,6 +66,31 @@ export function Home() {
         </div>
         <p className="pt-2 text-xs text-zinc-500">Free · No sign-up · Uses public game data only</p>
       </form>
+
+      <section aria-labelledby="examples" className="mt-8">
+        <h2 id="examples" className="text-sm text-zinc-400">
+          Or see an example first: a real player's weakest skill, how they compare with stronger players, and what to train.
+        </h2>
+        <div className="mt-3 grid gap-3 sm:grid-cols-2">
+          {EXAMPLES.map((e) => {
+            const href = examplePath(e.slug, 'skills')
+            return (
+              <a
+                key={e.slug}
+                href={href}
+                onClick={(ev) => followLink(ev, href)}
+                className="group flex items-center justify-between gap-3 rounded-xl border border-zinc-800 bg-zinc-900 px-4 py-3 transition-colors hover:border-brand/60"
+              >
+                <span>
+                  <span className="block font-semibold text-zinc-100">{e.mode === 'rapid' ? 'Rapid' : 'Blitz'} player, rated {e.rating}</span>
+                  <span className="block text-xs text-zinc-500">Chess.com · last 100 games, fully analysed</span>
+                </span>
+                <span className="shrink-0 whitespace-nowrap text-sm font-semibold text-brand group-hover:text-brand-hover">See it →</span>
+              </a>
+            )
+          })}
+        </div>
+      </section>
       {/* Full page loads: the guides are static pages, not app routes. */}
       <div className="mt-14 grid gap-3 sm:grid-cols-2">
         <a
