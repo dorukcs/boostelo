@@ -111,6 +111,18 @@ function range(e: Estimate | null, f: (x: number) => string): string {
  * ---------------------------------------------------------------------------------------------- */
 
 function Progress({ a, games, done }: { a: AnalysisSnapshot; games: Game[]; done: number }) {
+  // Browsers throttle background tabs, and the engine with them (about 9 times slower in one test: roughly 67 s a game per engine against 7 s), so
+  // say so when the player comes back to a run that went on behind another tab.
+  const [wasHidden, setWasHidden] = useState(false)
+  const running = a.status === 'running'
+  useEffect(() => {
+    if (!running) return
+    const onChange = () => {
+      if (document.hidden) setWasHidden(true)
+    }
+    document.addEventListener('visibilitychange', onChange)
+    return () => document.removeEventListener('visibilitychange', onChange)
+  }, [running])
   const total = games.length
   const fromLichess = games.filter((g) => a.results.get(g.id)?.source === 'lichess').length
   const left = total - done
@@ -186,8 +198,14 @@ function Progress({ a, games, done }: { a: AnalysisSnapshot; games: Game[]; done
       </p>
       {left > 0 && a.status === 'running' && (
         <p className="mt-1 text-xs text-zinc-500">
-          It keeps running while you look at other pages; closing the tab pauses it, and finished games are
+          It keeps running while you look at other pages here. Browsers slow it right down while this tab is in the
+          background, so keep it open in front to finish quickly. Closing the tab pauses it, and finished games are
           saved.
+        </p>
+      )}
+      {left > 0 && a.status === 'running' && wasHidden && (
+        <p className="mt-2 rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2 text-xs text-zinc-300">
+          This tab was in the background, where your browser held the engine back. It's back to full speed now.
         </p>
       )}
       {left > 0 && <EngineSettings a={a} />}
