@@ -22,7 +22,8 @@ Run `npx tsc -b`, `npm test` and `npm run lint` before every commit. Deploying n
 
 Everything runs in the browser, so the site costs nothing to host. There's no backend.
 Cloudflare serves `dist/` as static files, and unknown paths fall back to `index.html`
-(`wrangler.jsonc`).
+(`wrangler.jsonc`). The build also renders the home page into `dist/index.html` (`scripts/build-guides.tsx`) so
+crawlers that don't run JavaScript see its headline; an inline script in `index.html` hides it on every other address.
 
 - `src/api/`: fetchers. `chesscom.ts` reads monthly archives one at a time, as Chess.com asks.
   `lichess.ts` streams NDJSON (about 20 games/s for anonymous requests). Both are normalised
