@@ -85,6 +85,24 @@ export function Home() {
           <p className="mt-1 text-sm text-zinc-400">What 8 million moves show about when blunders happen.</p>
           <p className="mt-3 text-sm font-semibold text-brand group-hover:text-brand-hover">Read it →</p>
         </a>
+        <a
+          href="/guides/how-to-improve-at-rapid-chess"
+          className="group rounded-xl border border-zinc-800 bg-zinc-900 p-5 transition-colors hover:border-brand/60"
+        >
+          <p className="text-xs font-semibold uppercase tracking-[0.14em] text-brand">Report</p>
+          <p className="mt-2 font-semibold text-zinc-100">How to improve at rapid chess</p>
+          <p className="mt-1 text-sm text-zinc-400">What really changes from rating to rating, and a training plan for yours.</p>
+          <p className="mt-3 text-sm font-semibold text-brand group-hover:text-brand-hover">Read it →</p>
+        </a>
+        <a
+          href="/guides/how-to-improve-at-blitz-chess"
+          className="group rounded-xl border border-zinc-800 bg-zinc-900 p-5 transition-colors hover:border-brand/60"
+        >
+          <p className="text-xs font-semibold uppercase tracking-[0.14em] text-brand">Report</p>
+          <p className="mt-2 font-semibold text-zinc-100">How to improve at blitz chess</p>
+          <p className="mt-1 text-sm text-zinc-400">Why the clock decides so many blitz games, and what to practise at your rating.</p>
+          <p className="mt-3 text-sm font-semibold text-brand group-hover:text-brand-hover">Read it →</p>
+        </a>
       </div>
     </main>
   )

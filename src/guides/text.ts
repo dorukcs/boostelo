@@ -18,3 +18,13 @@ export function bandDescription(g: BandGuide): string {
   return `From ${n0(g.games)} ${g.timeClass} chess games: players rated about ${g.cc} on Chess.com make ${n1((g.all.level * g.movesPerGame) / 100)} mistakes a game, ${g.ccTarget}s ${n1((g.all.target * g.movesPerGame) / 100)} in the same positions. Where the gap is, and what to practise.`
 }
 
+
+/** The "How to improve" reports, one per game type. */
+export const IMPROVE_PATH: Record<TimeClass, string> = {
+  rapid: '/guides/how-to-improve-at-rapid-chess',
+  blitz: '/guides/how-to-improve-at-blitz-chess',
+}
+export const IMPROVE_TITLE: Record<TimeClass, string> = {
+  rapid: 'How to improve at rapid chess: what the data shows',
+  blitz: 'How to improve at blitz chess: what the data shows',
+}
