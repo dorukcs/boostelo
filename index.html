@@ -16,6 +16,9 @@
     <meta property="og:url" content="https://boostelo.app/" />
     <meta property="og:image" content="https://boostelo.app/icon-512.png" />
     <meta name="twitter:card" content="summary" />
+    <!-- The home page is pre-rendered into #root at build; other addresses hide it until the app draws. -->
+    <script>if (location.pathname !== '/') document.documentElement.setAttribute('data-app', '')</script>
+    <style>[data-app] [data-prerender] { display: none }</style>
     <title>BoostElo – Analyse Your Chess Games &amp; Find What to Practise</title>
     <script type="application/ld+json">
       {"@context":"https://schema.org","@type":"WebApplication","name":"BoostElo","url":"https://boostelo.app/","applicationCategory":"EducationalApplication","operatingSystem":"Any","description":"Discover what separates your chess from the next rating level: free coaching from your own Chess.com and Lichess games, with your weaknesses, openings, habits and puzzles to train them.","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"about":{"@type":"Thing","name":"Chess"}}

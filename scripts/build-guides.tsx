@@ -22,6 +22,7 @@ import {
   type BlunderResearch,
 } from '../src/guides/pages'
 import { bandDescription, bandPath, bandTitle, IMPROVE_PATH, IMPROVE_TITLE } from '../src/guides/text'
+import { Home } from '../src/pages/Home'
 
 const SITE = 'https://boostelo.app'
 const DIST = 'dist'
@@ -130,3 +131,9 @@ writeFileSync(
   `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map((u) => `  <url><loc>${u}</loc></url>`).join('\n')}\n</urlset>\n`,
 )
 console.log(`Guides: ${urls.length - 2} pages (${rapid.length} rapid, ${blitz.length} blitz bands)`)
+
+// The home page, rendered into index.html, so search engines that don't run JavaScript still see its
+// headline. React replaces it on load. index.html also serves the app's other addresses, which hide it
+// (the data-app attribute set in index.html) until the app draws.
+if (!built.includes('<div id="root"></div>')) throw new Error('dist/index.html has no empty root: run vite build first')
+writeFileSync(`${DIST}/index.html`, built.replace('<div id="root"></div>', `<div id="root"><div data-prerender>${renderToStaticMarkup(<Home />)}</div></div>`))
