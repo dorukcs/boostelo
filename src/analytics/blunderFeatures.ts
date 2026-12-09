@@ -4,8 +4,8 @@ import { hasPieceEnPrise, type MoveFact } from './moves'
 import type { AnalysedGame } from './weaknesses'
 
 /**
- * The facts about a move the blunder-risk model reads, all known before the move is played
- * (apart from the time spent on it). The same code builds the training data from the Lichess
+ * The facts about a move the blunder-risk model reads, all known when the move is played: the
+ * position before it and everything else known beforehand, plus the time spent on the move itself. The same code builds the training data from the Lichess
  * database (scripts/build-blunder-data.ts) and the rows for a player's own games on the site, so
  * a feature means exactly the same in both. Missing values are NaN, which the model handles.
  *

@@ -376,7 +376,7 @@ export function BehaviourPage({ games, analysisHref }: { games: Game[]; analysis
             <span className="text-zinc-200">When do you blunder?</span> uses a model trained on millions of moves from
             the Lichess open database (XGBoost), always against typical players at your rating, whichever comparison is
             chosen above. For each of your moves it gives the chance such a player blunders in the same position, on the
-            same clock and at the same point of a session; the chances add up to the blunders expected. Tested on players
+            same clock, taking the same time over the move and at the same point of a session; the chances add up to the blunders expected. Tested on players
             it never saw, its chances matched how often they blundered. Games analysed here rather than by Lichess are
             allowed for, since a quicker search finds a few fewer mistakes.
           </li>
