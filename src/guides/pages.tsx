@@ -501,7 +501,7 @@ export function IndexPage({ rapid, blitz, curves }: {
           What separates each rating from the <span className="text-brand">next level</span>
         </h1>
         <p className="mt-5 max-w-2xl text-lg text-zinc-400">
-          Over {n0(games)} analysed chess games, split into 100-point Lichess rating bands, shown with approximate Chess.com ratings. Pick your rating to see how many mistakes players
+          At least {n0(games)} analysed chess games, split into 100-point Lichess rating bands, shown with approximate Chess.com ratings. Pick your rating to see how many mistakes players
           there make, where players at the next level do better, and what to practise first.
         </p>
       </div>
