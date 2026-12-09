@@ -81,7 +81,8 @@ for (const tc of ['rapid', 'blitz'] as const) {
     session: pooled(bench[tc], 'session'),
     after: pooled(bench[tc], 'after'),
     otherLosses: pooled(bench[other], 'after').find((a) => a.label === 'After 2+ losses in a row'),
-    bands: (tc === 'rapid' ? rapid : blitz).map((g) => g.cc),
+    bands: (tc === 'rapid' ? rapid : blitz).map((g) => ({ cc: g.cc, target: g.ccTarget })),
+    records: rows.reduce((a, r) => a + r.games, 0),
   }
   urls.push(page(IMPROVE_PATH[tc], IMPROVE_TITLE[tc], improveDescription(tc, rows, games), tc === 'rapid' ? <RapidPage {...props} /> : <BlitzPage {...props} />))
 }

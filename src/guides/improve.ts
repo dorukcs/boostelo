@@ -1,7 +1,7 @@
 /*
  * The numbers behind the "How to improve at rapid/blitz chess" reports: how each Lichess 100-point
  * band plays (public/benchmarks), shown on Chess.com's scale like the rest of the guides, and a
- * training plan for each rating range from the gaps to players 200 higher (guides/data.ts).
+ * training plan for each rating range from the gaps to players 200 Lichess points higher (guides/data.ts).
  */
 import type { BenchmarkData, Moments } from '../analytics/benchmarks'
 import type { CategoryId } from '../analytics/weaknesses'
@@ -92,7 +92,7 @@ export const RANGES: { label: string; low: number; high: number }[] = [
 
 export interface PlanItem {
   id: CategoryId
-  /** Extra mistakes a game against players 200 higher, averaged over the range's bands. */
+  /** Extra mistakes a game against players 200 Lichess points higher, averaged over the range's bands. */
   perGame: number
 }
 
@@ -100,8 +100,11 @@ export interface Plan {
   label: string
   bands: number
   games: number
-  /** The range's biggest gaps to players 200 higher, biggest first. */
+  /** The range's biggest gaps to players 200 Lichess points higher, biggest first. */
   items: PlanItem[]
+  /** The Chess.com ratings of the players compared with: about where 200 Lichess points higher lands. */
+  targetLow: number
+  targetHigh: number
   /** Averages over the range, for the plan's clock line. */
   troubleGames: number
   troubleCost: number
@@ -128,6 +131,8 @@ export function plans(data: BenchmarkData, ref: BlunderReference, tc: TimeClass,
       label: range.label,
       bands: guides.length,
       games: inRange.reduce((a, r) => a + r.games, 0),
+      targetLow: Math.min(...guides.map((g) => g.ccTarget)),
+      targetHigh: Math.max(...guides.map((g) => g.ccTarget)),
       items: [...totals].map(([id, perGame]) => ({ id, perGame })).filter((x) => x.perGame > 0.01).sort((a, b) => b.perGame - a.perGame).slice(0, 3),
       troubleGames: avg((r) => r.troubleGames),
       troubleCost: avg((r) => r.troubleCost),
@@ -163,6 +168,6 @@ export function improveDescription(tc: TimeClass, rows: ImproveRow[], games: num
   const lo = near(rows, LOW)
   const hi = near(rows, HIGH[tc])
   return tc === 'rapid'
-    ? `What changes between ${lo.cc} and ${hi.cc} in over ${n0(games)} rapid chess games: opening mistakes fall ${n1(lo.opening / hi.opening)}×, strong players use more of their clock, and a training plan for every rating.`
-    : `What changes between ${lo.cc} and ${hi.cc} in over ${n0(games)} blitz chess games: about one game in five reaches time trouble, those games score ${n0(-near(rows, 1200).troubleCost)} points below expectation, and a training plan for every rating.`
+    ? `What changes between about ${lo.cc} and ${hi.cc} (approximate Chess.com ratings) in at least ${n0(games)} rapid chess games: opening mistakes fall ${n1(lo.opening / hi.opening)}×, strong players use more of their clock, and a training plan for every rating.`
+    : `What changes between about ${lo.cc} and ${hi.cc} (approximate Chess.com ratings) in at least ${n0(games)} blitz chess games: about one game in five reaches time trouble, and those games score about ${n0(-near(rows, 1200).troubleCost)} percentage points worse than games without it. A training plan for every rating.`
 }

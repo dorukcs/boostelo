@@ -34,9 +34,12 @@ export interface ImproveProps {
   after: Pooled[]
   /** The other game type's score after two losses in a row, for comparison. */
   otherLosses?: Pooled
-  /** Chess.com ratings of this game type's rating guides. */
-  bands: number[]
+  /** This game type's rating guides: the band's Chess.com rating and the one it's compared with. */
+  bands: { cc: number; target: number }[]
+  /** Fewest distinct games the records can come from (half the records, since a game gives up to two). */
   games: number
+  /** Player-game records behind the page. */
+  records: number
 }
 
 
@@ -63,9 +66,9 @@ function LineChart({ rows, series, unit, format = n1, label, height = 280, fromZ
   compact?: boolean
 }) {
   const W = compact ? 340 : 640
-  const H = compact ? 190 : height
+  const H = (compact ? 190 : height) + 16
   const named = series.length > 1
-  const pad = { l: compact ? 30 : 40, r: named ? 92 : compact ? 12 : 20, t: 14, b: 30 }
+  const pad = { l: compact ? 30 : 40, r: named ? 92 : compact ? 12 : 20, t: 14, b: 46 }
   const xs = rows.map((r) => r.cc)
   const x0 = Math.min(...xs)
   const x1 = Math.max(...xs)
@@ -91,10 +94,13 @@ function LineChart({ rows, series, unit, format = n1, label, height = 280, fromZ
         </g>
       ))}
       {xt.map((v) => (
-        <text key={v} x={x(v)} y={H - 10} textAnchor="middle" fontSize="11" fill={AXIS}>
+        <text key={v} x={x(v)} y={H - 26} textAnchor="middle" fontSize="11" fill={AXIS}>
           {v}
         </text>
       ))}
+      <text x={(pad.l + W - pad.r) / 2} y={H - 6} textAnchor="middle" fontSize="11" fill={AXIS}>
+        approx. Chess.com rating
+      </text>
       {series.map((s) => (
         <g key={s.name}>
           <polyline
@@ -275,15 +281,19 @@ function Plans({ tc, plans }: { tc: TimeClass; plans: Plan[] }) {
   return (
     <Section
       title="Your training plan, by rating"
-      sub={`For each range: the three biggest gaps to players 200 points higher, in extra mistakes a game, measured in the same positions${tc === 'blitz' ? ', with the clock first, since it decides so many blitz games' : ''}.`}
+      sub={`For each range: the three biggest gaps to players 200 Lichess points higher, in extra mistakes a game, measured in the same positions${tc === 'blitz' ? ', with the clock first, since it decides so many blitz games' : ''}.`}
     >
       <div className="grid gap-3 sm:grid-cols-2">
         {plans.map((p) => (
           <div key={p.label} className="rounded-2xl border border-zinc-800 bg-zinc-900 p-5">
             <div className="flex items-baseline justify-between gap-3">
               <h3 className="text-lg font-semibold">{p.label}</h3>
-              <span className="text-xs text-zinc-500">{n0(p.games)} games</span>
+              <span className="text-xs text-zinc-500">{n0(p.games)} player-game records</span>
             </div>
+            <p className="mt-1 text-xs text-zinc-500">
+              Compared with players 200 Lichess points higher: about {p.targetLow === p.targetHigh ? p.targetLow : `${p.targetLow}–${p.targetHigh}`} on
+              Chess.com.
+            </p>
             <ol className="mt-4 space-y-3 text-sm">
               {tc === 'blitz' && (
                 <li className="grid grid-cols-[1.5rem_minmax(0,1fr)] gap-2">
@@ -291,8 +301,8 @@ function Plans({ tc, plans }: { tc: TimeClass; plans: Plan[] }) {
                   <span>
                     <span className="font-medium text-zinc-100">Save your clock.</span>{' '}
                     <span className="text-zinc-400">
-                      {n0(p.troubleGames)}% of games here reach under 10% of the clock, and they score {n0(-p.troubleCost)} points below
-                      expected. Play your opening moves fast: about {n0(p.openingTime)}% of the time goes there now.
+                      {n0(p.troubleGames)}% of games here reach under 10% of the clock, and they score about {n0(-p.troubleCost)} percentage
+                      points worse, relative to the ratings, than games that don't (hard positions use up the clock too). Play your opening moves fast: about {n0(p.openingTime)}% of the time goes there now.
                     </span>
                   </span>
                 </li>
@@ -319,14 +329,14 @@ function Plans({ tc, plans }: { tc: TimeClass; plans: Plan[] }) {
   )
 }
 
-function Guides({ tc, bands }: { tc: TimeClass; bands: number[] }) {
+function Guides({ tc, bands }: { tc: TimeClass; bands: { cc: number; target: number }[] }) {
   const other: TimeClass = tc === 'rapid' ? 'blitz' : 'rapid'
   return (
-    <Section title={`${tc === 'rapid' ? 'Rapid' : 'Blitz'} guides for every rating`} sub="What players at each rating do, and what players 200 higher do better, in their own positions.">
+    <Section title={`${tc === 'rapid' ? 'Rapid' : 'Blitz'} guides for every rating`} sub="What players at each rating do, and what players 200 Lichess points higher do better, in their own positions. Each guide compares the first rating with the second.">
       <div className="flex flex-wrap gap-2">
-        {bands.map((cc) => (
-          <a key={cc} href={bandPath(tc, cc)} className="rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-1.5 text-sm tabular-nums text-zinc-300 hover:border-brand hover:text-zinc-100">
-            {cc}
+        {bands.map((b) => (
+          <a key={b.cc} href={bandPath(tc, b.cc)} className="rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-1.5 text-sm tabular-nums text-zinc-300 hover:border-brand hover:text-zinc-100">
+            {b.cc} <span className="text-zinc-500">vs</span> {b.target}
           </a>
         ))}
       </div>
@@ -346,17 +356,21 @@ function Guides({ tc, bands }: { tc: TimeClass; bands: number[] }) {
   )
 }
 
-function Method({ tc, rows, games }: { tc: TimeClass; rows: ImproveRow[]; games: number }) {
+function Method({ tc, rows, games, records, plans }: { tc: TimeClass; rows: ImproveRow[]; games: number; records: number; plans: Plan[] }) {
   return (
     <section className="mt-14 rounded-2xl border border-zinc-800/70 p-5 text-sm leading-relaxed text-zinc-400">
       <h2 className="font-semibold text-zinc-200">How we measured this</h2>
       <p className="mt-2">
-        Over {n0(games)} {tc} games from the Lichess open database (November 2026) that Lichess had analysed with Stockfish, in{' '}
-        {rows.length} rating bands of 100 Lichess points, each with 2,000 or more analysed games. A mistake is a move that loses 10
+        {n0(records)} player-game records from {tc} games in the Lichess open database (November 2026) that Lichess had analysed
+        with Stockfish. A game gives one record for each player whose rating band is included, so up to two: the records come from
+        at least {n0(games)} different games. There are {rows.length} rating bands of 100 Lichess points, each with 2,000 or more
+        records. A mistake is a move that loses 10
         or more points of winning chances, Lichess's own formula; time trouble is under 10% of the starting clock. Scores against
         expected come from the rating gap with each opponent, in percentage points. The ratings shown are Chess.com equivalents of
         the Lichess bands, from published comparisons of players on both sites, rounded to 50 and give or take about 100. Training
-        plans compare each band with the band 200 Lichess points higher, in the lower band's own mix of positions.
+        plans compare each band with the band 200 Lichess points higher, in the lower band's own mix of positions; on Chess.com's
+        scale the stronger group is about {Math.min(...plans.map((p) => p.targetLow))} to{' '}
+        {Math.max(...plans.map((p) => p.targetHigh))}, depending on the range.
       </p>
       <p className="mt-2">
         These are associations across many players, not causes: stronger players differ in many ways at once. People ask Lichess to
@@ -368,7 +382,7 @@ function Method({ tc, rows, games }: { tc: TimeClass; rows: ImproveRow[]; games:
           <table className="w-full min-w-[36rem] text-right text-xs tabular-nums">
             <thead className="text-zinc-500">
               <tr>
-                {['Chess.com', 'Games', 'Mistakes /100', 'Opening', 'Middlegame', 'Endgame', 'Hanging', 'Time trouble games', 'Converting'].map((h) => (
+                {['Chess.com (approx.)', 'Records', 'Mistakes /100', 'Opening', 'Middlegame', 'Endgame', 'Hanging', 'Time trouble games', 'Converting'].map((h) => (
                   <th key={h} className="px-2 py-1 font-normal">
                     {h}
                   </th>
@@ -405,14 +419,15 @@ function Hero({ tc, rows, games, children }: { tc: TimeClass; rows: ImproveRow[]
   return (
     <>
       <div className="pt-6 sm:pt-8">
-        <Eyebrow>Report · over {n0(games)} {tc} games</Eyebrow>
+        <Eyebrow>Report · at least {n0(games)} {tc} games</Eyebrow>
         <h1 className="mt-3 text-[clamp(2rem,6vw,3.25rem)] font-bold leading-[1.08] tracking-tight text-balance">
           How to improve at <span className="text-brand">{tc}</span> chess
         </h1>
         <p className="mt-5 max-w-2xl text-lg text-zinc-400">
-          Not generic advice: what actually changes between players rated {near(rows, LOW).cc} and {near(rows, HIGH[tc]).cc} on
-          Chess.com, measured move by move in over {n0(games)} {tc} games, and what to practise first at your rating.
+          Not generic advice: what actually changes between players rated about {near(rows, LOW).cc} and {near(rows, HIGH[tc]).cc},
+          measured move by move in at least {n0(games)} {tc} games, and what to practise first at your rating.
         </p>
+        <p className="mt-3 text-sm text-zinc-500">Based on Lichess games, with approximate Chess.com ratings shown throughout.</p>
       </div>
       <div className="mt-10 grid gap-3 sm:grid-cols-3">{children}</div>
     </>
@@ -450,8 +465,9 @@ export function RapidPage(p: ImproveProps) {
         <p className="mt-4 max-w-2xl text-sm leading-relaxed text-zinc-400">
           The habit to copy: in a 10- or 15-minute game, take a few seconds on every move to ask what your opponent's last move
           threatens, and spend real time on the moves that change the position: captures, pawn breaks, trades. Time trouble does
-          cost games ({n0(-hi.troubleCost)} points below expected when it happens), but in rapid the more common problem is the
-          reverse: moving too fast.
+          cost games: at around {hi.cc}, games where a player reached it scored about {n0(-hi.troubleCost)} percentage points worse,
+          relative to the ratings, than games where they didn't, though hard positions use up the clock too. But in rapid the more
+          common problem is the reverse: moving too fast.
         </p>
       </Section>
 
@@ -460,7 +476,7 @@ export function RapidPage(p: ImproveProps) {
       {losses && (
         <Section
           title="Tilt is real in rapid"
-          sub={`After two losses in a row, rapid players score ${n1(Math.abs(losses.mean))} points below what their ratings predict.${p.otherLosses ? ` In blitz the same dip is ${n1(Math.abs(p.otherLosses.mean))}.` : ''}`}
+          sub={`After two losses in a row, rapid players score ${n1(Math.abs(losses.mean))} percentage points below what their ratings predict.${p.otherLosses ? ` In blitz the same dip is ${n1(Math.abs(p.otherLosses.mean))}.` : ''}`}
         >
           <Figure caption={`Score against the score expected from the rating gap, in percentage points, after the previous game's result. Every rapid rating band together; the thin line is a 95% interval; both report pages use the same ±3-point scale. ${n0(tilt.reduce((a, t) => a + t.n, 0))} results, one per player in each game.`}>
             <Diverging rows={tilt} max={Math.max(3, ...tilt.map((t) => Math.abs(t.mean) + 2 * t.se))} />
@@ -475,9 +491,9 @@ export function RapidPage(p: ImproveProps) {
 
       <Converting tc="rapid" rows={rows} />
       <Plans tc="rapid" plans={p.plans} />
-      <Cta mode="rapid" view="skills" title="Which of these is costing you points?" sub="Enter your Chess.com or Lichess username: BoostElo analyses your own rapid games in your browser and compares every skill with players at your rating and 200 higher." />
+      <Cta mode="rapid" view="skills" title="Which of these is costing you points?" sub="Enter your Chess.com or Lichess username: BoostElo analyses your own rapid games in your browser and compares every skill with players at your rating and 200 Lichess points higher." />
       <Guides tc="rapid" bands={p.bands} />
-      <Method tc="rapid" rows={rows} games={games} />
+      <Method tc="rapid" rows={rows} games={games} records={p.records} plans={p.plans} />
     </>
   )
 }
@@ -493,20 +509,20 @@ export function BlitzPage(p: ImproveProps) {
     <>
       <Hero tc="blitz" rows={rows} games={games}>
         <Tile label="Games that reach time trouble" value={`${n0(mid.troubleGames)}%`} note={`About one in five at ${mid.cc}, rising to ${n0(hi.troubleGames)}% at ${hi.cc}.`} />
-        <Tile label="What those games cost" value={`−${n0(-mid.troubleCost)} points`} note="Score against expectation, compared with other games at the same rating." />
+        <Tile label="What time trouble goes with" value={`−${n0(-mid.troubleCost)} pts`} note={`At around ${mid.cc}: percentage points worse, relative to the ratings, than games without time trouble.`} />
         <Tile label="Mistakes per 100 moves" value={`${n1(lo.all)} → ${n1(hi.all)}`} note={`From ${lo.cc} to ${hi.cc}: ${n0(100 * (1 - hi.all / lo.all))}% fewer mistakes, move for move.`} accent />
       </Hero>
 
       <Section
         title="In blitz, the clock is a piece"
-        sub={`At every rating, about one blitz game in five or more ends up under 10% of the clock, and those games score about ${n0(-mid.troubleCost)} points below what the ratings predict.`}
+        sub={`At every rating, about one blitz game in five or more ends up under 10% of the clock. At around ${mid.cc}, games where a player reached time trouble scored about ${n0(-mid.troubleCost)} percentage points worse, relative to the ratings, than games where they didn't.`}
       >
         <div className="grid gap-3 sm:grid-cols-2">
           <Figure title="Games that reach under 10% of the clock" caption="Share of blitz games, by Chess.com rating. It rises with rating: strong players reach the last seconds more often, not less.">
             <LineChart rows={rows} series={[{ name: 'Time trouble games', colour: BRAND, value: (r) => r.troubleGames }]} unit="% of games" format={n0} label="Share of blitz games reaching time trouble by rating" compact />
           </Figure>
-          <Figure title="Points lost in those games" caption="Score against expected in games that reached time trouble, minus the same band's other games, in percentage points.">
-            <LineChart rows={rows} series={[{ name: 'Cost', colour: '#e5484d', value: (r) => -r.troubleCost }]} unit="points below expected" format={n1} label="Points lost in time-trouble games by rating" compact fromZero={false} />
+          <Figure title="How much worse those games score" caption="Score against the ratings in games where the player reached time trouble, minus the same band's games without it, in percentage points. Hard positions use up the clock too, so this is an association.">
+            <LineChart rows={rows} series={[{ name: 'Cost', colour: '#e5484d', value: (r) => -r.troubleCost }]} unit="percentage points worse than games without time trouble" format={n1} label="Points lost in time-trouble games by rating" compact fromZero={false} />
           </Figure>
         </div>
         <p className="mt-4 max-w-2xl text-sm leading-relaxed text-zinc-400">
@@ -537,7 +553,7 @@ export function BlitzPage(p: ImproveProps) {
       <Plans tc="blitz" plans={p.plans} />
       <Cta mode="blitz" view="behaviour" title="Does the clock cost you games?" sub="Enter your Chess.com or Lichess username: BoostElo analyses your own blitz games in your browser, from time trouble and sessions to every skill, against players at your rating." />
       <Guides tc="blitz" bands={p.bands} />
-      <Method tc="blitz" rows={rows} games={games} />
+      <Method tc="blitz" rows={rows} games={games} records={p.records} plans={p.plans} />
     </>
   )
 }
