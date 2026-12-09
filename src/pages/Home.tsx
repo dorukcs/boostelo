@@ -22,7 +22,7 @@ export function Home() {
       <h1 className="text-[clamp(1.75rem,8vw,2.25rem)] font-bold leading-tight tracking-tight text-balance sm:text-5xl sm:leading-[1.1]">
         Discover what separates your <span className="text-brand">chess</span> from the next rating level.
       </h1>
-      <p className="mt-4 text-zinc-400">Free coaching from your own Chess.com and Lichess games, in rapid and blitz.</p>
+      <p className="mt-4 text-zinc-400">Enter your Chess.com or Lichess username to see where you lose points and what to train next.</p>
 
       <form onSubmit={onSubmit} className="mt-10 space-y-3">
         <Segmented
