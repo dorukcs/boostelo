@@ -16,6 +16,7 @@ const VIEW_TITLE: Record<View, string> = {
 
 const Dashboard = lazy(() => import('./pages/Dashboard'))
 const Compare = lazy(() => import('./pages/Compare'))
+const Example = lazy(() => import('./pages/Example'))
 const Privacy = lazy(() => import('./pages/Privacy').then((m) => ({ default: m.Privacy })))
 
 export default function App() {
@@ -28,6 +29,8 @@ export default function App() {
           ? `${route.a.username} vs ${route.b.username} · Compare — BoostElo chess`
           : route.page === 'privacy'
           ? 'Privacy — BoostElo'
+          : route.page === 'example'
+          ? `Example analysis · ${VIEW_TITLE[route.view]} — BoostElo chess`
           : 'BoostElo – Analyse Your Chess Games & Find What to Practise'
   }, [route])
   return (
@@ -40,6 +43,10 @@ export default function App() {
       ) : route.page === 'compare' ? (
         <Suspense fallback={<div className="min-h-screen" />}>
           <Compare key={`${route.a.platform}/${route.a.username}/${route.b.platform}/${route.b.username}`} {...route} />
+        </Suspense>
+      ) : route.page === 'example' ? (
+        <Suspense fallback={<div className="min-h-screen" />}>
+          <Example key={route.slug} slug={route.slug} view={route.view} />
         </Suspense>
       ) : route.page === 'privacy' ? (
         <Suspense fallback={<div className="min-h-screen" />}>

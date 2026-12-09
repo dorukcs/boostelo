@@ -249,6 +249,13 @@ crawlers that don't run JavaScript see its headline; an inline script in `index.
    named only in the method note and footer, since ratings are on Lichess's scale. The build also writes `dist/sitemap.xml`
    with every page (public/sitemap.xml is only the base). Two reports, `/guides/how-to-improve-at-{rapid,blitz}-chess` (`guides/improve.ts` for the numbers per band, `guides/improvePages.tsx`), tell each game type's own story from the same pools (rapid: the opening, using the clock, tilt after two losses; blitz: time trouble first, sessions), with a training plan per Chess.com range from the gaps to players 200 higher; they link both ways with the guides and the blunder write-up. Home has four cards (Rating guides, the blunder write-up, the two reports), the player and Compare headers a "Rating guides" link, and the footer one too: plain links (full page loads)
 
+15. ✅ Example analyses: two cards under the home page's username box ("Or see an example first") open `/example/<slug>[/<page>]`,
+   a real player's dashboard from a saved snapshot (`public/examples/{rapid,blitz}.json`: profile, 100 games and their engine
+   analyses, captured in the browser with the players' agreement), so it opens at once on Skills with no fetching or engine
+   run (`lib/examples.ts` seeds the session caches and the runner). Example mode fixes the game type and count, hides Compare
+   and shows a banner leading to "Analyse my games". The owner's rapid games and a friend's blitz games; `examples.test.ts`
+   keeps the home cards' ratings in step with the files. Refresh by re-capturing a snapshot and updating `EXAMPLES`.
+
 Later (V1.1/V2): adaptive weekly plans, tactical themes, AI coach.
 
 ## Licence

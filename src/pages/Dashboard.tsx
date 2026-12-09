@@ -5,7 +5,7 @@ import { FormCard, ResultsCard } from '../components/Results'
 import { DashboardNav } from '../components/DashboardNav'
 import { Card, Logo, Segmented, StatTile } from '../components/ui'
 import { pct, PLATFORM_LABEL, possessive, shortDate, signed, signedPts } from '../lib/format'
-import { comparePath, dashboardPath, GAME_COUNTS, navigate, type GameCount, type View } from '../lib/router'
+import { comparePath, dashboardPath, examplePath, GAME_COUNTS, navigate, type GameCount, type View } from '../lib/router'
 import { useGames, useProfile } from '../lib/useGames'
 import type { Game, Platform, Profile, TimeClass } from '../types/game'
 import { setGames } from '../engine/runner'
@@ -22,12 +22,14 @@ const PathPage = lazy(() => import('./Path').then((m) => ({ default: m.Path })))
 
 const countLabel = (c: GameCount) => (c === 'all' ? 'All' : String(c))
 
-export default function Dashboard({ platform, username, view, mode, count }: {
+export default function Dashboard({ platform, username, view, mode, count, example }: {
   platform: Platform
   username: string
   view: View
   mode: TimeClass | null
   count: GameCount
+  /** A saved example player: its pages stay on /example/<slug>, and the game type and count are fixed. */
+  example?: { slug: string; capturedAt: number }
 }) {
   const profileState = useProfile(platform, username)
   const profile = profileState.kind === 'ready' ? profileState.profile : null
@@ -37,7 +39,7 @@ export default function Dashboard({ platform, username, view, mode, count }: {
   const games = useGames(platform, username, active, count)
 
   const path = (next: { view?: View; mode?: TimeClass; count?: GameCount }) =>
-    dashboardPath(platform, username, {
+    example ? examplePath(example.slug, next.view ?? view) : dashboardPath(platform, username, {
       view: next.view ?? view,
       mode: next.mode ?? active,
       count: next.count ?? count,
@@ -61,7 +63,7 @@ export default function Dashboard({ platform, username, view, mode, count }: {
               Rating guides
             </a>
             <button onClick={() => navigate('/')} className="text-sm text-zinc-400 transition hover:text-zinc-100">
-              Change player
+              {example ? 'Your games' : 'Change player'}
             </button>
           </div>
         </div>
@@ -71,7 +73,9 @@ export default function Dashboard({ platform, username, view, mode, count }: {
         {profileState.kind === 'loading' && <Loading progress={null} platform={platform} count={count} player={username} />}
         {profile && active && (
           <>
+            {example && <ExampleBanner capturedAt={example.capturedAt} />}
             <PlayerHeader
+              example={!!example}
               profile={profile}
               platform={platform}
               active={active}
@@ -94,7 +98,9 @@ export default function Dashboard({ platform, username, view, mode, count }: {
               ) : (
                 <>
                   <p className="mb-4 text-sm text-zinc-400">
-                    {games.complete
+                    {example
+                      ? `An example: ${possessive(profile.username)} last ${games.games.length.toLocaleString()} ${active} games.`
+                      : games.complete
                       ? `Analysing all ${games.games.length.toLocaleString()} of ${possessive(profile.username)} ${active} games.`
                       : `Analysing ${possessive(profile.username)} last ${games.games.length.toLocaleString()} ${active} games.`}
                   </p>
@@ -133,6 +139,7 @@ export default function Dashboard({ platform, username, view, mode, count }: {
                       platform={platform}
                       active={active}
                       href={(v) => path({ view: v })}
+                      example={!!example}
                     />
                   )}
                 </>
@@ -144,7 +151,8 @@ export default function Dashboard({ platform, username, view, mode, count }: {
   )
 }
 
-function PlayerHeader({ profile, platform, active, count, onMode, onCount }: {
+function PlayerHeader({ profile, platform, active, count, onMode, onCount, example }: {
+  example: boolean
   profile: Profile
   platform: Platform
   active: TimeClass
@@ -158,6 +166,11 @@ function PlayerHeader({ profile, platform, active, count, onMode, onCount }: {
         <h1 className="mt-1 text-3xl font-bold tracking-tight">{profile.username}</h1>
         <p className="mt-1 text-sm text-zinc-400">{PLATFORM_LABEL[platform]}</p>
       </div>
+      {example ? (
+        <p className="text-sm text-zinc-400">
+          {active === 'rapid' ? 'Rapid' : 'Blitz'} · rated {profile.modes[active].rating ?? '–'} · last {String(count)} games
+        </p>
+      ) : (
       <div className="flex flex-wrap items-center gap-3">
         <Segmented
           label="Game type"
@@ -179,12 +192,32 @@ function PlayerHeader({ profile, platform, active, count, onMode, onCount }: {
           />
         </div>
       </div>
+      )}
+    </div>
+  )
+}
+
+/** Above a saved example: what it is, and the way to the visitor's own games. */
+function ExampleBanner({ capturedAt }: { capturedAt: number }) {
+  return (
+    <div className="mb-6 flex flex-col gap-3 rounded-xl border border-brand/30 bg-zinc-900 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+      <p className="text-sm text-zinc-300">
+        <span className="font-semibold text-brand">Example analysis.</span> A real player's games, saved{' '}
+        {shortDate(capturedAt)} with their permission. Every page works; yours takes about a minute.
+      </p>
+      <button
+        onClick={() => navigate('/')}
+        className="shrink-0 rounded-lg bg-brand px-4 py-2 text-sm font-semibold text-zinc-950 transition hover:bg-brand-hover"
+      >
+        Analyse my games →
+      </button>
     </div>
   )
 }
 
 
-function Overview({ games, profile, platform, active, href }: {
+function Overview({ games, profile, platform, active, href, example }: {
+  example: boolean
   games: Game[]
   profile: Profile
   platform: Platform
@@ -232,7 +265,7 @@ function Overview({ games, profile, platform, active, href }: {
 
       <SkillCard player={profile.username} games={games} skillsHref={href('skills')} analysisHref={href('analysis')} puzzlesHref={href('puzzles')} />
 
-      <CompareBox me={{ platform, username: profile.username }} active={active} />
+      {!example && <CompareBox me={{ platform, username: profile.username }} active={active} />}
     </div>
   )
 }

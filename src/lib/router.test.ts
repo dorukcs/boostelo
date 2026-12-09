@@ -1,7 +1,15 @@
 import { describe, expect, it } from 'vitest'
-import { comparePath, dashboardPath, DEFAULT_COUNT, parseRoute } from './router'
+import { comparePath, dashboardPath, DEFAULT_COUNT, examplePath, parseRoute } from './router'
 
 describe('parseRoute', () => {
+  it('reads a saved example and its page', () => {
+    expect(parseRoute('/example/rapid/skills', '')).toEqual({ page: 'example', slug: 'rapid', view: 'skills' })
+    expect(parseRoute('/example/blitz', '')).toEqual({ page: 'example', slug: 'blitz', view: 'overview' })
+    expect(parseRoute('/example/Bad_Slug', '')).toEqual({ page: 'home' })
+    expect(examplePath('rapid', 'skills')).toBe('/example/rapid/skills')
+    expect(examplePath('rapid')).toBe('/example/rapid')
+  })
+
   it('reads platform, username, mode and game count', () => {
     expect(parseRoute('/lichess/Some_User', '?mode=blitz&games=500')).toEqual({
       page: 'dashboard',

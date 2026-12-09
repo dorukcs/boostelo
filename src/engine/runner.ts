@@ -179,6 +179,12 @@ export async function setGames(games: Game[], auto = AUTO_GAMES): Promise<void> 
   }
 }
 
+/** Adds analyses known in advance (a saved example's), so the engines skip those games. */
+export function seedAnalyses(analyses: Iterable<[string, GameAnalysis]>): void {
+  for (const [id, a] of analyses) results.set(id, a)
+  update()
+}
+
 /** Starts or resumes the engines. From 'waiting' (the player asked for more), every selected game. */
 export function start(): void {
   if (running) return
