@@ -203,7 +203,7 @@ function ExampleBanner({ capturedAt }: { capturedAt: number }) {
     <div className="mb-6 flex flex-col gap-3 rounded-xl border border-brand/30 bg-zinc-900 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
       <p className="text-sm text-zinc-300">
         <span className="font-semibold text-brand">Example analysis.</span> A real player's games, saved{' '}
-        {shortDate(capturedAt)} with their permission. Every page works; yours takes about a minute.
+        {shortDate(capturedAt)} with their permission. Explore this saved analysis, or enter your username to analyse your own games.
       </p>
       <button
         onClick={() => navigate('/')}
