@@ -6,7 +6,7 @@ import type { ReactNode } from 'react'
 import { SKILL } from '../lib/skills'
 import type { TimeClass } from '../types/game'
 import type { BandGuide, SkillGap } from './data'
-import { bandPath, n0, n1, pct, TC } from './text'
+import { bandPath, IMPROVE_PATH, n0, n1, pct, TC } from './text'
 
 const LEVEL = '#a1a1aa'
 const TARGET = '#00d58c'
@@ -67,11 +67,11 @@ export function Shell({ children, back }: { children: ReactNode; back: string })
   )
 }
 
-function Eyebrow({ children }: { children: ReactNode }) {
+export function Eyebrow({ children }: { children: ReactNode }) {
   return <p className="text-xs font-semibold uppercase tracking-[0.14em] text-brand">{children}</p>
 }
 
-function Section({ title, sub, children }: { title: string; sub?: ReactNode; children: ReactNode }) {
+export function Section({ title, sub, children }: { title: string; sub?: ReactNode; children: ReactNode }) {
   return (
     <section className="mt-14">
       <h2 className="text-2xl font-bold tracking-tight text-balance">{title}</h2>
@@ -82,12 +82,13 @@ function Section({ title, sub, children }: { title: string; sub?: ReactNode; chi
 }
 
 /** The call to action: a username box that opens the player's dashboard. */
-export function Cta({ mode, title, sub }: { mode: TimeClass; title: string; sub: string }) {
+/** `view` opens that dashboard page (skills, behaviour) instead of the overview. */
+export function Cta({ mode, title, sub, view }: { mode: TimeClass; title: string; sub: string; view?: string }) {
   return (
     <section className="mt-16 overflow-hidden rounded-2xl border border-brand/30 bg-zinc-900 p-6 sm:p-8">
       <h2 className="text-2xl font-bold tracking-tight text-balance">{title}</h2>
       <p className="mt-2 max-w-xl text-zinc-400">{sub}</p>
-      <form data-cta data-mode={mode} className="mt-6 space-y-3">
+      <form data-cta data-mode={mode} data-view={view} className="mt-6 space-y-3">
         <div className="inline-flex rounded-lg border border-zinc-800 bg-zinc-950 p-1 text-sm">
           {[
             ['chesscom', 'Chess.com'],
@@ -126,7 +127,7 @@ export function Cta({ mode, title, sub }: { mode: TimeClass; title: string; sub:
 // The back link returns to the page the visitor came from on this site, else to its fallback.
 export const BACK_SCRIPT = `var r=document.referrer;if(r&&r.indexOf(location.origin+'/')===0&&r!==location.href&&history.length>1)document.querySelectorAll('a[data-back]').forEach(function(a){a.addEventListener('click',function(e){e.preventDefault();history.back()})})`
 
-export const CTA_SCRIPT = `document.querySelectorAll('form[data-cta]').forEach(function(f){f.addEventListener('submit',function(e){e.preventDefault();var u=f.username.value.trim();if(!u){f.username.focus();return}location.href='/'+f.platform.value+'/'+encodeURIComponent(u)+'?mode='+f.dataset.mode})})`
+export const CTA_SCRIPT = `document.querySelectorAll('form[data-cta]').forEach(function(f){f.addEventListener('submit',function(e){e.preventDefault();var u=f.username.value.trim();if(!u){f.username.focus();return}location.href='/'+f.platform.value+'/'+encodeURIComponent(u)+(f.dataset.view?'/'+f.dataset.view:'')+'?mode='+f.dataset.mode})})`
 
 /* ------------------------------------------------------------------------------------------------
  * Charts
@@ -158,7 +159,7 @@ const GAP_NAME: Record<string, string> = {
 }
 const GAP_UNIT: Record<string, string> = { missed: 'per 100 chances' }
 
-function TcLegend() {
+export function TcLegend() {
   return (
     <div className="mb-3 flex gap-4 text-xs text-zinc-400">
       <span className="flex items-center gap-1.5">
@@ -382,6 +383,12 @@ export function BandPage({ g, bands, other, curve }: {
           <p className="mt-3 text-sm text-zinc-400">
             Why do players blunder at all? <a href={BLUNDER_PATH} className="text-brand hover:text-brand-hover">We modelled 8 million moves to find out →</a>
           </p>
+          <p className="mt-1 text-sm text-zinc-400">
+            The whole picture for {g.timeClass}, from beginner to expert:{' '}
+            <a href={IMPROVE_PATH[g.timeClass]} className="text-brand hover:text-brand-hover">
+              how to improve at {g.timeClass} chess →
+            </a>
+          </p>
         </Section>
       )}
 
@@ -501,6 +508,19 @@ export function IndexPage({ rapid, blitz, curves }: {
         <p className="text-center text-xs text-zinc-500">Blunders per 100 moves, by Chess.com rating</p>
         </div>
       </a>
+
+      <div className="mt-3 grid gap-3 sm:grid-cols-2">
+        {(['rapid', 'blitz'] as const).map((tc) => (
+          <a key={tc} href={IMPROVE_PATH[tc]} className="group rounded-2xl border border-zinc-800 bg-zinc-900 p-5 transition-colors hover:border-zinc-600">
+            <Eyebrow>Report</Eyebrow>
+            <p className="mt-2 text-lg font-semibold">How to improve at {tc} chess</p>
+            <p className="mt-1 text-sm text-zinc-400">
+              {tc === 'rapid' ? 'What changes from rating to rating, and a training plan for yours.' : 'Why the clock decides so many blitz games, and a training plan for your rating.'}
+            </p>
+            <p className="mt-3 text-sm font-semibold text-brand group-hover:text-brand-hover">Read it →</p>
+          </a>
+        ))}
+      </div>
 
       {(
         [
@@ -692,6 +712,19 @@ export function BlunderPage({ r, curves }: { r: BlunderResearch; curves: Record<
         title="When do you blunder?"
         sub="BoostElo runs this model on your own games, in your browser, and shows where you blunder more or less than players at your rating would in the same positions."
       />
+
+      <div className="mt-14 grid gap-3 sm:grid-cols-2">
+        {(['rapid', 'blitz'] as const).map((tc) => (
+          <a key={tc} href={IMPROVE_PATH[tc]} className="group rounded-2xl border border-zinc-800 bg-zinc-900 p-5 transition-colors hover:border-zinc-600">
+            <Eyebrow>Report</Eyebrow>
+            <p className="mt-2 text-lg font-semibold">How to improve at {tc} chess</p>
+            <p className="mt-1 text-sm text-zinc-400">
+              {tc === 'rapid' ? 'What changes from rating to rating, and a training plan for yours.' : 'Why the clock decides so many blitz games, and a training plan for your rating.'}
+            </p>
+            <p className="mt-3 text-sm font-semibold text-brand group-hover:text-brand-hover">Read it →</p>
+          </a>
+        ))}
+      </div>
 
       <section className="mt-14 rounded-2xl border border-zinc-800/70 p-5 text-sm leading-relaxed text-zinc-400">
         <h2 className="font-semibold text-zinc-200">How the model works</h2>

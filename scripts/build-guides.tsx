@@ -7,6 +7,8 @@ import type { ReactNode } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import type { BenchmarkData } from '../src/analytics/benchmarks'
 import { blunderCurve, guideBands, type BlunderReference } from '../src/guides/data'
+import { improveDescription, improveRows, plans, pooled } from '../src/guides/improve'
+import { BlitzPage, RapidPage } from '../src/guides/improvePages'
 import {
   BandPage,
   BLUNDER_DESCRIPTION,
@@ -19,7 +21,7 @@ import {
   Shell,
   type BlunderResearch,
 } from '../src/guides/pages'
-import { bandDescription, bandPath, bandTitle } from '../src/guides/text'
+import { bandDescription, bandPath, bandTitle, IMPROVE_PATH, IMPROVE_TITLE } from '../src/guides/text'
 
 const SITE = 'https://boostelo.app'
 const DIST = 'dist'
@@ -50,8 +52,9 @@ function page(path: string, title: string, description: string, body: ReactNode)
 
 const ref = json<BlunderReference>('public/blunders/reference.json')
 const research = json<BlunderResearch>('research/blunders/results.json')
-const rapid = guideBands(json<BenchmarkData>('public/benchmarks/rapid.json'), ref, 'rapid')
-const blitz = guideBands(json<BenchmarkData>('public/benchmarks/blitz.json'), ref, 'blitz')
+const bench = { rapid: json<BenchmarkData>('public/benchmarks/rapid.json'), blitz: json<BenchmarkData>('public/benchmarks/blitz.json') }
+const rapid = guideBands(bench.rapid, ref, 'rapid')
+const blitz = guideBands(bench.blitz, ref, 'blitz')
 const curves = { rapid: blunderCurve(ref, 'rapid'), blitz: blunderCurve(ref, 'blitz') }
 
 const urls = [`${SITE}/`]
@@ -64,6 +67,24 @@ urls.push(
   ),
 )
 urls.push(page(BLUNDER_PATH, BLUNDER_TITLE, BLUNDER_DESCRIPTION, <BlunderPage r={research} curves={curves} />))
+// The "How to improve" reports.
+for (const tc of ['rapid', 'blitz'] as const) {
+  const rows = improveRows(bench[tc], ref, tc)
+  // Each band counts a game once per player in it, so the games themselves are about half that.
+  const games = Math.floor(rows.reduce((a, r) => a + r.games, 0) / 2 / 1000) * 1000
+  const other = tc === 'rapid' ? 'blitz' : 'rapid'
+  const props = {
+    tc,
+    rows,
+    games,
+    plans: plans(bench[tc], ref, tc, rows),
+    session: pooled(bench[tc], 'session'),
+    after: pooled(bench[tc], 'after'),
+    otherLosses: pooled(bench[other], 'after').find((a) => a.label === 'After 2+ losses in a row'),
+    bands: (tc === 'rapid' ? rapid : blitz).map((g) => g.cc),
+  }
+  urls.push(page(IMPROVE_PATH[tc], IMPROVE_TITLE[tc], improveDescription(tc, rows, games), tc === 'rapid' ? <RapidPage {...props} /> : <BlitzPage {...props} />))
+}
 for (const [list, other] of [
   [rapid, blitz],
   [blitz, rapid],
