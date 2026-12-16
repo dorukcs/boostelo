@@ -4,6 +4,49 @@ import { EXAMPLES } from '../lib/examples'
 import { dashboardPath, DEFAULT_COUNT, examplePath, followLink, GAME_COUNTS, navigate, type GameCount } from '../lib/router'
 import type { Platform } from '../types/game'
 
+const STEPS = [
+  { title: 'Enter your username', text: 'From Chess.com or Lichess. No account or password needed.' },
+  { title: 'Your games are analysed', text: 'Stockfish, the chess engine, checks every move inside your browser. Nothing is uploaded.' },
+  { title: 'See what to train', text: 'Your weakest skill, how you compare with players 200 points higher, and puzzles from your own games.' },
+]
+
+const FAQ = [
+  {
+    q: 'What is BoostElo?',
+    a: 'A free coach for your online chess. It looks through your recent games, finds the mistakes that cost you the most points, compares you with players rated a little higher, and gives you practice built from your own positions.',
+  },
+  {
+    q: 'What are Chess.com and Lichess?',
+    a: 'The two biggest websites for playing chess online. Chess.com is the largest; Lichess is free and run by a charity. BoostElo works with either: choose the site where you play and enter your username there.',
+  },
+  {
+    q: 'What are rapid and blitz?',
+    a: 'They describe how much time each player has. Blitz games are fast, roughly 3 to 10 minutes each. Rapid games are slower, about 10 minutes or more each. BoostElo starts with the one you play most, and you can switch between them on your results.',
+  },
+  {
+    q: 'Why is my rating different on each site, or in rapid and blitz?',
+    a: 'Each site and each time control has its own rating pool, so the numbers are not interchangeable. Lichess ratings usually run a few hundred points higher than Chess.com ratings for the same player. BoostElo always compares you with players on your own site and time control.',
+  },
+  {
+    q: 'How long does the analysis take?',
+    a: 'It depends on your device and how many games you choose. Your results appear straight away and fill in as each game is analysed. Keep the tab open and in front: browsers slow it right down in the background. Games are only analysed once, so a second visit is much quicker.',
+  },
+  {
+    q: 'Do I need an account? Is my data private?',
+    a: 'No account, no sign-up and no cookies. Your browser downloads your public games directly from Chess.com or Lichess and analyses them on your own device; nothing is sent to BoostElo.',
+  },
+  {
+    q: 'Where do I start once my games are analysed?',
+    a: 'Open the Skills tab. It lists your weaknesses in the order to train them, shows how players 200 points higher do on each, and has a button to start practice made from your own games.',
+  },
+]
+
+const FAQ_SCHEMA = JSON.stringify({
+  '@context': 'https://schema.org',
+  '@type': 'FAQPage',
+  mainEntity: FAQ.map((f) => ({ '@type': 'Question', name: f.q, acceptedAnswer: { '@type': 'Answer', text: f.a } })),
+})
+
 export function Home() {
   const [platform, setPlatform] = useState<Platform>('chesscom')
   const [username, setUsername] = useState('')
@@ -66,6 +109,25 @@ export function Home() {
         </div>
         <p className="pt-2 text-xs text-zinc-500">Free · No sign-up · Uses public game data only</p>
       </form>
+
+      <section aria-labelledby="how" className="mt-10">
+        <h2 id="how" className="text-xs font-semibold uppercase tracking-[0.14em] text-brand">
+          How it works
+        </h2>
+        <ol className="mt-3 grid gap-3 sm:grid-cols-3">
+          {STEPS.map((step, i) => (
+            <li key={step.title} className="flex gap-3 rounded-xl border border-zinc-800 bg-zinc-900/60 px-4 py-3 sm:block sm:p-4">
+              <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-brand/15 text-xs font-bold text-brand" aria-hidden="true">
+                {i + 1}
+              </span>
+              <div>
+                <p className="font-semibold text-zinc-100 sm:mt-2">{step.title}</p>
+                <p className="mt-0.5 text-sm text-zinc-400 sm:mt-1">{step.text}</p>
+              </div>
+            </li>
+          ))}
+        </ol>
+      </section>
 
       <section aria-labelledby="examples" className="mt-8">
         <h2 id="examples" className="text-sm text-zinc-400">
@@ -130,6 +192,33 @@ export function Home() {
           <p className="mt-3 text-sm font-semibold text-brand group-hover:text-brand-hover">Read it →</p>
         </a>
       </div>
+
+      <section aria-labelledby="faq" className="mt-14">
+        <h2 id="faq" className="text-xl font-bold tracking-tight text-zinc-100">
+          Questions
+        </h2>
+        <div className="mt-4 divide-y divide-zinc-800 rounded-xl border border-zinc-800 bg-zinc-900/60">
+          {FAQ.map((f) => (
+            <details key={f.q} className="group px-4 py-3">
+              <summary className="flex cursor-pointer list-none items-center justify-between gap-3 font-medium text-zinc-100 marker:hidden [&::-webkit-details-marker]:hidden">
+                {f.q}
+                <span className="shrink-0 text-brand transition-transform group-open:rotate-45" aria-hidden="true">
+                  +
+                </span>
+              </summary>
+              <p className="mt-2 text-sm leading-relaxed text-zinc-400">{f.a}</p>
+            </details>
+          ))}
+        </div>
+        <p className="mt-3 text-sm text-zinc-500">
+          More detail on what is kept in your browser:{' '}
+          <a href="/privacy" onClick={(ev) => followLink(ev, '/privacy')} className="text-brand hover:text-brand-hover">
+            Privacy
+          </a>
+          .
+        </p>
+      </section>
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: FAQ_SCHEMA }} />
     </main>
   )
 }
