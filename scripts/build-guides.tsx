@@ -25,6 +25,8 @@ import { bandDescription, bandPath, bandTitle, IMPROVE_PATH, IMPROVE_TITLE } fro
 import { TOOLS } from '../src/guides/toolData'
 import { ToolLanding } from '../src/guides/tools'
 import { Home } from '../src/pages/Home'
+import { sendVisit } from '../src/lib/track'
+import { STATS_BODY, STATS_SCRIPT } from '../src/guides/stats'
 
 const SITE = 'https://boostelo.app'
 const DIST = 'dist'
@@ -45,7 +47,7 @@ function page(path: string, title: string, description: string, body: ReactNode,
 <meta property="og:type" content="article" /><meta property="og:site_name" content="BoostElo" /><meta property="og:title" content="${esc(title)}" />
 <meta property="og:description" content="${esc(description)}" /><meta property="og:url" content="${url}" /><meta property="og:image" content="${SITE}/icon-512.png" />
 <meta name="twitter:card" content="summary" /><meta name="theme-color" content="#09090b" />${icons}${css}</head>
-<body class="bg-zinc-950">${renderToStaticMarkup(<Shell back={back}>{body}</Shell>)}<script>${BACK_SCRIPT};${CTA_SCRIPT}</script></body></html>`
+<body class="bg-zinc-950">${renderToStaticMarkup(<Shell back={back}>{body}</Shell>)}<script>${BACK_SCRIPT};${CTA_SCRIPT};(${String(sendVisit)})()</script></body></html>`
   // /guides/ is a folder index; every other page is a .html file, served without the extension.
   const file = path.endsWith('/') ? `${DIST}${path}index.html` : `${DIST}${path}.html`
   mkdirSync(dirname(file), { recursive: true })
@@ -135,6 +137,12 @@ writeFileSync(
   `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map((u) => `  <url><loc>${u}</loc></url>`).join('\n')}\n</urlset>\n`,
 )
 console.log(`Guides: ${urls.length - 2} pages (${rapid.length} rapid, ${blitz.length} blitz bands)`)
+
+// The owner's private stats page: not in the sitemap, and hidden from search engines.
+writeFileSync(
+  `${DIST}/stats.html`,
+  `<!doctype html><html lang="en-GB"><head><meta charset="UTF-8" /><meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="robots" content="noindex, nofollow" /><title>Stats | BoostElo</title>${icons}${css}</head><body class="bg-zinc-950">${STATS_BODY}<script>(${STATS_SCRIPT})()</script></body></html>`,
+)
 
 // The home page, rendered into index.html, so search engines that don't run JavaScript still see its
 // headline. React replaces it on load. index.html also serves the app's other addresses, which hide it

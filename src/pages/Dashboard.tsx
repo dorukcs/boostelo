@@ -8,7 +8,8 @@ import { pct, PLATFORM_LABEL, possessive, shortDate, signed, signedPts } from '.
 import { comparePath, dashboardPath, examplePath, GAME_COUNTS, navigate, type GameCount, type View } from '../lib/router'
 import { useGames, useProfile } from '../lib/useGames'
 import type { Game, Platform, Profile, TimeClass } from '../types/game'
-import { setGames } from '../engine/runner'
+import { setGames, useAnalysis } from '../engine/runner'
+import { track } from '../lib/track'
 import { Analysis } from './Analysis'
 import { Openings } from './Openings'
 import { BehaviourPage } from './Behaviour'
@@ -51,6 +52,16 @@ export default function Dashboard({ platform, username, view, mode, count, examp
   useEffect(() => {
     if (ready) void setGames(ready)
   }, [ready])
+
+  // Anonymous usage counts (lib/track.ts): a player's analysis started, and 20 games analysed, enough for skills.
+  const { results } = useAnalysis()
+  const analysed = ready ? ready.filter((g) => results.has(g.id)).length : 0
+  const player = `${platform}/${username.toLowerCase()}/${active}`
+  useEffect(() => {
+    if (example || !profile || !active) return
+    track('start', player, { platform, mode: active })
+    if (analysed >= 20) track('done', player, { platform, mode: active })
+  }, [example, profile, active, analysed, player, platform])
 
   return (
     <div className="min-h-screen">

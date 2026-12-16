@@ -2,11 +2,13 @@ import { useEffect, useState } from 'react'
 import { Logo } from '../components/ui'
 import { loadExample, type ExampleData } from '../lib/examples'
 import { navigate, type View } from '../lib/router'
+import { track } from '../lib/track'
 import Dashboard from './Dashboard'
 
 /** A saved example player's dashboard: loads the snapshot, then shows it like any player's. */
 export default function Example({ slug, view }: { slug: string; view: View }) {
   const [state, setState] = useState<{ slug: string; data: ExampleData | null; error: string | null }>({ slug, data: null, error: null })
+  useEffect(() => track('example', slug), [slug])
   useEffect(() => {
     let live = true
     loadExample(slug).then(

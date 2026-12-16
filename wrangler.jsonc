@@ -2,12 +2,17 @@
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "boostelo",
   "compatibility_date": "2026-12-07",
-  // Static site only: no Worker script, Cloudflare serves the built files.
+  // Cloudflare serves the built files; only /api/* runs the Worker (anonymous usage counts, see worker/index.ts).
+  "main": "worker/index.ts",
   "assets": {
     "directory": "./dist",
+    "binding": "ASSETS",
+    "run_worker_first": ["/api/*"],
     // Unknown paths fall back to index.html, so client-side routes work.
     "not_found_handling": "single-page-application"
   },
+  "d1_databases": [{ "binding": "DB", "database_name": "boostelo-events", "database_id": "8bbf1a57-9d55-47f1-ac34-849460af6a2d", "migrations_dir": "migrations" }],
+  "observability": { "enabled": false },
   "routes": [
     { "pattern": "boostelo.app", "custom_domain": true },
     { "pattern": "www.boostelo.app", "custom_domain": true }
