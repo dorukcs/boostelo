@@ -11,11 +11,11 @@ export const TC: Record<TimeClass, string> = { rapid: 'Rapid', blitz: 'Blitz' }
 export const bandPath = (tc: TimeClass, cc: number) => `/guides/${tc}/${cc}`
 
 export function bandTitle(g: BandGuide): string {
-  return `${TC[g.timeClass]} chess at ${g.cc} on Chess.com: what ${g.ccTarget}s do better`
+  return `Rated ${g.cc} on Chess.com? How to reach ${g.ccTarget} in ${g.timeClass}`
 }
 
 export function bandDescription(g: BandGuide): string {
-  return `From ${n0(g.games)} ${g.timeClass} chess games: players rated about ${g.cc} on Chess.com make ${n1((g.all.level * g.movesPerGame) / 100)} mistakes a game, ${g.ccTarget}s ${n1((g.all.target * g.movesPerGame) / 100)} in the same positions. Where the gap is, and what to practise.`
+  return `At about ${g.cc} on Chess.com, players make ${n1((g.all.level * g.movesPerGame) / 100)} mistakes a ${g.timeClass} game; ${g.ccTarget}s make ${n1((g.all.target * g.movesPerGame) / 100)} in the same positions. See the gap and what to practise.`
 }
 
 

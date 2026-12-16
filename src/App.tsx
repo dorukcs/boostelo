@@ -31,7 +31,7 @@ export default function App() {
           ? 'Privacy — BoostElo'
           : route.page === 'example'
           ? `Example analysis · ${VIEW_TITLE[route.view]} — BoostElo chess`
-          : 'BoostElo – Analyse Your Chess Games & Find What to Practise'
+          : 'Free Chess Game Analysis: Find Your Weaknesses | BoostElo'
   }, [route])
   return (
     <>
