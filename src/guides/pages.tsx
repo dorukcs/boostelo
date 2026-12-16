@@ -345,10 +345,13 @@ export function BandPage({ g, bands, other, curve }: {
           {TC[g.timeClass]} chess at {g.cc}: what <span className="text-brand">{g.ccTarget}s</span> do better
         </h1>
         <p className="mt-5 max-w-2xl text-lg text-zinc-400">
-          We compared {n0(g.games)} {g.timeClass} games by players rated about {g.cc} on Chess.com with{' '}
-          {n0(g.targetGames)} by players rated about {g.ccTarget}, in the same kinds of positions. The {g.ccTarget}s make{' '}
-          <span className="text-zinc-100">{pct(fewer)} fewer mistakes</span>: about{' '}
-          {g.all.perGame.toFixed(1)} fewer a game.
+          <span className="font-semibold text-zinc-100">Is {g.cc} good?</span> That depends on who you compare it with. What the
+          games can show is the gap to the next level: players rated about {g.ccTarget} make{' '}
+          <span className="text-zinc-100">{pct(fewer)} fewer mistakes</span>, about {g.all.perGame.toFixed(1)} fewer a game.
+        </p>
+        <p className="mt-3 max-w-2xl text-zinc-400">
+          From {n0(g.games)} {g.timeClass} games by players rated about {g.cc} on Chess.com and {n0(g.targetGames)} by players
+          rated about {g.ccTarget}, compared in the same kinds of positions.
         </p>
       </div>
 

@@ -12,7 +12,15 @@ export const bandPath = (tc: TimeClass, cc: number) => `/guides/${tc}/${cc}`
 
 export function bandTitle(g: BandGuide): string {
   // Titles only say "Elo": it's the word people search, and Google bolds it in results. Copy says "rating".
-  return `${g.cc} Elo on Chess.com? How to reach ${g.ccTarget} in ${g.timeClass}`
+  return `Is ${g.cc} Elo good in ${g.timeClass}? What ${n0(guideGamesAtLeast(g))}+ games reveal`
+}
+
+/** A floor on the distinct games behind a guide: each band counts a game once per player in it, so a game
+ *  can count twice across the two bands. Rounded down to the thousand (hundred below 10,000). */
+export function guideGamesAtLeast(g: BandGuide): number {
+  const games = (g.games + g.targetGames) / 2
+  const step = games >= 10000 ? 1000 : 100
+  return Math.floor(games / step) * step
 }
 
 export function bandDescription(g: BandGuide): string {
