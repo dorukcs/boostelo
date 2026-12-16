@@ -22,6 +22,8 @@ import {
   type BlunderResearch,
 } from '../src/guides/pages'
 import { bandDescription, bandPath, bandTitle, IMPROVE_PATH, IMPROVE_TITLE } from '../src/guides/text'
+import { TOOLS } from '../src/guides/toolData'
+import { ToolLanding } from '../src/guides/tools'
 import { Home } from '../src/pages/Home'
 
 const SITE = 'https://boostelo.app'
@@ -36,14 +38,14 @@ const icons = [...built.matchAll(/<link rel="(?:icon|apple-touch-icon|manifest)"
 
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;')
 
-function page(path: string, title: string, description: string, body: ReactNode) {
+function page(path: string, title: string, description: string, body: ReactNode, back = path === '/guides/' ? '/' : '/guides/') {
   const url = `${SITE}${path}`
   const html = `<!doctype html><html lang="en-GB"><head><meta charset="UTF-8" /><meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>${esc(title)} | BoostElo</title><meta name="description" content="${esc(description)}" /><link rel="canonical" href="${url}" />
 <meta property="og:type" content="article" /><meta property="og:site_name" content="BoostElo" /><meta property="og:title" content="${esc(title)}" />
 <meta property="og:description" content="${esc(description)}" /><meta property="og:url" content="${url}" /><meta property="og:image" content="${SITE}/icon-512.png" />
 <meta name="twitter:card" content="summary" /><meta name="theme-color" content="#09090b" />${icons}${css}</head>
-<body class="bg-zinc-950">${renderToStaticMarkup(<Shell back={path === '/guides/' ? '/' : '/guides/'}>{body}</Shell>)}<script>${BACK_SCRIPT};${CTA_SCRIPT}</script></body></html>`
+<body class="bg-zinc-950">${renderToStaticMarkup(<Shell back={back}>{body}</Shell>)}<script>${BACK_SCRIPT};${CTA_SCRIPT}</script></body></html>`
   // /guides/ is a folder index; every other page is a .html file, served without the extension.
   const file = path.endsWith('/') ? `${DIST}${path}index.html` : `${DIST}${path}.html`
   mkdirSync(dirname(file), { recursive: true })
@@ -101,6 +103,8 @@ for (const [list, other] of [
     )
   }
 }
+// Landing pages for searches that want the tool itself.
+for (const t of TOOLS) urls.push(page(t.path, t.title, t.description, <ToolLanding t={t} />, '/'))
 urls.push(`${SITE}/privacy`)
 
 // The first guides (live for a few hours) used Lichess ratings in their addresses: send each old

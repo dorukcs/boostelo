@@ -11,7 +11,8 @@ export const TC: Record<TimeClass, string> = { rapid: 'Rapid', blitz: 'Blitz' }
 export const bandPath = (tc: TimeClass, cc: number) => `/guides/${tc}/${cc}`
 
 export function bandTitle(g: BandGuide): string {
-  return `Rated ${g.cc} on Chess.com? How to reach ${g.ccTarget} in ${g.timeClass}`
+  // Titles only say "Elo": it's the word people search, and Google bolds it in results. Copy says "rating".
+  return `${g.cc} Elo on Chess.com? How to reach ${g.ccTarget} in ${g.timeClass}`
 }
 
 export function bandDescription(g: BandGuide): string {

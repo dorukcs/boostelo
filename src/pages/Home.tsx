@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { Logo, Segmented } from '../components/ui'
+import { TOOL_LINKS } from '../guides/toolData'
 import { EXAMPLES } from '../lib/examples'
 import { dashboardPath, DEFAULT_COUNT, examplePath, followLink, GAME_COUNTS, navigate, type GameCount } from '../lib/router'
 import type { Platform } from '../types/game'
@@ -192,6 +193,15 @@ export function Home() {
           <p className="mt-3 text-sm font-semibold text-brand group-hover:text-brand-hover">Read it →</p>
         </a>
       </div>
+
+      <nav aria-label="Free tools" className="mt-6 flex flex-wrap items-center gap-2 text-sm">
+        <span className="text-zinc-500">Free tools:</span>
+        {TOOL_LINKS.map((t) => (
+          <a key={t.path} href={t.path} className="rounded-lg border border-zinc-800 px-3 py-1 text-zinc-300 hover:border-brand/60 hover:text-zinc-100">
+            {t.short}
+          </a>
+        ))}
+      </nav>
 
       <section aria-labelledby="faq" className="mt-14">
         <h2 id="faq" className="text-xl font-bold tracking-tight text-zinc-100">

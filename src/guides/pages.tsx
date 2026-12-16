@@ -83,10 +83,19 @@ export function Section({ title, sub, children }: { title: string; sub?: ReactNo
 
 /** The call to action: a username box that opens the player's dashboard. */
 /** `view` opens that dashboard page (skills, behaviour) instead of the overview. */
-/** A username box. `mode` is the game type it opens; with `chooseMode` the visitor picks rapid or blitz, starting from `mode`. */
-export function Cta({ mode, title, sub, view, chooseMode }: { mode: TimeClass; title: string; sub: string; view?: string; chooseMode?: boolean }) {
+/** A username box. `mode` is the game type it opens (none: the dashboard picks the one played most); with
+ *  `chooseMode` the visitor picks rapid or blitz, starting from `mode`. `top` sits it just under a page's intro. */
+export function Cta({ mode, title, sub, view, chooseMode, button = 'See how you compare →', top }: {
+  mode?: TimeClass
+  title: string
+  sub: string
+  view?: string
+  chooseMode?: boolean
+  button?: string
+  top?: boolean
+}) {
   return (
-    <section className="mt-16 overflow-hidden rounded-2xl border border-brand/30 bg-zinc-900 p-6 sm:p-8">
+    <section className={`${top ? 'mt-8' : 'mt-16'} overflow-hidden rounded-2xl border border-brand/30 bg-zinc-900 p-6 sm:p-8`}>
       <h2 className="text-2xl font-bold tracking-tight text-balance">{title}</h2>
       <p className="mt-2 max-w-xl text-zinc-400">{sub}</p>
       <form data-cta data-mode={mode} data-view={view} className="mt-6 space-y-3">
@@ -133,7 +142,7 @@ export function Cta({ mode, title, sub, view, chooseMode }: { mode: TimeClass; t
             className="flex-1 rounded-lg border border-zinc-800 bg-zinc-950 px-4 py-3 outline-none focus:border-brand"
           />
           <button type="submit" className="rounded-lg bg-brand px-5 py-3 font-semibold text-zinc-950 hover:bg-brand-hover">
-            See how you compare →
+            {button}
           </button>
         </div>
         <p className="text-xs text-zinc-500">Free · No sign-up · Your games are analysed in your browser</p>
@@ -146,7 +155,7 @@ export function Cta({ mode, title, sub, view, chooseMode }: { mode: TimeClass; t
 // The back link returns to the page the visitor came from on this site, else to its fallback.
 export const BACK_SCRIPT = `var r=document.referrer;if(r&&r.indexOf(location.origin+'/')===0&&r!==location.href&&history.length>1)document.querySelectorAll('a[data-back]').forEach(function(a){a.addEventListener('click',function(e){e.preventDefault();history.back()})})`
 
-export const CTA_SCRIPT = `document.querySelectorAll('form[data-cta]').forEach(function(f){f.addEventListener('submit',function(e){e.preventDefault();var u=f.username.value.trim();if(!u){f.username.focus();return}location.href='/'+f.platform.value+'/'+encodeURIComponent(u)+(f.dataset.view?'/'+f.dataset.view:'')+'?mode='+(f.elements.tc?f.elements.tc.value:f.dataset.mode)})})`
+export const CTA_SCRIPT = `document.querySelectorAll('form[data-cta]').forEach(function(f){f.addEventListener('submit',function(e){e.preventDefault();var u=f.username.value.trim(),m=f.elements.tc?f.elements.tc.value:f.dataset.mode;if(!u){f.username.focus();return}location.href='/'+f.platform.value+'/'+encodeURIComponent(u)+(f.dataset.view?'/'+f.dataset.view:'')+(m?'?mode='+m:'')})})`
 
 /* ------------------------------------------------------------------------------------------------
  * Charts
